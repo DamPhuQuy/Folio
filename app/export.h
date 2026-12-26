@@ -1,7 +1,7 @@
 #pragma once
 
 #include "library.h"
-#include "page.h"
+#include "page/page.h"
 
 namespace Output {
 QImage flatten(const Page &page);

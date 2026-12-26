@@ -1,4 +1,7 @@
 #include "writingsheet.h"
+#include "page/objects.h"
+#include "page/codec.h"
+#include "page/selection.h"
 
 #include <QBuffer>
 #include <QQuickWindow>

@@ -31,10 +31,10 @@ qt_add_qml_module(ink STATIC
     QML_FILES ${qml_files}
     RESOURCES resources/folio.png
     SOURCES canvas.h canvas.cpp src/canvas/stroke_node.cpp
-            page.h page.cpp library.h library.cpp exchange.h exchange.cpp
+            library.h library.cpp exchange.h exchange.cpp
             writingsheet.h writingsheet.cpp replay.h replay.cpp export.h export.cpp
 )
-target_link_libraries(ink PUBLIC folio_strokes Qt6::Quick Qt6::QuickControls2 Qt6::QuickDialogs2
+target_link_libraries(ink PUBLIC folio_page Qt6::Quick Qt6::QuickControls2 Qt6::QuickDialogs2
                                  Qt6::Concurrent ZLIB::ZLIB libzip::zip GIF::GIF)
 
 qt_add_executable(folio WIN32 MACOSX_BUNDLE main.cpp)

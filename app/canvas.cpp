@@ -1,4 +1,7 @@
 #include "canvas.h"
+#include "page/objects.h"
+#include "page/paper.h"
+#include "page/selection.h"
 #include "canvas/stroke_node.h"
 
 #include <QBuffer>

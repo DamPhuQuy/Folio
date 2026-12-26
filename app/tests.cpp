@@ -1,4 +1,6 @@
 #include "writingsheet.h"
+#include "page/paper.h"
+#include "page/codec.h"
 
 #include <QQmlApplicationEngine>
 #include <QQmlProperty>

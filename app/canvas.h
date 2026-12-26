@@ -1,6 +1,6 @@
 #pragma once
 
-#include "page.h"
+#include "page/page.h"
 #include <QCursor>
 #include <QQuickItem>
 #include <QPointer>

@@ -1,4 +1,5 @@
 #include "export.h"
+#include "page/paint.h"
 #include "writingsheet.h"
 
 #include <QFileInfo>

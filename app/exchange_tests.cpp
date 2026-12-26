@@ -1,5 +1,6 @@
 #include "exchange.h"
-#include "page.h"
+#include "page/codec.h"
+#include "page/page.h"
 
 #include <QBuffer>
 #include <QImage>

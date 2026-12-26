@@ -1,4 +1,5 @@
 #include "replay.h"
+#include "page/paint.h"
 
 #include <QPainter>
 #include <QtEndian>

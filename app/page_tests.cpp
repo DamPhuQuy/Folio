@@ -1,4 +1,7 @@
-#include "page.h"
+#include "page/page.h"
+#include "page/objects.h"
+#include "page/paper.h"
+#include "page/codec.h"
 
 #include <QBuffer>
 #include <QPainter>

@@ -1,4 +1,6 @@
 #include "export.h"
+#include "page/objects.h"
+#include "page/paper.h"
 #include "writingsheet.h"
 
 #include <QBuffer>
