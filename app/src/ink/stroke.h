@@ -23,8 +23,8 @@ struct Stroke {
     QJsonObject object;
     QImage picture;
 
-    bool isText() const { return object.contains("txt"); }
-    bool isImage() const { return object.contains("data"); }
+    bool isText() const { return object.contains(QLatin1StringView("txt")); }
+    bool isImage() const { return object.contains(QLatin1StringView("data")); }
     int layer() const { return isImage() ? 0 : isText() ? 2 : 1; }
 
     void append(QPointF point, qreal radius);

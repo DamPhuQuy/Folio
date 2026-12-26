@@ -154,7 +154,7 @@ void StrokeNode::previewMove(const QMatrix4x4 &matrix)
 
 void StrokeNode::sync(const Stroke &stroke, QQuickWindow *window, const QRectF &pageRect, bool writing)
 {
-    if (!stroke.picture.isNull() || stroke.object["fill"].toBool()) {
+    if (!stroke.picture.isNull() || stroke.object[QLatin1StringView("fill")].toBool()) {
         auto pixels = stroke.picture;
         auto rect = stroke.bounds;
         if (pixels.isNull()) {
@@ -204,7 +204,8 @@ void StrokeNode::sync(const Stroke &stroke, QQuickWindow *window, const QRectF &
     constexpr int chunk = 96;
     const auto size = stroke.samples.size();
     auto *tail = static_cast<InkGeometry *>(lastChild());
-    Mesh mesh;
+    // Scratch space is bounded by one chunk and reused on the render thread.
+    thread_local Mesh mesh;
     while (settled < size) {
         if (!tail) {
             tail = new InkGeometry(stroke.color);

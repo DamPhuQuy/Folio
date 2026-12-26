@@ -118,13 +118,16 @@ QSGNode *Canvas::syncPage(QSGNode *old, bool behind)
             paper->setRect(0, 0, implicitWidth(), implicitHeight());
             root->appendChildNode(paper);
         }
+        changed.clear();
         for (auto it = current.strokes.cbegin(); it != current.strokes.cend(); ++it)
-            changed.insert(it.key());
+            if (behind == baseLayer->containsStroke(it.key(), *it))
+                changed.insert(it.key());
     }
 
     if (!behind) {
-        for (int id : std::as_const(rebuild))
-            root->remove(id);
+        if (old)
+            for (int id : std::as_const(rebuild))
+                root->remove(id);
         rebuild.clear();
     }
     for (int id : std::as_const(changed)) {
@@ -133,7 +136,7 @@ QSGNode *Canvas::syncPage(QSGNode *old, bool behind)
             root->remove(id);
             continue;
         }
-        if (behind)
+        if (behind && old)
             root->remove(id);
         const auto key = qMakePair(stroke->layer(), id);
         auto *&node = root->nodes[key];
@@ -152,9 +155,13 @@ QSGNode *Canvas::syncPage(QSGNode *old, bool behind)
     if (moving) {
         QMatrix4x4 matrix;
         matrix.translate(drag.x(), drag.y());
-        for (int id : std::as_const(selection))
-            if (auto *node = root->nodes.value({current.strokes.value(id).layer(), id}))
+        for (int id : std::as_const(selection)) {
+            const auto stroke = current.strokes.constFind(id);
+            if (stroke == current.strokes.cend())
+                continue;
+            if (auto *node = root->nodes.value({stroke->layer(), id}))
                 node->previewMove(matrix);
+        }
     }
     return root;
 }
