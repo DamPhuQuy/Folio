@@ -14,7 +14,7 @@ qt_standard_project_setup(REQUIRES 6.5)
 qt_add_qml_module(ink STATIC
     URI Folio
     OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/Folio"
-    SOURCES stroke.h stroke.cpp
+    SOURCES canvas.h canvas.cpp stroke.h stroke.cpp
             page.h page.cpp
 )
 target_link_libraries(ink PUBLIC Qt6::Quick ZLIB::ZLIB)
