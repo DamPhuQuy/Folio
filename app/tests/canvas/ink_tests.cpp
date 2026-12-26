@@ -187,6 +187,28 @@ private slots:
         QCOMPARE(pixel(90, 300), QColor(Qt::white));
     }
 
+    void incrementalHighlightMatchesRebuiltTiles()
+    {
+        Surface s;
+        QVERIFY(showForCapture(s.window));
+        s.canvas.setTool(Canvas::Highlighter);
+        s.stroke({180, 50}, {180, 150});
+        const auto under = s.window.grabWindow();
+
+        // Grow the tiles to the left, then retrace the same stroke across the tile boundary.
+        s.tablet(QEvent::TabletPress, {360, 100}, 0.4);
+        for (int x : {330, 300, 270, 230, 190, 150, 110, 70, 40, 80, 120, 190, 230, 280, 330}) {
+            s.tablet(QEvent::TabletMove, QPointF(x, 100), 0.4);
+            QVERIFY(s.window.grabWindow() != under);
+        }
+        s.tablet(QEvent::TabletRelease, {330, 100}, 0);
+        const auto incremental = s.window.grabWindow();
+        s.canvas.undo();
+        QCOMPARE(s.window.grabWindow(), under);
+        s.canvas.redo();
+        QCOMPARE(s.window.grabWindow(), incremental);
+    }
+
     void translucentInkCompositesOncePerStroke()
     {
         Surface s;

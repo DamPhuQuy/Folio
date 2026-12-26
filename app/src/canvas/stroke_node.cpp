@@ -11,6 +11,7 @@
 #include <array>
 #include <cmath>
 #include <numbers>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -77,7 +78,8 @@ public:
 class Highlight : public QSGNode {
     struct Tile {
         QSGImageNode *node = nullptr;
-        QImage stable;
+        QImage stable; // Supersampled ink without the moving tip.
+        QImage pixels; // Last displayed tile, retained only while writing.
     };
     QHash<QPoint, Tile> tiles;
     QRectF previousTip;
@@ -100,8 +102,9 @@ public:
         constexpr int side = 256;
         for (int y = area.top() / side * side; y <= area.bottom(); y += side) {
             for (int x = area.left() / side * side; x <= area.right(); x += side) {
-                auto &[node, stable] = tiles[QPoint(x, y)];
-                auto rect = area.intersected(QRect(x, y, side, side));
+                auto &[node, stable, pixels] = tiles[QPoint(x, y)];
+                const auto patch = area.intersected(QRect(x, y, side, side));
+                auto rect = patch;
                 if (!node) {
                     node = window->createImageNode();
                     node->setOwnsTexture(true);
@@ -111,23 +114,38 @@ public:
                 } else {
                     const auto old = node->rect().toRect();
                     rect |= old;
-                    if (rect != old)
-                        stable = stable.copy(QRect((rect.topLeft() - old.topLeft()) * 2, rect.size() * 2));
+                    if (rect != old) {
+                        const auto offset = rect.topLeft() - old.topLeft();
+                        stable = stable.copy(QRect(offset * 2, rect.size() * 2));
+                        if (patch != rect)
+                            pixels = pixels.copy(QRect(offset, rect.size()));
+                    }
                 }
                 // Supersample before compositing to avoid seams between successive pieces.
-                const auto fill = [&](QImage &image, const QPainterPath &path) {
+                const auto fill = [&](QImage &image, QPoint origin, const QPainterPath &path) {
                     if (path.isEmpty())
                         return;
                     QPainter painter(&image);
                     painter.scale(2, 2);
-                    painter.translate(-rect.topLeft());
+                    painter.translate(-origin);
                     painter.setCompositionMode(QPainter::CompositionMode_Source);
                     painter.fillPath(path, stroke.color);
                 };
-                fill(stable, added);
-                auto image = stable;
-                fill(image, tip);
-                const auto pixels = image.scaled(rect.size(), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+                fill(stable, rect.topLeft(), added);
+                const auto offset = patch.topLeft() - rect.topLeft();
+                auto image = patch == rect ? stable : stable.copy(QRect(offset * 2, patch.size() * 2));
+                fill(image, patch.topLeft(), tip);
+                auto scaled = image.scaled(patch.size(), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+                if (node->rect() == rect && pixels.copy(QRect(offset, patch.size())) == scaled)
+                    continue;
+                if (patch == rect) {
+                    pixels = std::move(scaled);
+                } else {
+                    // Replace the old tip even where the new patch has become transparent.
+                    QPainter painter(&pixels);
+                    painter.setCompositionMode(QPainter::CompositionMode_Source);
+                    painter.drawImage(offset, scaled);
+                }
                 node->setTexture(window->createTextureFromImage(pixels));
                 node->setRect(rect);
                 // Qt's software renderer reads the texture as soon as the node is attached.
