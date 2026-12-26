@@ -102,6 +102,21 @@ private slots:
         QVERIFY(s.hit({4, -0.5}, {4, -0.5}, 0));
     }
 
+    void tangencyHitsTheStrokeWithoutCuttingIt()
+    {
+        Stroke ink;
+        ink.appendExact({-30, -10}, 0.1);
+        for (double x : {-20., -10., 0., 10., 20.})
+            ink.appendExact({x, 0.3}, 0.1);
+        ink.appendExact({30, 10}, 0.1);
+        // Subtracting the radii from 8.4 rounds slightly above the centerline.
+        const QPointF edge(0, 8.4);
+        QVERIFY(ink.hit(edge, edge, 8));
+        QVERIFY(!ink.cut(edge, edge, 8));
+        QVERIFY(!ink.hit({0, 8.41}, {0, 8.41}, 8));
+        QVERIFY(ink.cut({0, 8.39}, {0, 8.39}, 8));
+    }
+
     void segmentEraserInterpolatesSparseInk()
     {
         Stroke ink;

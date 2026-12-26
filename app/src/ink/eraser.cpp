@@ -12,6 +12,13 @@ static bool overlaps(QRectF bounds, QRectF area)
            bounds.bottom() >= area.top() && bounds.top() <= area.bottom();
 }
 
+// A one-unit margin leaves tangencies to the exact tests despite rounding in QRectF.
+static bool outsideSweep(const QRectF &area, auto... points)
+{
+    return std::max({points.x()...}) < area.left() - 1 || std::min({points.x()...}) > area.right() + 1 ||
+           std::max({points.y()...}) < area.top() - 1 || std::min({points.y()...}) > area.bottom() + 1;
+}
+
 bool Stroke::hit(QPointF from, QPointF to, qreal eraserRadius) const
 {
     const auto pad = eraserRadius + maxRadius;
@@ -24,6 +31,12 @@ bool Stroke::hit(QPointF from, QPointF to, qreal eraserRadius) const
         return Ink::shapePath(*this).contains(from) || Ink::shapePath(*this).intersects(area);
 
     for (qsizetype i = 0; i < samples.size(); ++i) {
+        // The smoothed piece stays inside the bounds of its three control samples.
+        const auto p = samples[i].point;
+        const auto prev = i ? samples[i - 1].point : p;
+        const auto next = i + 1 < samples.size() ? samples[i + 1].point : p;
+        if (outsideSweep(area, prev, p, next))
+            continue;
         bool hit = false;
         const bool hasCap = Ink::walkPiece(samples, i, [&](Sample a, QPointF, Sample b, QPointF) {
             const auto r = eraserRadius + std::max(a.radius, b.radius);
@@ -34,7 +47,7 @@ bool Stroke::hit(QPointF from, QPointF to, qreal eraserRadius) const
                   QLineF(from, to).intersects(QLineF(a.point, b.point)) == QLineF::BoundedIntersection;
         });
         const auto r = eraserRadius + samples[i].radius;
-        if (hit || (hasCap && Ink::distanceSquared(samples[i].point, from, to) <= r * r))
+        if (hit || (hasCap && Ink::distanceSquared(p, from, to) <= r * r))
             return true;
     }
     return false;
@@ -72,6 +85,8 @@ std::optional<QList<Stroke>> Stroke::cut(QPointF from, QPointF to, qreal eraserR
     bool covered = inside(samples.front());
     for (qsizetype i = 1; i < samples.size(); ++i) {
         const auto &a = samples[i - 1], &b = samples[i];
+        if (!covered && outsideSweep(area, a.point, b.point))
+            continue;
         const bool wasCovered = std::exchange(covered, inside(b));
         qreal middle = wasCovered ? 0 : 1;
         if (!wasCovered && !covered) {
