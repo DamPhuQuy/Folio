@@ -168,6 +168,28 @@ private slots:
         QCOMPARE(reopened.background, page.background);
     }
 
+    void sampleCoordinatesRoundTripWithoutRounding()
+    {
+        Page page;
+        page.background = QImage(100, 100, QImage::Format_RGB32);
+        page.background.fill(Qt::white);
+        auto &stroke = page.strokes[1];
+        for (int i = 0; i < 250; ++i)
+            stroke.appendExact({i / 11.0 - 1e-7, 4.0 + i / 19.0}, 0.25 + i / 500.0);
+        QString error;
+        const auto png = writePage(page, error);
+        QCOMPARE(page.background.pixelColor(0, 12), QColor(Qt::white));
+        Page loaded;
+        QVERIFY2(readPage(png, {}, loaded, error), qPrintable(error));
+        QVERIFY(!loaded.flattened);
+        const auto &samples = loaded.strokes.first().samples;
+        QCOMPARE(samples.size(), stroke.samples.size());
+        for (qsizetype i = 0; i < samples.size(); ++i) {
+            QCOMPARE(samples.at(i).point, stroke.samples.at(i).point);
+            QCOMPARE(samples.at(i).radius, stroke.samples.at(i).radius);
+        }
+    }
+
     void malformedCoordinatesPreserveThePreview()
     {
         for (const auto point : {R"({"x":1,"y":2})", R"({"x":1,"y":2,"p":null})",

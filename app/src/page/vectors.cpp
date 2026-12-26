@@ -3,6 +3,7 @@
 
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <charconv>
 #include <cmath>
 
 using namespace PageLimits;
@@ -21,7 +22,8 @@ bool readVectors(const QByteArray &bytes, bool native, Page &page, bool requireB
     const auto objects = [&](const char *key, const char *field) {
         if (json.contains(key) && !json[key].isArray())
             return false;
-        for (const auto item : json[key].toArray()) {
+        const auto items = json[key].toArray();
+        for (const auto item : items) {
             const auto entry = item.toObject();
             Stroke stroke;
             if (!entry.contains(field) || !readObject(stroke, entry, budget))
@@ -32,7 +34,8 @@ bool readVectors(const QByteArray &bytes, bool native, Page &page, bool requireB
     };
     if (!objects("images", "data"))
         return false;
-    for (const auto item : json["strokes"].toArray()) {
+    const auto strokes = json["strokes"].toArray();
+    for (const auto item : strokes) {
         const auto entry = item.toObject();
         const auto type = entry["type"].toString();
         const bool square = type == "highlighterSquared";
@@ -68,10 +71,11 @@ bool readVectors(const QByteArray &bytes, bool native, Page &page, bool requireB
         stroke.samples.reserve(points.size());
         for (const auto sample : points) {
             const auto pt = sample.toObject();
-            const auto x = pt["x"].toDouble(), y = pt["y"].toDouble(), p = pt["p"].toDouble(0.5);
-            if (!pt["x"].isDouble() || !pt["y"].isDouble() || std::abs(x) > 1e6 || std::abs(y) > 1e6 ||
-                (pt.contains("p") && !pt["p"].isDouble()) || p < 0 || p > 1 ||
-                (diameter && (!pt.contains("p") || p == 0)))
+            const auto x = pt.value(QLatin1StringView("x")).toDouble(qQNaN());
+            const auto y = pt.value(QLatin1StringView("y")).toDouble(qQNaN());
+            const auto pressure = pt.value(QLatin1StringView("p"));
+            const auto p = pressure.isUndefined() && !diameter ? 0.5 : pressure.toDouble(qQNaN());
+            if (!(std::abs(x) <= 1e6 && std::abs(y) <= 1e6 && p >= 0 && p <= 1) || (diameter && p == 0))
                 return false;
             // Native points store normalised diameters. Older highlighters ignore pressure.
             auto factor = scale;
@@ -90,9 +94,23 @@ bool readVectors(const QByteArray &bytes, bool native, Page &page, bool requireB
     return objects("texts", "txt");
 }
 
+// Write round-trippable, locale-independent coordinates without a JSON tree per sample.
+static bool appendNumber(QByteArray &json, QByteArrayView field, double value)
+{
+    if (!std::isfinite(value))
+        return false;
+    char buffer[32];
+    const auto [end, error] = std::to_chars(buffer, buffer + sizeof buffer, value);
+    if (error != std::errc{})
+        return false;
+    json.append(field).append(buffer, end - buffer);
+    return true;
+}
+
 QByteArray vectorBytes(const Page &page)
 {
-    QJsonArray strokes, texts, images;
+    QJsonArray texts, images;
+    QByteArray json = R"({"v":3,"strokes":[)";
     for (const auto &stroke : page.strokes) {
         if (stroke.isText() || stroke.isImage()) {
             auto entry = stroke.object;
@@ -107,27 +125,45 @@ QByteArray vectorBytes(const Page &page)
             }
             continue;
         }
-        QJsonArray points;
         const bool shape = !stroke.object.isEmpty();
-        for (const auto &sample : stroke.samples) {
-            const QPointF p = sample.point / pageScale;
-            QJsonObject point{{"x", p.x()}, {"y", p.y()}};
-            if (!shape)
-                point["p"] = sample.radius / stroke.maxRadius;
-            points.append(point);
-        }
+        QJsonObject entry{{"color", stroke.color.name()}};
         if (shape) {
-            strokes.append(QJsonObject{{"type", "shape"}, {"shape", stroke.object}, {"color", stroke.color.name()},
-                                       {"width", 2 * stroke.maxRadius / pageScale}, {"opacity", 1}, {"pts", points}});
-            continue;
+            entry["type"] = "shape";
+            entry["shape"] = stroke.object;
+            entry["width"] = 2 * stroke.maxRadius / pageScale;
+            entry["opacity"] = 1;
+        } else {
+            // A fully opaque imported highlight can still be too wide for a marker.
+            const bool highlighter = stroke.color.alpha() < 255 || 2 * stroke.maxRadius > maxWidth * markerScale * pageScale;
+            const auto scale = stroke.pencil ? pencilScale * markerScale : highlighter ? highlighterScale : markerScale;
+            entry["type"] = stroke.pencil ? "pencil" : highlighter ? "highlighter" : "marker";
+            entry["width"] = 2 * stroke.maxRadius / (pageScale * scale);
+            entry["opacity"] = stroke.color.alphaF();
         }
-        // A fully opaque imported highlight can still be too wide for a marker.
-        const bool highlighter = stroke.color.alpha() < 255 || 2 * stroke.maxRadius > maxWidth * markerScale * pageScale;
-        const auto scale = stroke.pencil ? pencilScale * markerScale : highlighter ? highlighterScale : markerScale;
-        strokes.append(QJsonObject{{"type", stroke.pencil ? "pencil" : highlighter ? "highlighter" : "marker"},
-                                   {"width", 2 * stroke.maxRadius / (pageScale * scale)},
-                                   {"color", stroke.color.name()}, {"opacity", stroke.color.alphaF()}, {"pts", points}});
+        if (json.endsWith('}'))
+            json += ',';
+        json += QJsonDocument(entry).toJson(QJsonDocument::Compact);
+        // Extend the object with its samples while Qt handles strings and shape metadata.
+        json.chop(1);
+        json += R"(,"pts":[)";
+        for (const auto &sample : stroke.samples) {
+            if (json.endsWith('}'))
+                json += ',';
+            const QPointF point = sample.point / pageScale;
+            if (!appendNumber(json, R"({"x":)", point.x()) ||
+                !appendNumber(json, R"(,"y":)", point.y()) ||
+                (!shape && !appendNumber(json, R"(,"p":)", sample.radius / stroke.maxRadius)))
+                return {};
+            json += '}';
+            if (json.size() > maxVectors)
+                return {};
+        }
+        json += "]}";
     }
-    return QJsonDocument(QJsonObject{{"v", 3}, {"strokes", strokes}, {"texts", texts},
-                                      {"images", images}}).toJson(QJsonDocument::Compact);
+    json += R"(],"texts":)";
+    json += QJsonDocument(texts).toJson(QJsonDocument::Compact);
+    json += R"(,"images":)";
+    json += QJsonDocument(images).toJson(QJsonDocument::Compact);
+    json += '}';
+    return json;
 }

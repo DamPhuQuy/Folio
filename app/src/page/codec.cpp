@@ -149,8 +149,8 @@ QByteArray writePage(const Page &page, QString &error)
     flat = {};
     const auto vectors = vectorBytes(page);
     const auto size = png.size() + vectors.size() + page.metadata.size() + page.raster.size() + 48;
-    if (vectors.size() > maxVectors || size > maxPage) {
-        error = "The PNG exceeds 200 MiB or the editable ink exceeds 64 MiB.";
+    if (vectors.isEmpty() || vectors.size() > maxVectors || size > maxPage) {
+        error = "Cannot encode editable ink within 64 MiB or the PNG exceeds 200 MiB.";
         return {};
     }
     const auto end = png.right(12);
