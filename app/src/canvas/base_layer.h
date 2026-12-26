@@ -19,6 +19,7 @@ public:
 
     QTimer cacheTimer;
     int lastInkId = 0;
+    int paperWidth = 0;
     bool replaced = false;
     QSet<int> dirty;
 };

@@ -5,6 +5,7 @@
 #include <QQuickWindow>
 #include <QSGImageNode>
 #include <QSGTexture>
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -31,6 +32,17 @@ void Canvas::refreshLayer()
 {
     const auto density = pixelDensity() * scale();
     const QSize pixels(qCeil(width() * density.width()), qCeil(height() * density.height()));
+    const int needed = qRound(implicitWidth() * std::max(density.width(), density.height()));
+    const int original = current.background.width();
+    if (baseLayer->replaced) {
+        // Round up for small resizes and only filter if it cuts the upload by at least half.
+        const int preview = (needed + 255) / 256 * 256;
+        baseLayer->paperWidth = preview > 0 && preview * 3 <= original * 2 ? preview : original;
+    } else if (baseLayer->paperWidth < original && needed > baseLayer->paperWidth) {
+        // Promote once per page. Mipmaps cover subsequent zoom-outs.
+        baseLayer->paperWidth = original;
+        baseLayer->update();
+    }
     // shortcut: render oversize pages as vectors, tile the cache if deep zoom becomes a bottleneck.
     const bool cache = baseLayer->lastInkId && !pixels.isEmpty() && pixels.width() <= 4096 &&
                        pixels.height() <= 4096 && pixels.width() * pixels.height() <= 8'000'000;
@@ -93,6 +105,7 @@ QSGNode *Canvas::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
 QSGNode *Canvas::syncPage(QSGNode *old, bool behind)
 {
     struct PageNode : QSGNode {
+        QSGImageNode *paper = nullptr;
         QMap<QPair<int, int>, StrokeNode *> nodes;
         void remove(int id) {
             for (int layer = 0; layer < 3; ++layer)
@@ -109,19 +122,33 @@ QSGNode *Canvas::syncPage(QSGNode *old, bool behind)
     auto *root = static_cast<PageNode *>(old);
     if (!root) {
         root = new PageNode;
-        if (behind && !current.background.isNull()) {
-            auto *paper = window()->createImageNode();
-            paper->setTexture(window()->createTextureFromImage(current.background, QQuickWindow::TextureHasMipmaps));
-            paper->setOwnsTexture(true);
-            paper->setFiltering(QSGTexture::Linear);
-            paper->setMipmapFiltering(QSGTexture::Linear);
-            paper->setRect(0, 0, implicitWidth(), implicitHeight());
-            root->appendChildNode(paper);
-        }
         changed.clear();
         for (auto it = current.strokes.cbegin(); it != current.strokes.cend(); ++it)
             if (behind == baseLayer->containsStroke(it.key(), *it))
                 changed.insert(it.key());
+    }
+
+    auto *&paper = root->paper;
+    if (behind && !current.background.isNull() &&
+        (!paper || paper->texture()->textureSize().width() < baseLayer->paperWidth)) {
+        auto image = current.background;
+        if (baseLayer->paperWidth < image.width()) {
+            const auto preview = image.scaledToWidth(baseLayer->paperWidth, Qt::SmoothTransformation);
+            if (!preview.isNull())
+                image = preview;
+        }
+        auto *texture = window()->createTextureFromImage(image, QQuickWindow::TextureHasMipmaps);
+        if (paper) {
+            paper->setTexture(texture);
+        } else {
+            paper = window()->createImageNode();
+            paper->setTexture(texture);
+            paper->setOwnsTexture(true);
+            paper->setFiltering(QSGTexture::Linear);
+            paper->setMipmapFiltering(QSGTexture::Linear);
+            paper->setRect(0, 0, implicitWidth(), implicitHeight());
+            root->prependChildNode(paper);
+        }
     }
 
     if (!behind) {

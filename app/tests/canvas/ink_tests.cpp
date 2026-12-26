@@ -26,6 +26,37 @@ private slots:
         Canvas::configureSurface();
     }
 
+    void paperDetailFollowsZoom()
+    {
+        Surface s;
+        QVERIFY(showForCapture(s.window));
+        Page page;
+        page.background = QImage(1024, 256, QImage::Format_RGB32);
+        for (int y = 0; y < page.background.height(); ++y) {
+            auto *line = reinterpret_cast<QRgb *>(page.background.scanLine(y));
+            for (int x = 0; x < page.background.width(); ++x)
+                line[x] = x % 2 ? qRgb(255, 255, 255) : qRgb(0, 0, 0);
+        }
+        s.canvas.setTransformOrigin(QQuickItem::TopLeft);
+        // The offscreen OpenGL surface can clip the top rows at fractional display scales.
+        s.canvas.setY(s.window.height() - 32);
+        const int y = qRound(s.canvas.y() * s.canvas.pixelDensity().height()) + 12;
+        const auto oneToOne = 1 / (pageScale * s.canvas.pixelDensity().width());
+        s.canvas.setScale(oneToOne / 4);
+        s.canvas.loadPage(page);
+        const auto preview = s.window.grabWindow();
+        QVERIFY(std::abs(qRed(preview.pixel(20, y)) - 128) < 5);
+        s.canvas.setScale(oneToOne);
+        const auto detail = s.window.grabWindow();
+        QVERIFY(qRed(detail.pixel(20, y)) < 10);
+        QVERIFY(qRed(detail.pixel(21, y)) > 245);
+        QCOMPARE(s.canvas.sheet().background.cacheKey(), page.background.cacheKey());
+        if (s.window.rendererInterface()->graphicsApi() != QSGRendererInterface::Software) {
+            s.canvas.setScale(oneToOne / 4);
+            QVERIFY(std::abs(qRed(s.window.grabWindow().pixel(20, y)) - 128) < 5);
+        }
+    }
+
     void cachedCalligraphyKeepsThinStrokes()
     {
         QQmlApplicationEngine engine;
