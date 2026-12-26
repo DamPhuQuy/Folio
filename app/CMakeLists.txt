@@ -15,14 +15,14 @@ qt_add_qml_module(ink STATIC
     URI Folio
     OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/Folio"
     SOURCES canvas.h canvas.cpp stroke.h stroke.cpp
-            page.h page.cpp
+            page.h page.cpp library.h library.cpp
 )
 target_link_libraries(ink PUBLIC Qt6::Quick ZLIB::ZLIB)
 
 include(CTest)
 if(BUILD_TESTING)
     find_package(Qt6 REQUIRED COMPONENTS Test)
-    foreach(unit page)
+    foreach(unit library page)
         qt_add_executable(${unit}-tests ${unit}_tests.cpp)
         target_link_libraries(${unit}-tests PRIVATE ink Qt6::Test)
         add_test(NAME ${unit} COMMAND ${unit}-tests)
