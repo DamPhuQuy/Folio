@@ -1,6 +1,6 @@
 #pragma once
 
-#include "canvas.h"
+#include "canvas/canvas.h"
 #include <QBuffer>
 #include <QElapsedTimer>
 #include <QImageReader>

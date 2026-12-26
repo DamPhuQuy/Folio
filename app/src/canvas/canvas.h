@@ -1,13 +1,18 @@
 #pragma once
 
+#include "page/history.h"
 #include "page/page.h"
+
 #include <QCursor>
 #include <QQuickItem>
 #include <QPointer>
 #include <QPolygonF>
 #include <QSet>
 #include <QTimer>
-#include <memory>
+#include <utility>
+
+class LaserTrail;
+class Stencil;
 
 class Canvas : public QQuickItem {
     Q_OBJECT
@@ -52,8 +57,8 @@ public:
     Q_INVOKABLE QString resizeSelection(qreal factor);
     Q_INVOKABLE void clearSelection();
     Q_INVOKABLE void deleteSelection();
-    bool canUndo() const { return !past.isEmpty(); }
-    bool canRedo() const { return !future.isEmpty(); }
+    bool canUndo() const { return history.canUndo(); }
+    bool canRedo() const { return history.canRedo(); }
     Q_INVOKABLE void undo();
     Q_INVOKABLE void redo();
     QSizeF pixelDensity() const;
@@ -89,22 +94,23 @@ protected:
     QSGNode *updatePaintNode(QSGNode *old, UpdatePaintNodeData *) override;
 
 private:
+    static constexpr qreal eraserRadius = 8;
+    static constexpr int cacheThreshold = 128;
+    // Leave room for cuts without renumbering every later stroke in undo and replay.
+    static constexpr int idStride = 8;
+
     class BaseLayer;
     BaseLayer *baseLayer;
-    class Stencil;
     Stencil *stencil = nullptr;
-    class LaserTrail;
     LaserTrail *laser = nullptr;
     void refreshLayer();
     void cacheInk();
+    void scheduleCache();
+    void refreshPaper();
     void invalidate(int id);
     QSGNode *syncPage(QSGNode *old, bool behind);
 
     enum Input { None, Mouse, Tablet };
-    struct Edit {
-        QHash<int, Stroke> before, after;
-        std::shared_ptr<Page> paper;
-    };
 
     void rebuildCursors();
     void updateCursor();
@@ -115,8 +121,8 @@ private:
     void settleTip(QPointF point);
     void finish(QPointF point, qreal pressure = 0.5, quint64 timestamp = 0);
     void cancel();
-    void apply(const Edit &edit, bool reverse);
-    void commit(Edit edit);
+    void apply(const PageEdit &edit, bool reverse);
+    void commit(PageEdit edit);
     void dragSelection(QPointF point);
     void finishSelection(QPointF point);
     void putObject(int id, Stroke stroke);
@@ -143,8 +149,8 @@ private:
     quint64 previousTime = 0;
     QTimer settleTimer;
     int nextId = 0;
-    Edit pending;
-    QList<Edit> past, future;
+    PageEdit pending;
+    EditHistory history;
     Page current;
     bool replaced = false;
     QSet<int> dirty;

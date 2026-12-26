@@ -1,0 +1,133 @@
+#include "canvas/canvas.h"
+#include "page/limits.h"
+#include "page/objects.h"
+#include "page/paper.h"
+
+#include <QBuffer>
+#include <QClipboard>
+#include <QFile>
+#include <QFileInfo>
+#include <QGuiApplication>
+#include <QImageReader>
+#include <algorithm>
+#include <memory>
+#include <utility>
+
+void Canvas::putObject(int id, Stroke stroke)
+{
+    PageEdit edit;
+    if (id)
+        edit.before.insert(id, current.strokes.value(id));
+    else {
+        nextId += idStride;
+        id = nextId;
+    }
+    edit.after.insert(id, std::move(stroke));
+    apply(edit, false);
+    commit(std::move(edit));
+    if (selected == Select) {
+        selection = {id};
+        box = current.strokes.value(id).bounds.adjusted(-3, -3, 3, 3);
+        emit selectionChanged();
+    }
+}
+
+QString Canvas::putText(int id, QPointF point, const QJsonObject &style)
+{
+    if (writing() || (id && !current.strokes.value(id).isText()))
+        return "This text is no longer available.";
+    auto entry = id ? current.strokes.value(id).object : QJsonObject{{"color", inkColor().name()}};
+    for (auto key : {"txt", "size", "bold", "italic", "underline"})
+        entry[key] = style.value(key);
+    entry["x"] = point.x() / pageScale;
+    entry["y"] = point.y() / pageScale;
+    Stroke text;
+    if (entry["txt"].toString().trimmed().isEmpty() || !makeObject(text, entry, &current, id))
+        return "Enter text that fits the page's size limits.";
+    const auto size = text.bounds.size();
+    if (size.width() > width() || size.height() > height())
+        return "Text is too large for this page. Add line breaks or reduce the size.";
+    text.bounds.moveTo(std::clamp(point.x(), 0., width() - size.width()),
+                       std::clamp(point.y(), 0., height() - size.height()));
+    putObject(id, std::move(text));
+    return {};
+}
+
+static QString readPicture(const QUrl &file, QImage &image, QByteArray &format)
+{
+    if (file.isEmpty()) {
+        image = QGuiApplication::clipboard()->image();
+    } else {
+        QFile source(file.toLocalFile());
+        if (!file.isLocalFile() || !QFileInfo(source).isFile() || !source.open(QIODevice::ReadOnly)
+            || source.size() > 40 * 1024 * 1024)
+            return "Choose a local PNG or JPEG file up to 40 MiB.";
+        QImageReader reader(&source);
+        reader.setDecideFormatFromContent(true);
+        reader.setAutoTransform(true);
+        format = reader.format();
+        const auto size = reader.size();
+        if ((format != "png" && format != "jpeg") || size.isEmpty() ||
+            quint64(size.width()) * size.height() > PageLimits::maxPixels)
+            return "Choose a PNG or JPEG up to 40 megapixels.";
+        image = reader.read();
+    }
+    if (image.isNull() || quint64(image.width()) * image.height() > PageLimits::maxPixels)
+        return "No usable picture found. Choose a PNG or JPEG up to 40 megapixels.";
+    return {};
+}
+
+QString Canvas::setPaper(const QJsonObject &paper, const QUrl &file)
+{
+    if (writing())
+        return "Finish the current stroke before changing the paper.";
+    if (paper == current.paper && (paper["template"] != "custom" || file.isEmpty()))
+        return {};
+    QImage image;
+    if (paper["template"] == "custom") {
+        if (file.isEmpty())
+            return "Choose a PNG or JPEG for the background.";
+        QByteArray format;
+        const auto error = readPicture(file, image, format);
+        if (!error.isEmpty())
+            return error;
+    }
+    PageEdit edit;
+    edit.paper = std::make_shared<Page>();
+    const auto error = preparePaper(current, paper, image, *edit.paper);
+    if (!error.isEmpty())
+        return error;
+    clearSelection();
+    apply(edit, false);
+    commit(std::move(edit));
+    return {};
+}
+
+QString Canvas::insertPicture(const QUrl &file, QPointF center)
+{
+    if (writing())
+        return "Finish the current stroke before inserting a picture.";
+    QImage image;
+    QByteArray format = "png";
+    const auto error = readPicture(file, image, format);
+    if (!error.isEmpty())
+        return error;
+    const auto maxSize = current.documentSize() * 0.65;
+    if (image.width() > maxSize.width() || image.height() > maxSize.height())
+        image = image.scaled(maxSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    QBuffer encoded;
+    if (!encoded.open(QIODevice::WriteOnly) || !image.save(&encoded, format.constData()))
+        return "Cannot encode this picture.";
+    const auto size = QSizeF(image.size()) * pageScale;
+    const auto pos = (center - QPointF(size.width(), size.height()) / 2) / pageScale;
+    const QJsonObject entry{{"x", std::clamp(pos.x(), 0., qreal(current.documentSize().width() - image.width()))},
+                            {"y", std::clamp(pos.y(), 0., qreal(current.documentSize().height() - image.height()))},
+                            {"w", image.width()}, {"h", image.height()},
+                            {"data", QString::fromLatin1("data:image/" + format + ";base64," + encoded.data().toBase64())}};
+    Stroke picture;
+    if (!makeObject(picture, entry, &current))
+        return "Picture exceeds this page's image limits. Try a smaller picture.";
+    setTool(Select);
+    putObject(0, std::move(picture));
+    return {};
+}

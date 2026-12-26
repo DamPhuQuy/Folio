@@ -1,0 +1,160 @@
+#include "canvas/base_layer.h"
+#include "canvas/stroke_node.h"
+
+#include <QQmlProperty>
+#include <QQuickWindow>
+#include <QSGImageNode>
+#include <QSGTexture>
+#include <cmath>
+#include <utility>
+
+Canvas::BaseLayer::BaseLayer(Canvas *canvas) : QQuickItem(canvas)
+{
+    setFlag(ItemHasContents);
+    setZ(-1);
+    QQmlProperty::write(this, "layer.samples", 4);
+    cacheTimer.setSingleShot(true);
+    connect(&cacheTimer, &QTimer::timeout, canvas, &Canvas::cacheInk);
+}
+
+QSizeF Canvas::pixelDensity() const
+{
+    if (!window())
+        return {1, 1};
+    // Fractional scaling loses the exact frame size. Round half-pixel ties to even.
+    const auto dpr = window()->effectiveDevicePixelRatio();
+    const auto ratio = [dpr](int side) { return side ? std::nearbyint(side * dpr) / side : dpr; };
+    return {ratio(window()->width()), ratio(window()->height())};
+}
+
+void Canvas::refreshLayer()
+{
+    const auto density = pixelDensity() * scale();
+    const QSize pixels(qCeil(width() * density.width()), qCeil(height() * density.height()));
+    // shortcut: render oversize pages as vectors, tile the cache if deep zoom becomes a bottleneck.
+    const bool cache = baseLayer->lastInkId && !pixels.isEmpty() && pixels.width() <= 4096 &&
+                       pixels.height() <= 4096 && pixels.width() * pixels.height() <= 8'000'000;
+    if (cache) {
+        // Keep one texel per screen pixel instead of stretching ink to a fractional edge.
+        baseLayer->setSize({pixels.width() / density.width(), pixels.height() / density.height()});
+        QQmlProperty::write(baseLayer, "layer.textureSize", pixels);
+    } else {
+        baseLayer->setSize(size());
+    }
+    QQmlProperty::write(baseLayer, "layer.enabled", cache);
+}
+
+void Canvas::invalidate(int id)
+{
+    rebuild.insert(id);
+    dirty.insert(id);
+    baseLayer->dirty.insert(id);
+    baseLayer->update();
+}
+
+void Canvas::refreshPaper()
+{
+    baseLayer->replaced = true;
+    const auto size = current.documentSize();
+    setImplicitSize(size.width() * pageScale, size.height() * pageScale);
+    refreshLayer();
+    baseLayer->update();
+}
+
+void Canvas::scheduleCache()
+{
+    constexpr int cacheBatch = 64 * idStride;
+    if (current.strokes.size() >= cacheThreshold &&
+        (!baseLayer->lastInkId || nextId - baseLayer->lastInkId >= cacheBatch)) {
+        // An extra dense-layer repaint at pen-up can stall the next stroke.
+        if (!baseLayer->lastInkId || !baseLayer->dirty.isEmpty())
+            cacheInk();
+        else
+            baseLayer->cacheTimer.start(200);
+    }
+}
+
+void Canvas::cacheInk()
+{
+    const auto &strokes = current.strokes;
+    for (auto it = strokes.upperBound(baseLayer->lastInkId); it != strokes.cend(); ++it)
+        if (it->layer() == 1)
+            invalidate(it.key());
+    baseLayer->lastInkId = nextId;
+    refreshLayer();
+    update();
+}
+
+QSGNode *Canvas::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
+{
+    return syncPage(old, false);
+}
+
+QSGNode *Canvas::syncPage(QSGNode *old, bool behind)
+{
+    struct PageNode : QSGNode {
+        QMap<QPair<int, int>, StrokeNode *> nodes;
+        void remove(int id) {
+            for (int layer = 0; layer < 3; ++layer)
+                delete nodes.take({layer, id});
+        }
+    };
+    auto &changed = behind ? baseLayer->dirty : dirty;
+    auto &reset = behind ? baseLayer->replaced : replaced;
+    if (reset) {
+        delete old;
+        old = nullptr;
+        reset = false;
+    }
+    auto *root = static_cast<PageNode *>(old);
+    if (!root) {
+        root = new PageNode;
+        if (behind && !current.background.isNull()) {
+            auto *paper = window()->createImageNode();
+            paper->setTexture(window()->createTextureFromImage(current.background, QQuickWindow::TextureHasMipmaps));
+            paper->setOwnsTexture(true);
+            paper->setFiltering(QSGTexture::Linear);
+            paper->setMipmapFiltering(QSGTexture::Linear);
+            paper->setRect(0, 0, implicitWidth(), implicitHeight());
+            root->appendChildNode(paper);
+        }
+        for (auto it = current.strokes.cbegin(); it != current.strokes.cend(); ++it)
+            changed.insert(it.key());
+    }
+
+    if (!behind) {
+        for (int id : std::as_const(rebuild))
+            root->remove(id);
+        rebuild.clear();
+    }
+    for (int id : std::as_const(changed)) {
+        auto stroke = current.strokes.constFind(id);
+        if (stroke == current.strokes.cend() || behind != baseLayer->containsStroke(id, *stroke)) {
+            root->remove(id);
+            continue;
+        }
+        if (behind)
+            root->remove(id);
+        const auto key = qMakePair(stroke->layer(), id);
+        auto *&node = root->nodes[key];
+        if (!node) {
+            node = new StrokeNode;
+            const auto next = root->nodes.upperBound(key);
+            if (next == root->nodes.cend())
+                root->appendChildNode(node);
+            else
+                root->insertChildNodeBefore(node, next.value());
+        }
+        const bool live = id == nextId && writing() && !erasing && selected != Select;
+        node->sync(*stroke, window(), boundingRect(), live);
+    }
+    changed.clear();
+    if (moving) {
+        QMatrix4x4 matrix;
+        matrix.translate(drag.x(), drag.y());
+        for (int id : std::as_const(selection))
+            if (auto *node = root->nodes.value({current.strokes.value(id).layer(), id}))
+                node->previewMove(matrix);
+    }
+    return root;
+}

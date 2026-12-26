@@ -30,10 +30,16 @@ qt_add_qml_module(ink STATIC
     OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/Folio"
     QML_FILES ${qml_files}
     RESOURCES resources/folio.png
-    SOURCES canvas.h canvas.cpp src/canvas/stroke_node.cpp
+    SOURCES
+        src/canvas/canvas.h src/canvas/canvas.cpp
+        src/canvas/input.cpp src/canvas/tools.cpp src/canvas/gesture.cpp
+        src/canvas/objects.cpp src/canvas/shapes.cpp src/canvas/selection.cpp
+        src/canvas/scene.cpp src/canvas/stroke_node.cpp
+        src/canvas/stencil.cpp src/canvas/laser_trail.cpp
             library.h library.cpp exchange.h exchange.cpp
             writingsheet.h writingsheet.cpp replay.h replay.cpp export.h export.cpp
 )
+target_include_directories(ink PRIVATE src/canvas)
 target_link_libraries(ink PUBLIC folio_page Qt6::Quick Qt6::QuickControls2 Qt6::QuickDialogs2
                                  Qt6::Concurrent ZLIB::ZLIB libzip::zip GIF::GIF)
 
