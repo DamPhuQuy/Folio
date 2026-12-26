@@ -6,6 +6,7 @@
 #include <QImageReader>
 #include <QPainter>
 #include <cmath>
+#include <utility>
 
 static QImage pictureImage(const QString &data, ObjectBudget &budget)
 {
@@ -15,7 +16,7 @@ static QImage pictureImage(const QString &data, ObjectBudget &budget)
                       : data.startsWith("data:image/jpeg;base64,") ? "jpeg" : nullptr;
     if (!type)
         return {};
-    auto bytes = QByteArray::fromBase64(data.sliced(data.indexOf(',') + 1).toLatin1(),
+    auto bytes = QByteArray::fromBase64(QStringView(data).sliced(data.indexOf(',') + 1).toLatin1(),
                                         QByteArray::AbortOnBase64DecodingErrors);
     QBuffer input(&bytes);
     if (bytes.isEmpty() || !input.open(QIODevice::ReadOnly))
@@ -28,7 +29,7 @@ static QImage pictureImage(const QString &data, ObjectBudget &budget)
     auto image = reader.read();
     if (image.size() != size)
         return {};
-    return image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    return std::move(image).convertToFormat(QImage::Format_ARGB32_Premultiplied);
 }
 
 QImage textImage(const QJsonObject &entry, QColor color, ObjectBudget &budget)
