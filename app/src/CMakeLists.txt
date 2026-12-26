@@ -13,3 +13,8 @@ add_library(folio_library STATIC
     library/library.cpp library/index.cpp library/storage.cpp
     library/catalog.cpp library/pages.cpp library/page_store.cpp)
 target_link_libraries(folio_library PUBLIC folio_page)
+
+add_library(folio_sharing STATIC
+    sharing/import_note.cpp sharing/export_note.cpp
+    sharing/export.cpp sharing/pdf.cpp)
+target_link_libraries(folio_sharing PUBLIC folio_library PRIVATE libzip::zip)

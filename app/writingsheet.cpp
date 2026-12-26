@@ -1,8 +1,8 @@
 #include "writingsheet.h"
 #include "page/paper.h"
 #include "page/codec.h"
-#include "exchange.h"
-#include "export.h"
+#include "sharing/exchange.h"
+#include "sharing/export.h"
 #include <QClipboard>
 #include <QDateTime>
 #include <QDir>
