@@ -21,7 +21,7 @@ public:
     Canvas *source() const { return canvas; }
     void setSource(Canvas *source);
     bool available() const { return !session.frames.isEmpty(); }
-    bool hasOriginal() const { return !original.buffer().isEmpty(); }
+    bool hasOriginal() const { return playable; }
     bool hasRecording() const { return stored; }
     Recording recording() const { return session; }
     Q_INVOKABLE void play();
@@ -46,6 +46,8 @@ private:
     QTimer timer;
     int index = -1;
     bool stored = false;
+    bool playable = false;
+    QByteArray playbackMetadata;
     QBuffer original;
     std::unique_ptr<QImageReader> reader;
     QImage paper;

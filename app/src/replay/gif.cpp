@@ -46,7 +46,7 @@ bool writeFrame(GifFileType *gif, const QImage &image, QPoint at, int delay)
 }
 }
 
-QByteArray replayGif(QByteArrayView metadata, bool &stored)
+QByteArrayView replayGif(QByteArrayView metadata, bool &stored)
 {
     const auto gif = replayData(metadata);
     stored = !gif.isNull();
@@ -57,7 +57,7 @@ QByteArray replayGif(QByteArrayView metadata, bool &stored)
     const auto h = qFromLittleEndian<quint16>(gif.data() + 8);
     if (!w || !h || w > 4096 || h > 4096)
         return {};
-    return gif.toByteArray();
+    return gif;
 }
 
 QByteArray Recording::encode(const Page &page) const

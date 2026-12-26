@@ -46,7 +46,7 @@ void Replay::refreshRecording()
 {
     stop();
     stored = false;
-    original.setData(canvas ? replayGif(canvas->sheet().metadata, stored) : QByteArray{});
+    playable = canvas && !replayGif(canvas->sheet().metadata, stored).isEmpty();
     emit availableChanged();
 }
 
@@ -79,8 +79,12 @@ void Replay::play()
 void Replay::playOriginal()
 {
     stop();
-    if (!hasOriginal())
+    if (!hasOriginal() || !canvas)
         return;
+    // Paper edits can replace the metadata. Pin its storage while the decoder borrows the GIF.
+    playbackMetadata = canvas->sheet().metadata;
+    const auto gif = replayGif(playbackMetadata, stored);
+    original.setData(QByteArray::fromRawData(gif.data(), gif.size()));
     original.open(QIODevice::ReadOnly);
     reader = std::make_unique<QImageReader>(&original, "gif");
     reader->setAutoDetectImageFormat(false);
@@ -106,6 +110,8 @@ void Replay::stop()
     timer.stop();
     reader.reset();
     original.close();
+    original.setData({});
+    playbackMetadata.clear();
     paper = {};
     shown.clear();
     index = -1;

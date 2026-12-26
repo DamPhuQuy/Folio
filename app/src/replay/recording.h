@@ -20,4 +20,4 @@ struct Recording {
     QByteArray encode(const Page &page) const;
 };
 
-QByteArray replayGif(QByteArrayView metadata, bool &stored);
+QByteArrayView replayGif(QByteArrayView metadata, bool &stored);

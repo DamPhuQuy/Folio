@@ -145,6 +145,11 @@ private slots:
             "R0lGODlhAQABAPAAAP///wAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQADwAAACwAAAAAAQABAAAC"
             "AkQBACH5BAAUAAAALAAAAAABAAEAgAAAAAAAAAICRAEAOw==");
         page.metadata = gifChunk(gif);
+        bool stored = false;
+        const auto view = replayGif(page.metadata, stored);
+        QVERIFY(stored);
+        QCOMPARE(view.size(), gif.size());
+        QVERIFY(view.data() == page.metadata.constData() + 8);
         Canvas canvas;
         Replay replay;
         replay.setSize({400, 300});
@@ -158,13 +163,18 @@ private slots:
         QTRY_COMPARE(pixel(replay), QColor(Qt::black));
         replay.stop();
         QCOMPARE(canvas.sheet().metadata, page.metadata);
+        QVERIFY(replay.hasOriginal());
+        replay.playOriginal();
+        QCOMPARE(pixel(replay), QColor(Qt::white));
         page.metadata = gifChunk(gif.sliced(0, 6) + QByteArray(4, char(0xff)) + gif.sliced(10));
         canvas.loadPage(page);
+        QCOMPARE(pixel(replay).alpha(), 0);
         QVERIFY(!replay.hasOriginal());
         QVERIFY(replay.hasRecording());
         page.metadata = gifChunk(gif).chopped(5);
         canvas.loadPage(page);
         QVERIFY(!replay.hasOriginal());
+        QVERIFY(!replay.hasRecording());
     }
 };
 
