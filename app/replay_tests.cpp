@@ -1,5 +1,5 @@
 #include "playback/replay.h"
-#include "writingsheet.h"
+#include "sheet/writingsheet.h"
 
 #include <QPainter>
 #include <QQuickWindow>

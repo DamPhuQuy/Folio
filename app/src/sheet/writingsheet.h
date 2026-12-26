@@ -2,11 +2,15 @@
 
 #include "canvas/canvas.h"
 #include "library/library.h"
-#include "playback/replay.h"
+#include "library/page_store.h"
 #include <QFutureWatcher>
 #include <QLockFile>
+#include <QUrl>
 #include <memory>
 #include <optional>
+
+class Replay;
+Q_MOC_INCLUDE("playback/replay.h")
 
 class WritingSheet : public Canvas {
     Q_OBJECT
@@ -28,7 +32,6 @@ class WritingSheet : public Canvas {
 public:
     explicit WritingSheet(QQuickItem *parent = nullptr);
     ~WritingSheet() override;
-    static bool load(const Library::Book &book, int row, int &number, Page &page, QString &error);
     QString folder() const { return book.root; }
     QStringList titles() const;
     QStringList folders() const;
@@ -73,8 +76,9 @@ private:
     bool activate(Library::Book candidate, const QString &newTitle = {});
     bool showPage(int row, int page);
     bool add(const QString &title, bool newNote);
-    bool replacePages(const QJsonArray &pages, int target);
+    bool documentUpdated();
     bool organize(const QString &name, int parent, bool newFolder);
+    void setupAutosave();
     void startSave();
     bool completeSave();
     struct Result {
@@ -83,14 +87,14 @@ private:
         QImage picture = {};
     };
     bool startOutput(QFuture<Result> task);
+    void completeOutput();
 
     Library::Book book;
     std::unique_ptr<QLockFile> lock;
     int row = -1, number = 0;
     QString message;
     QTimer idle;
-    QFutureWatcher<QString> writer;
+    QFutureWatcher<Library::SaveResult> writer;
     QFutureWatcher<Result> output;
-    QJsonObject pendingIndex;
     bool changed = false, inFlight = false, operating = false;
 };

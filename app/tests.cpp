@@ -1,4 +1,5 @@
-#include "writingsheet.h"
+#include "sheet/writingsheet.h"
+#include "playback/replay.h"
 #include "page/paper.h"
 #include "page/codec.h"
 

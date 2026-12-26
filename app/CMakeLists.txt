@@ -36,13 +36,17 @@ qt_add_qml_module(ink STATIC
         src/canvas/objects.cpp src/canvas/shapes.cpp src/canvas/selection.cpp
         src/canvas/scene.cpp src/canvas/stroke_node.cpp
         src/canvas/stencil.cpp src/canvas/laser_trail.cpp
-            writingsheet.h writingsheet.cpp src/playback/replay.h src/playback/replay.cpp
+        src/playback/replay.h src/playback/replay.cpp
+        src/sheet/writingsheet.h src/sheet/writingsheet.cpp
+        src/sheet/organization.cpp src/sheet/autosave.cpp src/sheet/output.cpp
 )
-target_include_directories(ink PRIVATE src/canvas src/playback)
-target_link_libraries(ink PUBLIC folio_replay folio_library folio_sharing Qt6::Quick Qt6::QuickControls2 Qt6::QuickDialogs2
-                                 Qt6::Concurrent ZLIB::ZLIB libzip::zip GIF::GIF)
+# Qt's generated type registration includes QML element headers by basename.
+target_include_directories(ink PRIVATE src/canvas src/playback src/sheet)
+target_link_libraries(ink
+    PUBLIC Qt6::Quick folio_library folio_replay
+    PUBLIC ZLIB::ZLIB libzip::zip GIF::GIF Qt6::QuickControls2 Qt6::QuickDialogs2 Qt6::Concurrent folio_sharing)
 
-qt_add_executable(folio WIN32 MACOSX_BUNDLE main.cpp)
+qt_add_executable(folio WIN32 MACOSX_BUNDLE src/main.cpp)
 target_link_libraries(folio PRIVATE inkplugin ink)
 set_target_properties(folio PROPERTIES
     MACOSX_BUNDLE_BUNDLE_NAME Folio
@@ -72,6 +76,6 @@ if(BUILD_TESTING)
         target_link_libraries(export-tests PRIVATE Qt6::Pdf)
     endif()
     set_tests_properties(ink organization page replay export PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
-    qt_add_executable(ink-benchmark benchmark.cpp)
+    qt_add_executable(ink-benchmark benchmarks/ink_benchmark.cpp)
     target_link_libraries(ink-benchmark PRIVATE ink)
 endif()
