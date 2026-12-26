@@ -1,0 +1,33 @@
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
+
+function(folio_test domain name)
+    qt_add_executable(${name}-tests ${domain}/${name}_tests.cpp)
+    target_link_libraries(${name}-tests PRIVATE Qt6::Test ${ARGN})
+    add_test(NAME ${name} COMMAND ${name}-tests)
+    set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+endfunction()
+
+folio_test(ink stroke folio_strokes)
+folio_test(page page folio_page ZLIB::ZLIB)
+folio_test(page paper folio_page)
+folio_test(page selection folio_page)
+folio_test(library library folio_library)
+folio_test(library page_store folio_library)
+folio_test(sharing exchange folio_sharing libzip::zip)
+folio_test(sharing export folio_sharing)
+folio_test(replay recording folio_replay)
+
+folio_test(canvas ink inkplugin ink)
+folio_test(canvas input ink)
+folio_test(canvas editing ink)
+folio_test(playback replay ink ZLIB::ZLIB)
+folio_test(sheet sheet ink folio_sharing)
+folio_test(sheet organization ink)
+folio_test(qml ui inkplugin ink)
+
+find_package(Qt6Pdf QUIET)
+if(TARGET Qt6::Pdf)
+    target_link_libraries(export-tests PRIVATE Qt6::Pdf)
+endif()
+
+add_test(NAME dependencies COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_SOURCE_DIR}/dependencies.cmake")

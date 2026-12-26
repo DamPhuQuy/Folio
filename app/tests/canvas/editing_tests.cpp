@@ -1,0 +1,318 @@
+#include "surface.h"
+#include "playback/replay.h"
+#include <QtTest>
+
+class EditingTests : public QObject {
+    Q_OBJECT
+
+private slots:
+    void initTestCase()
+    {
+        Canvas::configureSurface();
+    }
+
+    void editRemainsValidWhenAnEarlierListenerResetsThePage()
+    {
+        Surface s;
+        connect(&s.canvas, &Canvas::editApplied, &s.canvas, [&] { s.canvas.loadPage({}); });
+        QSignalSpy edits(&s.canvas, &Canvas::editApplied);
+        s.stroke({100, 100}, {200, 100});
+        QCOMPARE(edits.size(), 1);
+        const auto after = edits.first().at(1).value<QHash<int, Stroke>>();
+        QCOMPARE(after.size(), 1);
+        QVERIFY(!s.canvas.canUndo());
+    }
+
+    void selectMoveCancelDelete()
+    {
+        Surface s;
+        s.stroke({100, 100}, {200, 100});
+        s.canvas.setTool(Canvas::Highlighter);
+        s.stroke({100, 130}, {200, 130});
+        s.stroke({300, 100}, {340, 100});
+        QSignalSpy changed(&s.canvas, &Canvas::edited);
+        s.canvas.setTool(Canvas::Select);
+        s.stroke({215, 150}, {85, 85});
+        QVERIFY(s.canvas.hasSelection());
+        QCOMPARE(changed.count(), 0);
+        s.stroke({150, 115}, {170, 165});
+        QCOMPARE(changed.count(), 1);
+        const auto &page = s.canvas.sheet().strokes;
+        const int middle = std::next(page.cbegin()).key(), outside = page.lastKey();
+        QCOMPARE(page.first().samples.first().point, QPointF(120, 150));
+        QCOMPARE(page[middle].samples.last().point, QPointF(220, 180));
+        QCOMPARE(page.last().samples.last().point, QPointF(340, 100));
+        s.canvas.undo();
+        QCOMPARE(page[middle].samples.last().point, QPointF(200, 130));
+        QVERIFY(!s.canvas.hasSelection());
+        s.canvas.redo();
+        QVERIFY(page[middle].hit({140, 180}, {140, 180}, 1));
+        s.stroke({140, 180}, {140, 180});
+        s.tablet(QEvent::TabletPress, {140, 180}, 0.4);
+        s.tablet(QEvent::TabletMove, {250, 280}, 0.4);
+        s.canvas.clearSelection();
+        s.tablet(QEvent::TabletRelease, {250, 280}, 0);
+        QCOMPARE(changed.count(), 3);
+        QCOMPARE(page[middle].samples.last().point, QPointF(220, 180));
+        s.stroke({100, 130}, {250, 200});
+        s.canvas.deleteSelection();
+        QCOMPARE(page.keys(), QList<int>{outside});
+        s.canvas.undo();
+        QCOMPARE(page.size(), 3);
+        s.canvas.redo();
+        QCOMPARE(page.keys(), QList<int>{outside});
+    }
+
+    void lassoSelectsAcrossToolsWithoutTakingTheWholeBox()
+    {
+        Surface s;
+        s.canvas.setTransformOrigin(QQuickItem::TopLeft);
+        s.canvas.setScale(2);
+        s.stroke({70, 70}, {220, 70});
+        s.canvas.setTool(Canvas::Highlighter);
+        s.stroke({70, 180}, {70, 225});
+        s.stroke({180, 180}, {230, 180});
+        const int outside = s.canvas.sheet().strokes.lastKey();
+        s.canvas.setTool(Canvas::Select);
+        QVERIFY(s.canvas.setProperty("lassoMode", true));
+        QSignalSpy changed(&s.canvas, &Canvas::edited);
+        s.tablet(QEvent::TabletPress, {40, 40}, 0.5);
+        for (auto p : QPolygonF{{260, 40}, {260, 110}, {110, 110}, {110, 260}, {40, 260}, {40, 40}})
+            s.tablet(QEvent::TabletMove, p, 0.5);
+        QCOMPARE(s.canvas.lassoPoints().size(), 7);
+        s.tablet(QEvent::TabletRelease, {40, 40}, 0);
+        QVERIFY(s.canvas.lassoPoints().isEmpty());
+        QVERIFY(s.canvas.hasSelection());
+        QCOMPARE(changed.count(), 0);
+        s.canvas.deleteSelection();
+        QCOMPARE(s.canvas.sheet().strokes.keys(), QList<int>{outside});
+        s.canvas.undo();
+        QCOMPARE(s.canvas.sheet().strokes.size(), 3);
+        s.tablet(QEvent::TabletPress, {40, 40}, 0.5);
+        s.tablet(QEvent::TabletMove, {240, 240}, 0.5);
+        s.canvas.clearSelection();
+        QVERIFY(s.canvas.lassoPoints().isEmpty());
+        QVERIFY(!s.canvas.hasSelection());
+    }
+
+    void oneStrokePerUndoAndTapReplacesRedo()
+    {
+        Surface s;
+        s.stroke({100, 150}, {220, 180});
+        QVERIFY(s.canvas.canUndo());
+        s.canvas.undo();
+        QVERIFY(!s.canvas.canUndo());
+        QVERIFY(s.canvas.canRedo());
+        s.canvas.redo();
+        QVERIFY(s.canvas.canUndo());
+        QVERIFY(!s.canvas.canRedo());
+        s.canvas.undo();
+        s.tablet(QEvent::TabletPress, {200, 200}, 0.5);
+        s.tablet(QEvent::TabletRelease, {200, 200}, 0);
+        QVERIFY(s.canvas.canUndo());
+        QVERIFY(!s.canvas.canRedo());
+    }
+
+    void crossingBetweenSamplesErasesTheWholeStroke()
+    {
+        Surface s;
+        s.stroke({100, 200}, {300, 200});
+        s.canvas.setTool(2);
+        s.stroke({200, 100}, {200, 300});
+        s.canvas.undo();
+        QVERIFY(s.canvas.canUndo());
+        QVERIFY(s.canvas.canRedo());
+        s.canvas.redo();
+
+        // A second pass at the far end must miss and leave history unchanged.
+        s.stroke({290, 190}, {290, 210});
+        s.canvas.undo();
+        QVERIFY(s.canvas.canUndo());
+        s.canvas.undo();
+        QVERIFY(!s.canvas.canUndo());
+    }
+
+    void splittingEarlyInkLeavesLaterStrokesOutOfReplay()
+    {
+        Surface s;
+        s.stroke({20, 60}, {230, 60});
+        for (int i = 0; i < 150; ++i)
+            s.stroke({20, 180}, {230, 180});
+        Replay replay;
+        replay.setSource(&s.canvas);
+        s.canvas.setTool(Canvas::Eraser);
+        QVERIFY(s.canvas.setProperty("segmentEraser", true));
+        for (int pass = 0; pass < 2; ++pass) {
+            s.stroke({95, 40}, {95, 90});
+            QCOMPARE(s.canvas.sheet().strokes.size(), 152);
+            QCOMPARE(replay.recording().frames.constLast().changed.size(), 2);
+            s.canvas.undo();
+            Page loaded;
+            for (const auto &stroke : s.canvas.sheet().strokes)
+                loaded.strokes.insert(loaded.strokes.size() + 1, stroke);
+            s.canvas.loadPage(std::move(loaded));
+        }
+    }
+
+    void segmentEraserKeepsOrderAndCommitsOnce()
+    {
+        Surface s;
+        Page page;
+        page.background = QImage(1000, 700, QImage::Format_RGB32);
+        page.background.fill(Qt::white);
+        for (int id : {1, 2}) {
+            auto &ink = page.strokes[id];
+            ink.color = id == 1 ? QColor(Qt::blue) : QColor(255, 200, 0, 64);
+            ink.appendExact({20, id * 65.}, 2);
+            ink.appendExact({300, id * 65.}, 4);
+        }
+        auto &line = page.strokes[3];
+        line.object = {{"kind", "line"}};
+        line.color = Qt::red;
+        line.appendExact({40, 65}, 1);
+        line.appendExact({280, 65}, 1);
+        page.strokes[5].appendExact({250, 180}, 1);
+        s.canvas.loadPage(page);
+        Replay replay;
+        replay.setSource(&s.canvas);
+        QSignalSpy changes(&s.canvas, &Canvas::edited);
+        s.canvas.setTool(Canvas::Eraser);
+        QVERIFY(s.canvas.setProperty("segmentEraser", true));
+        const auto &ink = s.canvas.sheet().strokes;
+        s.tablet(QEvent::TabletPress, {95, 40}, 0.5);
+        s.tablet(QEvent::TabletMove, {95, 160}, 0.5);
+        QCOMPARE(ink.size(), 6);
+        QEvent lost(QEvent::WindowDeactivate);
+        QCoreApplication::sendEvent(&s.window, &lost);
+        QCOMPARE(ink.keys(), page.strokes.keys());
+        QVERIFY(!s.canvas.canUndo() && !replay.available());
+
+        s.tablet(QEvent::TabletPress, {95, 40}, 0.5);
+        for (auto p : QPolygonF{{95, 160}, {180, 160}, {180, 40}})
+            s.tablet(QEvent::TabletMove, p, 0.5);
+        s.tablet(QEvent::TabletRelease, {180, 40}, 0);
+        QCOMPARE(changes.count(), 1);
+        QCOMPARE(ink.size(), 8);
+        for (int id = 1; id <= 6; ++id) {
+            const auto &part = ink[id];
+            QCOMPARE(part.color, page.strokes[id <= 3 ? 1 : 2].color);
+            QVERIFY(!part.hit({95, 40}, {95, 160}, 0));
+            QVERIFY(!part.hit({180, 40}, {180, 160}, 0));
+        }
+        QCOMPARE(ink[7].object, line.object);
+        QCOMPARE(ink[8].bounds, page.strokes[5].bounds);
+        s.canvas.undo();
+        QVERIFY(!s.canvas.canUndo());
+        QCOMPARE(ink.keys(), page.strokes.keys());
+        QCOMPARE(ink[1].bounds, page.strokes[1].bounds);
+        s.canvas.redo();
+        const auto session = replay.recording();
+        QCOMPARE(session.frames.size(), 3);
+        auto played = session.initial;
+        for (const auto &frame : session.frames)
+            frame.apply(played);
+        QCOMPARE(played.keys(), ink.keys());
+        for (int id : ink.keys())
+            QCOMPARE(played[id].bounds, ink[id].bounds);
+    }
+
+    void rulerGripsAndEdgeSnap()
+    {
+        Surface s;
+        s.canvas.setGuide(Canvas::Ruler, {200, 180});
+        const auto &ink = s.canvas.sheet().strokes;
+        s.stroke({30, 230}, {300, 178});
+        QCOMPARE(ink.last().samples.last().point, QPointF(300, 178));
+        s.stroke({30, 184}, {300, 80});
+        QCOMPARE(ink.last().bounds, QRectF(30, 180, 270, 0));
+        s.stroke({200, 210}, {180, 170}); // Move the grip.
+        s.stroke({320, 170}, {150, 280}); // Rotate by 90°.
+        QCOMPARE(ink.size(), 2);
+        s.canvas.setTool(Canvas::Highlighter);
+        s.stroke({184, 40}, {90, 310});
+        QCOMPARE(ink.last().bounds, QRectF(180, 40, 0, 270));
+        s.canvas.undo();
+        QCOMPARE(ink.size(), 2);
+        s.canvas.setTool(Canvas::Eraser);
+        QCOMPARE(s.canvas.guide(), Canvas::NoGuide);
+    }
+
+    void protractorFollowsArcAtZoom()
+    {
+        Surface s;
+        s.canvas.setTransformOrigin(QQuickItem::TopLeft);
+        const QPointF center(160, 180);
+        s.canvas.setGuide(Canvas::Protractor, center);
+        s.canvas.setScale(1.25);
+        const auto &ink = s.canvas.sheet().strokes;
+        s.stroke({200, 101}, {300, 225});
+        QCOMPARE(ink.size(), 1);
+        QVERIFY(ink.last().samples.size() > 8);
+        for (auto sample : ink.last().samples) {
+            QCOMPARE(QLineF(center, sample.point).length(), 104.);
+            QVERIFY(sample.point.y() <= center.y());
+        }
+        s.stroke({200, 355}, {200, 100}); // Opposite half stays free.
+        QCOMPARE(ink.last().samples.last().point, QPointF(160, 80));
+        s.canvas.turnGuide(90);
+        s.stroke({333, 225}, {200, 100});
+        QCOMPARE(ink.last().samples.first().point, QPointF(264, 180));
+        QCOMPARE(ink.last().samples.last().point, QPointF(160, 76));
+    }
+
+    void laserFadesWithoutEdits()
+    {
+        Surface s;
+        s.window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&s.window));
+        Replay replay;
+        replay.setSource(&s.canvas);
+        QSignalSpy changed(&s.canvas, &Canvas::edited);
+        s.canvas.setTool(Canvas::Laser);
+        s.stroke({40, 40}, {160, 40});
+        s.stroke({40, 80}, {160, 80});
+        auto *trail = s.canvas.findChild<QQuickItem *>("laserTrail");
+        QVERIFY(trail);
+        QCOMPARE(trail->childItems().size(), 2);
+        if (s.window.rendererInterface()->graphicsApi() != QSGRendererInterface::Software) {
+            const auto image = s.window.grabWindow();
+            const auto pixel = image.pixelColor((QPointF(100, 40) * image.devicePixelRatio()).toPoint());
+            QVERIFY(pixel.red() > 200 && pixel.green() < 100);
+        }
+        QTRY_VERIFY_WITH_TIMEOUT(trail->childItems().isEmpty(), 3000);
+        s.stroke({40, 40}, {120, 70});
+        s.canvas.setTool(Canvas::Pen);
+        QVERIFY(!s.canvas.findChild<QQuickItem *>("laserTrail"));
+        QVERIFY(s.canvas.sheet().strokes.isEmpty());
+        QVERIFY(!s.canvas.canUndo());
+        QVERIFY(!replay.available());
+        QCOMPARE(changed.size(), 0);
+    }
+
+    void shapesUseTheInkHistory()
+    {
+        Surface s;
+        s.canvas.setTool(Canvas::Rectangle);
+        s.canvas.setInkColor(Qt::red);
+        s.stroke({160, 140}, {30, 20});
+        const auto &strokes = s.canvas.sheet().strokes;
+        QCOMPARE(strokes.last().bounds, QRectF(30, 20, 130, 120));
+        QCOMPARE(strokes.last().samples.size(), 5);
+        QVERIFY(!strokes.last().hit({80, 90}, {80, 90}, 1));
+        s.canvas.setTool(Canvas::Eraser);
+        s.stroke({80, 10}, {80, 40});
+        QVERIFY(strokes.isEmpty());
+        s.canvas.undo();
+        QCOMPARE(strokes.last().color, QColor(Qt::red));
+        for (auto tool : {Canvas::Line, Canvas::Arrow, Canvas::Ellipse}) {
+            s.canvas.setTool(tool);
+            s.stroke({200, 200}, {200, 200});
+            QVERIFY(strokes.last().samples.size() >= 2);
+            s.canvas.undo();
+            QCOMPARE(strokes.size(), 1);
+        }
+    }
+};
+
+QTEST_MAIN(EditingTests)
+#include "editing_tests.moc"

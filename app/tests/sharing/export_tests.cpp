@@ -1,12 +1,7 @@
 #include "sharing/export.h"
 #include "page/objects.h"
-#include "page/paper.h"
-#include "sheet/writingsheet.h"
 
 #include <QBuffer>
-#include <QClipboard>
-#include <QGuiApplication>
-#include <QMimeData>
 #include <QTemporaryDir>
 #include <QtTest>
 #ifdef QT_PDF_LIB
@@ -91,50 +86,6 @@ private slots:
         QVERIFY(!Output::image({}, invalid).isEmpty());
         QVERIFY(!QFileInfo::exists(invalid));
         QVERIFY(!Output::image(page, tmp.filePath("image.txt")).isEmpty());
-    }
-
-    void shareUnsavedPage()
-    {
-        if (QGuiApplication::platformName() != "offscreen")
-            QSKIP("Only exercise the isolated offscreen clipboard.");
-        WritingSheet sheet;
-        auto page = blankPage({{"size", "a8"}, {"template", "blank"}});
-        page.background.setText("Comment", "private");
-        page.metadata = "sINK-private";
-        sheet.loadPage(page);
-        sheet.setTool(Canvas::Text);
-        QVERIFY(sheet.putText(0, {20, 30}, {{"txt", "Việt"}, {"size", 40}}).isEmpty());
-        QVERIFY(sheet.modified());
-        const auto expected = Output::flatten(sheet.sheet());
-        QVERIFY(expected != page.background);
-        QTemporaryDir tmp;
-        const auto jpeg = tmp.filePath("page.JpEg");
-        QSignalSpy done(&sheet, &WritingSheet::outputFinished);
-        QVERIFY(!sheet.exportFile(QUrl::fromLocalFile(jpeg), "png"));
-        QVERIFY(!sheet.exportFile(QUrl::fromLocalFile(tmp.filePath("other.png")), "jpg"));
-        QVERIFY(!sheet.busy());
-        QVERIFY(!QFileInfo::exists(jpeg));
-        QVERIFY(!QFileInfo::exists(tmp.filePath("other.png")));
-        QVERIFY(sheet.exportFile(QUrl::fromLocalFile(jpeg), "jpg"));
-        QVERIFY(!sheet.copyPage());
-        QTRY_COMPARE(done.size(), 1);
-        QVERIFY2(sheet.error().isEmpty(), qPrintable(sheet.error()));
-        QCOMPARE(QImage(jpeg).size(), expected.size());
-        auto *clipboard = QGuiApplication::clipboard();
-        clipboard->setText("old");
-        QVERIFY(sheet.copyPage());
-        QTRY_COMPARE(done.size(), 2);
-        QVERIFY(done.last().at(1).toBool());
-        QCOMPARE(clipboard->image(), expected);
-        QVERIFY(clipboard->image().textKeys().isEmpty());
-        QVERIFY(!clipboard->mimeData()->hasText());
-        QVERIFY(sheet.modified() && sheet.canUndo());
-        sheet.loadPage({});
-        QVERIFY(sheet.copyPage());
-        QTRY_COMPARE(done.size(), 3);
-        QVERIFY(!done.last().at(1).toBool());
-        QVERIFY(!sheet.error().isEmpty());
-        QCOMPARE(clipboard->image(), expected);
     }
 
     void pdfFollowsPageOrderAndPaper()

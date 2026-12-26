@@ -1,0 +1,243 @@
+#include "surface.h"
+
+#include <QQmlApplicationEngine>
+#include <QQmlProperty>
+#include <QtTest>
+
+class CanvasTests : public QObject {
+    Q_OBJECT
+
+    static bool showForCapture(QQuickWindow &window)
+    {
+        // A focus change cancels an active stroke. These tests inject tablet events directly.
+        window.setFlag(Qt::WindowDoesNotAcceptFocus);
+        window.show();
+        if (!QTest::qWaitForWindowExposed(&window))
+            return false;
+        // Wayland can assign the output scale after the initial exposure.
+        QSignalSpy presented(&window, &QQuickWindow::frameSwapped);
+        window.update();
+        return presented.wait();
+    }
+
+private slots:
+    void initTestCase()
+    {
+        Canvas::configureSurface();
+    }
+
+    void cachedCalligraphyKeepsThinStrokes()
+    {
+        QQmlApplicationEngine engine;
+        engine.loadFromModule("Folio", "Main");
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window && QTest::qWaitForWindowActive(window));
+        auto *ink = window->findChild<Canvas *>("ink");
+        auto *view = window->findChild<QQuickItem *>("pageView");
+        QVERIFY(ink && view);
+        QVERIFY(view->setProperty("zoom", 0.8));
+        QVERIFY(view->setProperty("contentY", 1));
+        const auto origin = ink->mapToScene({});
+        const auto density = ink->pixelDensity();
+        const QPointF pixels(origin.x() * density.width(), origin.y() * density.height());
+        QCOMPARE(pixels, QPointF(pixels.toPoint()));
+        if (window->rendererInterface()->graphicsApi() == QSGRendererInterface::Software)
+            QSKIP("GPU ink comparison needs a graphics backend");
+        const auto point = [ink](int x, int y) { return ink->mapToScene({qreal(x), qreal(y)}).toPoint(); };
+        for (int x = 50; x < 350; x += 20) {
+            QTest::mousePress(window, Qt::LeftButton, {}, point(x, 150));
+            QTest::mouseRelease(window, Qt::LeftButton, {}, point(x, 50));
+        }
+        const auto dot = [&] { QTest::mouseClick(window, Qt::LeftButton, {}, point(400, 100)); };
+        for (int i = 15; i < 127; ++i)
+            dot();
+        QCOMPARE(ink->sheet().strokes.size(), 127);
+        const auto before = window->grabWindow();
+        dot();
+        QCOMPARE(ink->sheet().strokes.size(), 128);
+        bool cached = false;
+        for (auto *item : ink->childItems())
+            cached |= QQmlProperty::read(item, "layer.enabled").toBool();
+        QVERIFY(cached);
+        const auto after = window->grabWindow();
+        const auto row = point(40, 100) * before.devicePixelRatio();
+        const int end = qRound(point(360, 100).x() * before.devicePixelRatio());
+        int inkAmount = 0, difference = 0;
+        for (int x = row.x(); x < end; ++x) {
+            const auto red = qRed(before.pixel(x, row.y()));
+            inkAmount += 255 - red;
+            difference += std::abs(red - qRed(after.pixel(x, row.y())));
+        }
+        QVERIFY(inkAmount > 0);
+        QVERIFY(difference < inkAmount * 0.05);
+    }
+
+    void denseInkRemainsVisibleAndEditable()
+    {
+        Surface s;
+        QVERIFY(showForCapture(s.window));
+        if (s.window.rendererInterface()->graphicsApi() == QSGRendererInterface::Software)
+            QSKIP("GPU ink comparison needs a graphics backend");
+
+        s.canvas.setTool(Canvas::Pen);
+        s.canvas.setInkColor(Qt::blue);
+        s.canvas.setWidthMm(2);
+        s.stroke({30, 100}, {200, 100});
+        const auto pixel = [&](int x, int y) {
+            const auto image = s.window.grabWindow();
+            return image.pixelColor((QPointF(x, y) * image.devicePixelRatio()).toPoint());
+        };
+        QCOMPARE(pixel(60, 100), QColor(Qt::blue));
+        s.canvas.setTool(Canvas::Highlighter);
+        s.stroke({30, 20}, {140, 20});
+        const auto tint = pixel(60, 20);
+        s.canvas.setTool(Canvas::Pen);
+        for (int i = 0; i < 1000; ++i) {
+            const qreal y = 250 + i % 110;
+            s.stroke({20, y}, {320, y});
+        }
+        QCOMPARE(pixel(60, 100), QColor(Qt::blue));
+        QCOMPARE(pixel(60, 20), tint);
+
+        Page page = s.canvas.sheet();
+        Stroke picture;
+        picture.object = {{"data", "image"}};
+        picture.bounds = {30, 80, 100, 40};
+        picture.picture = QImage(4, 4, QImage::Format_RGB32);
+        picture.picture.fill(Qt::green);
+        page.strokes.insert(page.strokes.lastKey() + 1, picture);
+        Stroke text;
+        text.object = {{"txt", "x"}};
+        text.bounds = {90, 110, 20, 20};
+        text.picture = QImage(4, 4, QImage::Format_RGB32);
+        text.picture.fill(Qt::yellow);
+        page.strokes.insert(page.strokes.lastKey() + 1, text);
+        s.canvas.loadPage(std::move(page));
+        QCOMPARE(pixel(60, 90), QColor(Qt::green));
+        QCOMPARE(pixel(60, 100), QColor(Qt::blue));
+        for (int i = 0; i < 64; ++i)
+            s.stroke({20, 310}, {320, 310});
+        s.canvas.setInkColor(Qt::red);
+        s.tablet(QEvent::TabletPress, {100, 40}, 0.5);
+        QTest::qWait(260); // Hold the pen through the pending cache refresh.
+        QCOMPARE(s.canvas.sheet().strokes.last().color, QColor(Qt::red));
+        s.tablet(QEvent::TabletMove, {100, 160}, 0.5);
+        QCOMPARE(pixel(100, 100), QColor(Qt::red));
+        QCOMPARE(pixel(100, 120), QColor(Qt::yellow));
+        QCOMPARE(pixel(60, 100), QColor(Qt::blue));
+        s.tablet(QEvent::TabletRelease, {100, 160}, 0);
+        QTest::qWait(260);
+        QCOMPARE(pixel(100, 100), QColor(Qt::red));
+        QCOMPARE(pixel(100, 120), QColor(Qt::yellow));
+        QCOMPARE(pixel(60, 310), QColor(Qt::blue));
+        s.canvas.setTool(Canvas::Eraser);
+        s.stroke({60, 50}, {60, 150});
+        QCOMPARE(pixel(60, 100), QColor(Qt::green));
+        s.canvas.undo();
+        QCOMPARE(pixel(60, 100), QColor(Qt::blue));
+        s.canvas.redo();
+        QCOMPARE(pixel(60, 100), QColor(Qt::green));
+        s.canvas.undo();
+        s.canvas.setTool(Canvas::Select);
+        s.stroke({60, 100}, {60, 100});
+        s.tablet(QEvent::TabletPress, {60, 100}, 0.5);
+        s.tablet(QEvent::TabletMove, {60, 200}, 0.5);
+        QCOMPARE(pixel(60, 100), QColor(Qt::green));
+        QCOMPARE(pixel(60, 200), QColor(Qt::blue));
+        s.tablet(QEvent::TabletRelease, {60, 200}, 0);
+        s.canvas.setWidth(5000);
+        QCOMPARE(pixel(60, 200), QColor(Qt::blue));
+        s.canvas.setWidth(400);
+        s.canvas.setScale(1.5);
+        s.canvas.setTransformOrigin(QQuickItem::TopLeft);
+        QCOMPARE(pixel(90, 300), QColor(Qt::blue));
+        s.canvas.loadPage({});
+        QCOMPARE(pixel(90, 300), QColor(Qt::white));
+    }
+
+    void translucentInkCompositesOncePerStroke()
+    {
+        Surface s;
+        QVERIFY(showForCapture(s.window));
+        s.canvas.setTool(Canvas::Highlighter);
+        s.tablet(QEvent::TabletPress, {20, 80}, 0.4);
+        s.tablet(QEvent::TabletMove, {350, 80}, 0.4);
+        const auto blue = [&] {
+            const auto image = s.window.grabWindow();
+            return image.pixelColor((QPointF(160, 80) * image.devicePixelRatio()).toPoint()).blue();
+        };
+        const auto first = blue();
+        QVERIFY(first > 180 && first < 210);
+        s.tablet(QEvent::TabletMove, {40, 80}, 0.4);
+        QCOMPARE(blue(), first);
+        s.tablet(QEvent::TabletRelease, {40, 80}, 0);
+        const auto once = s.window.grabWindow();
+        s.stroke({80, 80}, {320, 80});
+        QVERIFY(blue() < first);
+        s.canvas.undo();
+        QCOMPARE(s.window.grabWindow(), once);
+        s.canvas.setTool(Canvas::Select);
+        s.stroke({160, 80}, {160, 80});
+        s.tablet(QEvent::TabletPress, {160, 80}, 0.4);
+        s.tablet(QEvent::TabletMove, {160, 110}, 0.4);
+        QCOMPARE(blue(), 255);
+        s.tablet(QEvent::TabletRelease, {160, 110}, 0);
+        QCOMPARE(blue(), 255);
+        s.canvas.undo();
+        QCOMPARE(s.window.grabWindow(), once);
+    }
+
+    void movingInkTrailsThenReachesLastContact()
+    {
+        Surface s;
+        QVERIFY(showForCapture(s.window));
+        if (s.window.rendererInterface()->graphicsApi() == QSGRendererInterface::Software)
+            QSKIP("GPU ink comparison needs a graphics backend");
+        const QPointF end(100.5, 80.5);
+        auto tipColor = [&](const QImage &image) {
+            const auto p = end * image.devicePixelRatio();
+            return image.pixelColor(int(p.x()), int(p.y()));
+        };
+        const auto blank = tipColor(s.window.grabWindow());
+        for (int tool : {0, 1}) {
+            s.canvas.setTool(tool);
+            s.tablet(QEvent::TabletPress, {90.5, 80.5}, 0.8, 100);
+            s.tablet(QEvent::TabletMove, end, 0.8, 105);
+            QCOMPARE(tipColor(s.window.grabWindow()), blank);
+            if (tool == 0)
+                QTRY_VERIFY(tipColor(s.window.grabWindow()) != blank);
+            s.tablet(QEvent::TabletRelease, {112, 60}, 0);
+            QVERIFY(tipColor(s.window.grabWindow()) != blank);
+            s.canvas.undo();
+        }
+    }
+
+    void liveInkMatchesReleaseAndRedo()
+    {
+        Surface s;
+        QVERIFY(showForCapture(s.window));
+        if (s.window.rendererInterface()->graphicsApi() == QSGRendererInterface::Software)
+            QSKIP("GPU ink comparison needs a graphics backend");
+        const auto blank = s.window.grabWindow();
+        s.tablet(QEvent::TabletPress, {40, 80}, 0.1);
+        QVERIFY(s.window.grabWindow() != blank);
+        for (int i = 1; i <= 192; ++i) {
+            s.tablet(QEvent::TabletMove, {40.0 + i, 80}, i / 192.0);
+            if (i == 96)
+                QVERIFY(s.window.grabWindow() != blank);
+        }
+        QTest::qWait(25);
+        const auto live = s.window.grabWindow();
+        QVERIFY(live != blank);
+        s.tablet(QEvent::TabletRelease, {235, 74}, 0);
+        QCOMPARE(s.window.grabWindow(), live);
+        s.canvas.undo();
+        QCOMPARE(s.window.grabWindow(), blank);
+        s.canvas.redo();
+        QCOMPARE(s.window.grabWindow(), live);
+    }
+};
+
+QTEST_MAIN(CanvasTests)
+#include "ink_tests.moc"
