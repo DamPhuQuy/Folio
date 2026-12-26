@@ -51,6 +51,27 @@ private slots:
         QCOMPARE(s.window.cursor().shape(), Qt::ArrowCursor);
     }
 
+    void replacementStylusCanStartAfterDisconnect()
+    {
+        Surface s;
+        s.window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&s.window));
+        {
+            QPointingDevice pen("Temporary pen", 43, QInputDevice::DeviceType::Stylus,
+                                QPointingDevice::PointerType::Pen, QInputDevice::Capability::Position, 1, 1);
+            QTabletEvent press(QEvent::TabletPress, &pen, {30, 40}, {30, 40}, 0.5, 0, 0, 0, 0, 0,
+                               Qt::NoModifier, Qt::LeftButton, Qt::LeftButton);
+            QCoreApplication::sendEvent(&s.window, &press);
+            QCOMPARE(s.canvas.sheet().strokes.size(), 1);
+        }
+        s.stroke({80, 60}, {100, 65});
+        QCOMPARE(s.canvas.sheet().strokes.size(), 2);
+        s.canvas.undo();
+        QCOMPARE(s.canvas.sheet().strokes.size(), 1);
+        s.canvas.undo();
+        QVERIFY(s.canvas.sheet().strokes.isEmpty());
+    }
+
     void cursorTracksToolAndZoom()
     {
         Surface s;

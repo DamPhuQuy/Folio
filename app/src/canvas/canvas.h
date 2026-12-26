@@ -142,7 +142,7 @@ private:
     bool erasing = false, segmentEraser = false;
     Input active = None;
     QCursor tipCursor, eraserCursor;
-    const QPointingDevice *stylus = nullptr;
+    QPointer<const QPointingDevice> stylus;
     bool hasPressure = false;
     QPointF previous;
     qreal previousPressure = 0;

@@ -16,6 +16,9 @@ bool Canvas::eventFilter(QObject *, QEvent *event)
     }
     if (type == QEvent::WindowDeactivate || type == QEvent::Hide)
         cancel();
+    // A disconnected device can disappear without sending a release.
+    if (active == Tablet && !stylus && (type == QEvent::TabletPress || type == QEvent::MouseButtonPress))
+        finish(previous, previousPressure);
     if (type != QEvent::TabletPress && type != QEvent::TabletMove && type != QEvent::TabletRelease)
         return false;
     if (type != QEvent::TabletPress && active != Tablet)
