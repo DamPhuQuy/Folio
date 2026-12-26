@@ -13,11 +13,21 @@ find_package(GIF 5.1 REQUIRED)
 find_package(libzip CONFIG REQUIRED)
 qt_standard_project_setup(REQUIRES 6.5)
 
+set(qml_files
+    qml/Main.qml qml/PageView.qml qml/WritingTools.qml qml/InkColorButton.qml
+    qml/LibraryBar.qml qml/FileAction.qml qml/OrganizeDialog.qml
+    qml/PaperDialog.qml qml/TextDialog.qml qml/ReplayDialog.qml)
+foreach(file IN LISTS qml_files)
+    get_filename_component(name "${file}" NAME)
+    set_source_files_properties("${file}" PROPERTIES QT_RESOURCE_ALIAS "${name}")
+endforeach()
+set_source_files_properties(resources/folio.png PROPERTIES QT_RESOURCE_ALIAS folio.png)
+
 qt_add_qml_module(ink STATIC
     URI Folio
     OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/Folio"
-    QML_FILES Main.qml
-    RESOURCES folio.png
+    QML_FILES ${qml_files}
+    RESOURCES resources/folio.png
     SOURCES canvas.h canvas.cpp stroke.h stroke.cpp
             page.h page.cpp library.h library.cpp exchange.h exchange.cpp
             writingsheet.h writingsheet.cpp replay.h replay.cpp export.h export.cpp

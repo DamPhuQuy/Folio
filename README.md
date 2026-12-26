@@ -1,6 +1,6 @@
 # Folio
 
-<img src="app/folio.png" alt="Folio" width="104">
+<img src="app/resources/folio.png" alt="Folio" width="104">
 
 Folio is a handwriting app for Linux, Windows and macOS. Write with a
 stylus or mouse, add text and pictures, and organize notes into folders
