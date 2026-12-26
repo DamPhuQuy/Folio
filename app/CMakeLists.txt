@@ -7,7 +7,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 if(MSVC)
     add_compile_options(/utf-8 /permissive- /Zc:__cplusplus)
 endif()
-find_package(Qt6 6.5 REQUIRED COMPONENTS Quick Concurrent)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Quick QuickControls2 QuickDialogs2 Concurrent)
 find_package(ZLIB REQUIRED)
 find_package(GIF 5.1 REQUIRED)
 find_package(libzip CONFIG REQUIRED)
@@ -16,11 +16,28 @@ qt_standard_project_setup(REQUIRES 6.5)
 qt_add_qml_module(ink STATIC
     URI Folio
     OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/Folio"
+    QML_FILES Main.qml
+    RESOURCES folio.png
     SOURCES canvas.h canvas.cpp stroke.h stroke.cpp
             page.h page.cpp library.h library.cpp exchange.h exchange.cpp
             writingsheet.h writingsheet.cpp replay.h replay.cpp export.h export.cpp
 )
-target_link_libraries(ink PUBLIC Qt6::Quick Qt6::Concurrent ZLIB::ZLIB libzip::zip GIF::GIF)
+target_link_libraries(ink PUBLIC Qt6::Quick Qt6::QuickControls2 Qt6::QuickDialogs2
+                                 Qt6::Concurrent ZLIB::ZLIB libzip::zip GIF::GIF)
+
+qt_add_executable(folio WIN32 MACOSX_BUNDLE main.cpp)
+target_link_libraries(folio PRIVATE inkplugin ink)
+set_target_properties(folio PROPERTIES
+    MACOSX_BUNDLE_BUNDLE_NAME Folio
+    MACOSX_BUNDLE_GUI_IDENTIFIER org.writecanvas.native)
+
+install(TARGETS folio BUNDLE DESTINATION . RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+# Use the distribution's Qt on Linux. Its input plugins may lack relocatable RPATHs.
+if(WIN32 OR APPLE)
+    qt_generate_deploy_qml_app_script(TARGET folio OUTPUT_SCRIPT deploy_script
+        NO_UNSUPPORTED_PLATFORM_ERROR)
+    install(SCRIPT ${deploy_script})
+endif()
 
 include(CTest)
 if(BUILD_TESTING)
