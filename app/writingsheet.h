@@ -2,7 +2,7 @@
 
 #include "canvas/canvas.h"
 #include "library/library.h"
-#include "replay.h"
+#include "playback/replay.h"
 #include <QFutureWatcher>
 #include <QLockFile>
 #include <memory>

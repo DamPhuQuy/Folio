@@ -660,7 +660,7 @@ bool WritingSheet::storeReplay(Replay *replay, bool remove)
     if (!save())
         return false;
     const auto file = noteAt(book, row)["pages"][number]["file"].toString();
-    const auto recording = remove ? Replay::Recording{} : replay->recording();
+    const auto recording = remove ? Recording{} : replay->recording();
     return startOutput(QtConcurrent::run([book = book, file, page = sheet(), recording, remove]() -> Result {
         const auto gif = remove ? QByteArray{} : recording.encode(page);
         if (!remove && gif.isEmpty())

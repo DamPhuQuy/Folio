@@ -1,0 +1,139 @@
+#include "playback/replay.h"
+#include "page/paint.h"
+
+#include <QPainter>
+#include <algorithm>
+
+Replay::Replay(QQuickItem *parent) : QQuickPaintedItem(parent)
+{
+    timer.setSingleShot(true);
+    connect(&timer, &QTimer::timeout, this, &Replay::advance);
+}
+
+void Replay::setSource(Canvas *source)
+{
+    if (source == canvas)
+        return;
+    if (canvas)
+        disconnect(canvas, nullptr, this, nullptr);
+    canvas = source;
+    if (canvas) {
+        connect(canvas, &Canvas::editApplied, this, &Replay::capture);
+        connect(canvas, &Canvas::pageLoaded, this, &Replay::reset);
+        connect(canvas, &Canvas::recordingChanged, this, &Replay::refreshRecording);
+        connect(canvas, &QObject::destroyed, this, [this] {
+            canvas = nullptr;
+            reset();
+            emit sourceChanged();
+        });
+    }
+    reset();
+    emit sourceChanged();
+}
+
+void Replay::reset()
+{
+    session.frames.clear();
+    session.initial.clear();
+    if (canvas) {
+        session.initial = canvas->sheet().strokes;
+        session.initial.detach(); // Pay for the index copy on page load instead of the first pen contact.
+    }
+    refreshRecording();
+}
+
+void Replay::refreshRecording()
+{
+    stop();
+    stored = false;
+    original.setData(canvas ? replayGif(canvas->sheet().metadata, stored) : QByteArray{});
+    emit availableChanged();
+}
+
+void Replay::capture(const QHash<int, Stroke> &before, const QHash<int, Stroke> &after)
+{
+    if (index >= 0 || reader)
+        stop();
+    QElapsedTimer now;
+    now.start();
+    if (!session.capture(before, after, available() ? elapsed.msecsTo(now) : 0))
+        return;
+    elapsed = now;
+    if (session.frames.size() == 1)
+        emit availableChanged();
+}
+
+void Replay::play()
+{
+    stop();
+    if (!available())
+        return;
+    paper = canvas->sheet().background;
+    reduction = canvas->sheet().reduction;
+    shown = session.initial;
+    index = 0;
+    timer.start(session.frames.constFirst().delay);
+    update();
+}
+
+void Replay::playOriginal()
+{
+    stop();
+    if (!hasOriginal())
+        return;
+    original.open(QIODevice::ReadOnly);
+    reader = std::make_unique<QImageReader>(&original, "gif");
+    reader->setAutoDetectImageFormat(false);
+    advance();
+}
+
+void Replay::advance()
+{
+    if (reader) {
+        paper = reader->read();
+        if (!paper.isNull() && reader->canRead())
+            timer.start(std::clamp(reader->nextImageDelay(), 40, 2500));
+    } else if (index >= 0 && index < session.frames.size()) {
+        session.frames.at(index++).apply(shown);
+        if (index < session.frames.size())
+            timer.start(session.frames.at(index).delay);
+    }
+    update();
+}
+
+void Replay::stop()
+{
+    timer.stop();
+    reader.reset();
+    original.close();
+    paper = {};
+    shown.clear();
+    index = -1;
+    update();
+}
+
+void Replay::paint(QPainter *painter)
+{
+    if (paper.isNull()) {
+        if (reader) {
+            painter->setPen(Qt::darkGray);
+            painter->drawText(boundingRect(), Qt::AlignCenter, "Cannot decode the original replay GIF.");
+        }
+        return;
+    }
+    const auto fitted = QSizeF(paper.size()).scaled(size(), Qt::KeepAspectRatio);
+    QRectF page({}, fitted);
+    page.moveCenter(boundingRect().center());
+    painter->save();
+    painter->setRenderHint(QPainter::SmoothPixmapTransform);
+    painter->drawImage(page, paper);
+    if (!shown.isEmpty()) {
+        painter->setClipRect(page);
+        painter->setRenderHint(QPainter::Antialiasing);
+        painter->translate(page.topLeft());
+        const auto scale = fitted.width() / (paper.width() * reduction * pageScale);
+        painter->scale(scale, scale);
+        paintObjects(*painter, shown);
+    }
+    painter->restore();
+}

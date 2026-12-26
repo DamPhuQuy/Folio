@@ -1,5 +1,5 @@
 #include "writingsheet.h"
-#include "replay.h"
+#include "playback/replay.h"
 
 #include <QEventLoop>
 #include <QGuiApplication>
