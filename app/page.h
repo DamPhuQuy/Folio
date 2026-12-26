@@ -1,6 +1,6 @@
 #pragma once
 
-#include "stroke.h"
+#include "ink/stroke.h"
 #include <QHash>
 #include <QImage>
 #include <QJsonObject>

@@ -5,11 +5,9 @@
 #include <QImage>
 #include <QJsonObject>
 #include <QRectF>
-#include <QSGTransformNode>
 #include <optional>
 
 class QPainter;
-class QQuickWindow;
 
 struct Sample {
     QPointF point;
@@ -39,12 +37,3 @@ struct Stroke {
 };
 
 qreal penRadius(qreal widthMm, bool calligraphy, qreal pressure);
-
-class StrokeNode : public QSGNode {
-public:
-    void sync(const Stroke &stroke, QQuickWindow *window, const QRectF &pageRect, bool writing);
-    void previewMove(const QMatrix4x4 &matrix);
-
-private:
-    qsizetype settled = 0;
-};

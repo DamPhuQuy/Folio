@@ -1,0 +1,228 @@
+#include "canvas/stroke_node.h"
+#include "ink/path.h"
+
+#include <QHash>
+#include <QPainter>
+#include <QQuickWindow>
+#include <QSGFlatColorMaterial>
+#include <QSGImageNode>
+#include <QSGTransformNode>
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <numbers>
+#include <vector>
+
+namespace {
+using Vertex = QSGGeometry::Point2D;
+using Mesh = std::vector<Vertex>;
+
+void vertex(Mesh &mesh, QPointF p)
+{
+    mesh.push_back({float(p.x()), float(p.y())});
+}
+
+void cap(Mesh &mesh, Sample s)
+{
+    static const auto circle = [] {
+        std::array<QPointF, 20> ring;
+        for (size_t i = 0; i < ring.size(); ++i) {
+            const auto angle = i * 2 * std::numbers::pi / ring.size();
+            ring[i] = {std::cos(angle), std::sin(angle)};
+        }
+        return ring;
+    }();
+    QPointF prev = s.point + circle.back() * s.radius;
+    for (auto direction : circle) {
+        vertex(mesh, s.point);
+        vertex(mesh, prev);
+        prev = s.point + direction * s.radius;
+        vertex(mesh, prev);
+    }
+}
+
+void strip(Mesh &mesh, Sample a, QPointF na, Sample b, QPointF nb)
+{
+    const auto x = a.radius * Ink::normal(na), y = b.radius * Ink::normal(nb);
+    vertex(mesh, a.point + x);
+    vertex(mesh, a.point - x);
+    vertex(mesh, b.point + y);
+    vertex(mesh, b.point + y);
+    vertex(mesh, a.point - x);
+    vertex(mesh, b.point - y);
+}
+
+class InkGeometry : public QSGGeometryNode {
+    QSGGeometry vertices{QSGGeometry::defaultAttributes_Point2D(), 0};
+    QSGFlatColorMaterial ink;
+
+public:
+    explicit InkGeometry(QColor color)
+    {
+        vertices.setDrawingMode(QSGGeometry::DrawTriangles);
+        setGeometry(&vertices);
+        ink.setColor(color);
+        setMaterial(&ink);
+    }
+
+    void fill(const Mesh &mesh)
+    {
+        vertices.allocate(int(mesh.size()));
+        std::copy(mesh.begin(), mesh.end(), vertices.vertexDataAsPoint2D());
+        markDirty(DirtyGeometry);
+    }
+};
+
+// Replace covered pixels within a stroke. Blend only once against the page.
+class Highlight : public QSGNode {
+    struct Tile {
+        QSGImageNode *node = nullptr;
+        QImage stable;
+    };
+    QHash<QPoint, Tile> tiles;
+    QRectF previousTip;
+    qsizetype settled = 0;
+
+public:
+    void sync(const Stroke &stroke, QQuickWindow *window, const QRectF &page, bool writing)
+    {
+        const auto count = stroke.samples.size();
+        if (settled == count)
+            return;
+        // The last two pieces may still change if the last sample moves or changes width.
+        const auto end = writing ? std::max<qsizetype>(0, count - 2) : count;
+        const auto added = Ink::outline(stroke.samples, settled, end);
+        const auto tip = Ink::outline(stroke.samples, end, count);
+        settled = end;
+        const auto bounds = previousTip | added.controlPointRect() | tip.controlPointRect();
+        previousTip = tip.controlPointRect();
+        const auto area = bounds.adjusted(-1, -1, 1, 1).intersected(page).toAlignedRect();
+        constexpr int side = 256;
+        for (int y = area.top() / side * side; y <= area.bottom(); y += side) {
+            for (int x = area.left() / side * side; x <= area.right(); x += side) {
+                auto &[node, stable] = tiles[QPoint(x, y)];
+                auto rect = area.intersected(QRect(x, y, side, side));
+                if (!node) {
+                    node = window->createImageNode();
+                    node->setOwnsTexture(true);
+                    node->setFiltering(QSGTexture::Linear);
+                    stable = QImage(rect.size() * 2, QImage::Format_ARGB32_Premultiplied);
+                    stable.fill(Qt::transparent);
+                } else {
+                    const auto old = node->rect().toRect();
+                    rect |= old;
+                    if (rect != old)
+                        stable = stable.copy(QRect((rect.topLeft() - old.topLeft()) * 2, rect.size() * 2));
+                }
+                // Supersample before compositing to avoid seams between successive pieces.
+                const auto fill = [&](QImage &image, const QPainterPath &path) {
+                    if (path.isEmpty())
+                        return;
+                    QPainter painter(&image);
+                    painter.scale(2, 2);
+                    painter.translate(-rect.topLeft());
+                    painter.setCompositionMode(QPainter::CompositionMode_Source);
+                    painter.fillPath(path, stroke.color);
+                };
+                fill(stable, added);
+                auto image = stable;
+                fill(image, tip);
+                const auto pixels = image.scaled(rect.size(), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+                node->setTexture(window->createTextureFromImage(pixels));
+                node->setRect(rect);
+                // Qt's software renderer reads the texture as soon as the node is attached.
+                if (!node->parent())
+                    appendChildNode(node);
+            }
+        }
+        if (!writing)
+            tiles.clear();
+    }
+};
+}
+
+void StrokeNode::previewMove(const QMatrix4x4 &matrix)
+{
+    // Only the selected strokes need a transform during a drag.
+    if (!firstChild() || firstChild()->type() != TransformNodeType) {
+        auto *preview = new QSGTransformNode;
+        reparentChildNodesTo(preview);
+        appendChildNode(preview);
+    }
+    static_cast<QSGTransformNode *>(firstChild())->setMatrix(matrix);
+}
+
+void StrokeNode::sync(const Stroke &stroke, QQuickWindow *window, const QRectF &pageRect, bool writing)
+{
+    if (!stroke.picture.isNull() || stroke.object["fill"].toBool()) {
+        auto pixels = stroke.picture;
+        auto rect = stroke.bounds;
+        if (pixels.isNull()) {
+            rect = rect.intersected(pageRect);
+            if (rect.isEmpty())
+                return;
+            pixels = QImage((rect.size() * 2).toSize().expandedTo({1, 1}), QImage::Format_ARGB32_Premultiplied);
+            pixels.fill(Qt::transparent);
+            QPainter painter(&pixels);
+            painter.setRenderHint(QPainter::Antialiasing);
+            painter.scale(pixels.width() / rect.width(), pixels.height() / rect.height());
+            painter.translate(-rect.topLeft());
+            stroke.paint(painter);
+        }
+        auto *image = window->createImageNode();
+        image->setOwnsTexture(true);
+        image->setTexture(window->createTextureFromImage(pixels, QQuickWindow::TextureHasMipmaps));
+        image->setFiltering(QSGTexture::Linear);
+        image->setMipmapFiltering(QSGTexture::Linear);
+        image->setRect(rect);
+        appendChildNode(image);
+        return;
+    }
+    if (!stroke.object.isEmpty()) {
+        Mesh mesh;
+        for (qsizetype i = 0; i < stroke.samples.size(); ++i) {
+            const auto &point = stroke.samples[i];
+            if (i) {
+                const auto &prev = stroke.samples[i - 1];
+                const auto delta = point.point - prev.point;
+                strip(mesh, prev, delta, point, delta);
+            }
+            cap(mesh, point);
+        }
+        auto *geometry = new InkGeometry(stroke.color);
+        geometry->fill(mesh);
+        appendChildNode(geometry);
+        return;
+    }
+    if (stroke.color.alpha() < 255) {
+        if (!firstChild())
+            appendChildNode(new Highlight);
+        static_cast<Highlight *>(firstChild())->sync(stroke, window, pageRect, writing);
+        return;
+    }
+    // Only the last chunk changes. Keep its neighbours fixed across frame boundaries.
+    constexpr int chunk = 96;
+    const auto size = stroke.samples.size();
+    auto *tail = static_cast<InkGeometry *>(lastChild());
+    Mesh mesh;
+    while (settled < size) {
+        if (!tail) {
+            tail = new InkGeometry(stroke.color);
+            appendChildNode(tail);
+        }
+        mesh.clear();
+        const auto end = size <= settled + chunk + 1 ? size : settled + chunk;
+        for (auto i = settled; i < end; ++i) {
+            const bool hasCap = Ink::walkPiece(stroke.samples, i, [&](Sample a, QPointF u, Sample b, QPointF v) {
+                strip(mesh, a, u, b, v);
+            });
+            if (hasCap)
+                cap(mesh, stroke.samples[i]);
+        }
+        tail->fill(mesh);
+        if (end == size)
+            break;
+        settled = end;
+        tail = nullptr;
+    }
+}

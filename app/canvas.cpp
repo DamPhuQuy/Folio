@@ -1,4 +1,5 @@
 #include "canvas.h"
+#include "canvas/stroke_node.h"
 
 #include <QBuffer>
 #include <QClipboard>

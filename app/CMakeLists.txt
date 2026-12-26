@@ -13,6 +13,8 @@ find_package(GIF 5.1 REQUIRED)
 find_package(libzip CONFIG REQUIRED)
 qt_standard_project_setup(REQUIRES 6.5)
 
+add_subdirectory(src)
+
 set(qml_files
     qml/Main.qml qml/PageView.qml qml/WritingTools.qml qml/InkColorButton.qml
     qml/LibraryBar.qml qml/FileAction.qml qml/OrganizeDialog.qml
@@ -28,11 +30,11 @@ qt_add_qml_module(ink STATIC
     OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/Folio"
     QML_FILES ${qml_files}
     RESOURCES resources/folio.png
-    SOURCES canvas.h canvas.cpp stroke.h stroke.cpp
+    SOURCES canvas.h canvas.cpp src/canvas/stroke_node.cpp
             page.h page.cpp library.h library.cpp exchange.h exchange.cpp
             writingsheet.h writingsheet.cpp replay.h replay.cpp export.h export.cpp
 )
-target_link_libraries(ink PUBLIC Qt6::Quick Qt6::QuickControls2 Qt6::QuickDialogs2
+target_link_libraries(ink PUBLIC folio_strokes Qt6::Quick Qt6::QuickControls2 Qt6::QuickDialogs2
                                  Qt6::Concurrent ZLIB::ZLIB libzip::zip GIF::GIF)
 
 qt_add_executable(folio WIN32 MACOSX_BUNDLE main.cpp)
