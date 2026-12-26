@@ -45,6 +45,8 @@ void LaserTrail::begin(QPointF point)
 
 void LaserTrail::add(QPointF point)
 {
+    if (!tip)
+        return;
     tip->ink.appendExact(point, 1.5);
     tip->update();
 }

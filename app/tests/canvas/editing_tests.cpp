@@ -1,4 +1,5 @@
 #include "surface.h"
+#include "canvas/laser_trail.h"
 #include "playback/replay.h"
 #include <QtTest>
 
@@ -258,6 +259,20 @@ private slots:
         s.stroke({333, 225}, {200, 100});
         QCOMPARE(ink.last().samples.first().point, QPointF(264, 180));
         QCOMPARE(ink.last().samples.last().point, QPointF(160, 76));
+    }
+
+    void clearingLaserReleasesItsBeam()
+    {
+        LaserTrail trail(nullptr);
+        trail.begin({10, 10});
+        QPointer<QQuickItem> beam = trail.childItems().first();
+        QCOMPARE(beam->parent(), &trail);
+        trail.clear();
+        QVERIFY(beam.isNull());
+        trail.finish({20, 20});
+        QVERIFY(trail.childItems().isEmpty());
+        trail.begin({30, 30});
+        QCOMPARE(trail.childItems().size(), 1);
     }
 
     void laserFadesWithoutEdits()

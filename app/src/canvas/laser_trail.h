@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QPointer>
 #include <QPropertyAnimation>
 #include <QQuickItem>
 
@@ -16,5 +17,5 @@ public:
 private:
     struct Beam;
     QPropertyAnimation fade{this, "opacity"};
-    Beam *tip = nullptr;
+    QPointer<Beam> tip;
 };
