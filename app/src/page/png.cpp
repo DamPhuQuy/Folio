@@ -2,6 +2,7 @@
 #include "page/limits.h"
 
 #include <QtEndian>
+#include <cstring>
 #include <zlib.h>
 
 namespace Png {
@@ -22,19 +23,46 @@ static QByteArray be32(quint32 n)
     return QByteArray(reinterpret_cast<const char *>(&n), 4);
 }
 
+static quint32 checksum(const char *tag, qsizetype length)
+{
+    return crc32(0, reinterpret_cast<const Bytef *>(tag), length + 4);
+}
+
+void setChunkType(QByteArray &png, qsizetype offset, QByteArrayView type)
+{
+    Q_ASSERT(type.size() == 4 && offset >= 0 && offset <= png.size() - 12);
+    auto *start = png.data() + offset;
+    const qsizetype length = qFromBigEndian<quint32>(start);
+    Q_ASSERT(length <= png.size() - offset - 12);
+    std::memcpy(start + 4, type.data(), 4);
+    qToBigEndian<quint32>(checksum(start + 4, length), start + 8 + length);
+}
+
+void appendChunk(QByteArray &out, QByteArrayView type, QByteArrayView bytes)
+{
+    const auto offset = out.size();
+    out.resize(offset + bytes.size() + 12);
+    auto *start = out.data() + offset;
+    qToBigEndian<quint32>(bytes.size(), start);
+    if (!bytes.isEmpty())
+        std::memcpy(start + 8, bytes.data(), bytes.size());
+    setChunkType(out, offset, type);
+}
+
 QByteArray chunk(QByteArray type, const QByteArray &bytes)
 {
-    type += bytes;
-    return be32(type.size() - 4) + type + be32(crc32(0, reinterpret_cast<const Bytef *>(type.data()), type.size()));
+    QByteArray result;
+    appendChunk(result, type, bytes);
+    return result;
 }
 
 QByteArrayView nextChunk(QByteArrayView &rest)
 {
     if (rest.size() < 12)
         return {};
-    const auto *ptr = reinterpret_cast<const Bytef *>(rest.data());
+    const auto *ptr = rest.data();
     const qsizetype length = qFromBigEndian<quint32>(ptr);
-    if (length > rest.size() - 12 || crc32(0, ptr + 4, length + 4) != qFromBigEndian<quint32>(ptr + length + 8))
+    if (length > rest.size() - 12 || checksum(ptr + 4, length) != qFromBigEndian<quint32>(ptr + length + 8))
         return {};
     const auto full = rest.first(length + 12);
     rest = rest.sliced(full.size());

@@ -25,7 +25,7 @@ bool replaceReplay(QByteArray &png, QByteArray &metadata, const QByteArray &gif)
         QByteArrayView(png).sliced(12, 4) != "IHDR")
         return false;
     // Preserve the original pixels and editable payload, even for legacy pages.
-    const auto recording = gif.isEmpty() ? QByteArray{} : chunk("sINK", gif);
+    const auto recordingSize = gif.isEmpty() ? 0 : gif.size() + 12;
     QByteArray image(signature), extra;
     for (auto rest = QByteArrayView(metadata); !rest.isEmpty();) {
         const auto full = nextChunk(rest);
@@ -40,10 +40,13 @@ bool replaceReplay(QByteArray &png, QByteArray &metadata, const QByteArray &gif)
             return false;
         const auto tag = full.sliced(4, 4);
         if (tag == "IEND") {
-            if (full.size() != 12 || !rest.isEmpty() || image.size() + recording.size() + 12 > maxPage)
+            if (full.size() != 12 || !rest.isEmpty() || image.size() + recordingSize + 12 > maxPage)
                 return false;
-            image.append(recording).append(full.data(), full.size());
-            extra.append(recording);
+            if (!gif.isEmpty()) {
+                appendChunk(image, "sINK", gif);
+                extra.append(QByteArrayView(image).last(recordingSize));
+            }
+            image.append(full.data(), full.size());
             png.swap(image);
             metadata.swap(extra);
             return true;
@@ -54,7 +57,7 @@ bool replaceReplay(QByteArray &png, QByteArray &metadata, const QByteArray &gif)
     return false;
 }
 
-QByteArray exchangePng(const QByteArray &png)
+QByteArray exchangePng(QByteArray png)
 {
     // The lowercase third letter in sVec is rejected by strict PNG decoders.
     // Rename only the validated native vector chunk when exporting a .wcanvas archive.
@@ -63,9 +66,8 @@ QByteArray exchangePng(const QByteArray &png)
         if (n > png.size() - pos - 12)
             return {};
         if (QByteArrayView(png).sliced(pos + 4, 4) == "wcVe") {
-            auto result = png;
-            result.replace(pos, n + 12, chunk("sVec", png.sliced(pos + 8, n)));
-            return result;
+            setChunkType(png, pos, "sVec");
+            break;
         }
         pos += n + 12;
     }

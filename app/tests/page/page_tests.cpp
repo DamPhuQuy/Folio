@@ -1,11 +1,13 @@
 #include "page/codec.h"
 #include "page/objects.h"
 #include "page/paper.h"
+#include "page/png.h"
 
 #include <QBuffer>
 #include <QPainter>
 #include <QtEndian>
 #include <QtTest>
+#include <utility>
 #include <zlib.h>
 
 namespace {
@@ -33,6 +35,26 @@ QByteArray fixture(const QByteArray &metadata = {}, QColor bg = Qt::white)
 class PageTests : public QObject {
     Q_OBJECT
 private slots:
+    void exchangeRetagsOnlyTheNativeChunk()
+    {
+        const auto prefix = QByteArray(Png::signature) + chunk("sXYZ", "wcVe");
+        const QByteArray payload("ink\0wcVe", 8);
+        const auto end = chunk("IEND", {});
+        auto png = prefix;
+        Png::appendChunk(png, "wcVe", payload);
+        Png::appendChunk(png, "IEND", {});
+
+        const auto expected = prefix + chunk("sVec", payload) + end;
+        QCOMPARE(exchangePng(png), expected);
+        QCOMPARE(png, prefix + chunk("wcVe", payload) + end);
+        QVERIFY(exchangePng(png.chopped(end.size() + 1)).isEmpty());
+
+        const auto *storage = png.constData();
+        const auto moved = exchangePng(std::move(png));
+        QCOMPARE(moved, expected);
+        QVERIFY(moved.constData() == storage);
+    }
+
     void replayChangesOnlyItsOwnChunks()
     {
         const auto extra = chunk("sXYZ", "opaque");
@@ -42,6 +64,7 @@ private slots:
         QVERIFY(replaceReplay(png, metadata, "first"));
         QVERIFY(replaceReplay(png, metadata, "second"));
         QCOMPARE(metadata, extra + chunk("sINK", "second"));
+        QCOMPARE(png, fixture(extra + chunk("sVec", "legacy") + chunk("sINK", "second")));
         QVERIFY(replaceReplay(png, metadata, {}));
         QCOMPARE(png, original);
         QCOMPARE(metadata, extra);

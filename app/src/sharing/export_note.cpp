@@ -9,6 +9,7 @@
 #include <QJsonDocument>
 #include <QTemporaryDir>
 #include <QTimeZone>
+#include <utility>
 
 namespace Exchange {
 static bool addEntry(zip_t *zip, const QString &name, zip_source_t *source, QString &error)
@@ -48,12 +49,11 @@ bool exportNote(const Library::Book &book, const QJsonObject &item, const QStrin
             if (bytes.size() > maxEntry || bytes.size() > remaining)
                 return fail(error, "Note exceeds the .wcanvas size limit.");
             remaining -= bytes.size();
-            Page page;
-            if (!readPage(bytes, p["paper"].toObject(), page, error))
+            if (Page page; !readPage(bytes, p["paper"].toObject(), page, error))
                 return false;
             const auto name = QString("page-%1.png").arg(entries.size() + 1, 2, 10, QChar('0'));
             // libzip consumes the sources at close. Stage each page to bound memory.
-            bytes = exchangePng(bytes);
+            bytes = exchangePng(std::move(bytes));
             QFile source(temp.filePath(name));
             if (bytes.isEmpty() || !source.open(QIODevice::NewOnly | QIODevice::WriteOnly) ||
                 source.write(bytes) != bytes.size() || !source.flush())

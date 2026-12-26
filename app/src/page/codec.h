@@ -6,4 +6,4 @@ bool readPage(const QByteArray &png, const QJsonObject &paper, Page &page, QStri
 QByteArray writePage(const Page &page, QString &error);
 QByteArrayView replayData(QByteArrayView metadata);
 bool replaceReplay(QByteArray &png, QByteArray &metadata, const QByteArray &gif);
-QByteArray exchangePng(const QByteArray &png);
+QByteArray exchangePng(QByteArray png);
