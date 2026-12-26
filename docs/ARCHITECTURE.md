@@ -34,6 +34,27 @@ stores a position and radius per sample. Drawing and erasing share the same
 [history](../app/src/page/history.cpp) and signals the change to the recorder.
 The render cache never replaces the editable strokes.
 
+### Rendering and ownership
+
+On page load the [scene graph](../app/src/canvas/scene.cpp) sizes the paper
+texture for the current zoom and device pixel ratio. A small view can use a
+filtered preview. Zooming beyond its resolution replaces it with the original
+image once. The document keeps the original pixels for saving and export.
+
+The [highlighter](../app/src/canvas/stroke_node.cpp) keeps the settled stroke
+and a display image for each active tile. Only the region touched by the
+previous tip, the new tip and the newly settled segment needs resampling.
+Qt uploads a replacement texture only when the tile changes. Pen lift releases
+the working images.
+
+Qt parents own the canvas tools and laser beams. A `QPointer` tracks the
+current beam and the active input device across destruction. Scene graph nodes
+own their children, and image nodes own their textures. The stroke index
+borrows node pointers on the render thread. Outside that tree, the library lock
+and replay decoder each have one owner through `std::unique_ptr`. Paper edits
+share the same snapshot with undo history so that swapping the paper also
+updates the snapshot used for redo.
+
 ## From page to library
 
 [Autosave](../app/src/sheet/autosave.cpp) gives the worker a snapshot so
