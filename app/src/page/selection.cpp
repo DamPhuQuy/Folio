@@ -6,7 +6,7 @@
 
 using namespace PageLimits;
 
-QString scaleSelection(const Page &page, const QSet<int> &selection, qreal factor, QHash<int, Stroke> &result)
+QString scaleSelection(const Page &page, const QSet<int> &selection, qreal factor, QMap<int, Stroke> &result)
 {
     if (selection.isEmpty() || !std::isfinite(factor) || factor <= 0)
         return "Choose a selection and a positive size.";
@@ -16,11 +16,11 @@ QString scaleSelection(const Page &page, const QSet<int> &selection, qreal facto
     };
     const auto limit = QStringLiteral("The resized selection exceeds the page's object limits.");
     ObjectBudget budget;
-    QHash<int, Stroke> scaled;
+    QMap<int, Stroke> scaled;
     QRectF before, after;
     for (auto it = page.strokes.cbegin(); it != page.strokes.cend(); ++it) {
         if (selection.contains(it.key())) {
-            scaled.insert(it.key(), it.value());
+            scaled.insert(scaled.end(), it.key(), it.value());
             before |= footprint(*it);
         } else if (!it->object.isEmpty() && !budget.take(*it)) {
             return limit;

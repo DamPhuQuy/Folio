@@ -93,7 +93,8 @@ void Canvas::eraseTo(QPointF point)
     for (auto it = step.before.cbegin(); it != step.before.cend(); ++it)
         if (!pending.after.remove(it.key()))
             pending.before.insert(it.key(), *it);
-    pending.after.insert(step.after);
+    for (auto it = step.after.cbegin(); it != step.after.cend(); ++it)
+        pending.after.insert(it.key(), it.value());
     nextId = std::max(nextId, dest - 1);
     apply(step, false);
 }

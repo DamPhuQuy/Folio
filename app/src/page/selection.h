@@ -1,7 +1,7 @@
 #pragma once
 
 #include "page/page.h"
-#include <QHash>
+#include <QMap>
 #include <QSet>
 
-QString scaleSelection(const Page &page, const QSet<int> &selection, qreal factor, QHash<int, Stroke> &result);
+QString scaleSelection(const Page &page, const QSet<int> &selection, qreal factor, QMap<int, Stroke> &result);

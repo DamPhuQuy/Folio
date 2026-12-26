@@ -10,7 +10,7 @@ void Recording::Frame::apply(QMap<int, Stroke> &strokes) const
         strokes.insert(it.key(), it.value());
 }
 
-bool Recording::capture(const QHash<int, Stroke> &before, const QHash<int, Stroke> &after, qint64 elapsedMs)
+bool Recording::capture(const QMap<int, Stroke> &before, const QMap<int, Stroke> &after, qint64 elapsedMs)
 {
     if (before.isEmpty() && after.isEmpty())
         return false;

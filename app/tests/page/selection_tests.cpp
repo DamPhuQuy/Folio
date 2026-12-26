@@ -30,7 +30,7 @@ private slots:
         QVERIFY(makeObject(page.strokes[4], {{"txt", "Việt"}, {"x", 220}, {"y", 300}, {"size", 24},
                                               {"bold", true}, {"color", "black"}}));
 
-        QHash<int, Stroke> scaled;
+        QMap<int, Stroke> scaled;
         const auto issue = scaleSelection(page, {1, 2, 3, 4}, 1.25, scaled);
         QVERIFY2(issue.isEmpty(), qPrintable(issue));
         QCOMPARE(scaled.size(), 4);
@@ -65,7 +65,7 @@ private slots:
         page.background = QImage(400, 300, QImage::Format_RGB32);
         page.strokes[1].appendExact(QPointF(380, 280) * pageScale, 20 * pageScale);
         page.strokes[2].appendExact(QPointF(10, 10), 1);
-        QHash<int, Stroke> scaled;
+        QMap<int, Stroke> scaled;
         QVERIFY(scaleSelection(page, {1}, 10, scaled).isEmpty());
         QCOMPARE(scaled.size(), 1);
         QCOMPARE(scaled[1].maxRadius, 150 * pageScale);

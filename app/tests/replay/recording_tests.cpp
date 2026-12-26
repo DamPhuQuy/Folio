@@ -9,7 +9,7 @@ private slots:
     void capturesEditsAndBoundsDelays()
     {
         Recording session;
-        const QHash<int, Stroke> mark{{7, Stroke{}}};
+        const QMap<int, Stroke> mark{{7, Stroke{}}};
         QVERIFY(!session.capture({}, {}, 500));
         QVERIFY(session.frames.isEmpty());
         QVERIFY(session.capture({}, mark, 500));

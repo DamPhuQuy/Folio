@@ -76,7 +76,7 @@ signals:
     void segmentEraserChanged();
     void historyChanged();
     void edited();
-    void editApplied(const QHash<int, Stroke> &before, const QHash<int, Stroke> &after);
+    void editApplied(const QMap<int, Stroke> &before, const QMap<int, Stroke> &after);
     void textRequested(int id, QPointF point, const QJsonObject &style);
     void pageLoaded();
     void recordingChanged();

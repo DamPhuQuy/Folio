@@ -18,7 +18,7 @@ private slots:
         QSignalSpy edits(&s.canvas, &Canvas::editApplied);
         s.stroke({100, 100}, {200, 100});
         QCOMPARE(edits.size(), 1);
-        const auto after = edits.first().at(1).value<QHash<int, Stroke>>();
+        const auto after = edits.first().at(1).value<QMap<int, Stroke>>();
         QCOMPARE(after.size(), 1);
         QVERIFY(!s.canvas.canUndo());
     }

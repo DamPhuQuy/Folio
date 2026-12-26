@@ -36,7 +36,7 @@ signals:
 private:
     void reset();
     void refreshRecording();
-    void capture(const QHash<int, Stroke> &before, const QHash<int, Stroke> &after);
+    void capture(const QMap<int, Stroke> &before, const QMap<int, Stroke> &after);
     void advance();
 
     QPointer<Canvas> canvas;

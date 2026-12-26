@@ -50,7 +50,7 @@ void Replay::refreshRecording()
     emit availableChanged();
 }
 
-void Replay::capture(const QHash<int, Stroke> &before, const QHash<int, Stroke> &after)
+void Replay::capture(const QMap<int, Stroke> &before, const QMap<int, Stroke> &after)
 {
     if (index >= 0 || reader)
         stop();

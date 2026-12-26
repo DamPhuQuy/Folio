@@ -1,13 +1,13 @@
 #pragma once
 
 #include "ink/stroke.h"
-#include <QHash>
+#include <QMap>
 #include <memory>
 
 struct Page;
 
 struct PageEdit {
-    QHash<int, Stroke> before, after;
+    QMap<int, Stroke> before, after;
     std::shared_ptr<Page> paper;
 };
 
