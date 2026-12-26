@@ -1,0 +1,474 @@
+# Folio desktop guide
+
+Folio stores notes locally. The same C++ application handles handwriting,
+library management, paper templates, replay and export on Linux, Windows and macOS.
+
+## Build and run
+
+Use a C++20 compiler, CMake 3.21 or newer and Qt 6.5 or newer with Quick,
+Quick Controls 2, Quick Shapes, Quick Dialogs, Concurrent and Qt Test.
+Install the zlib, libzip and giflib (5.1 or newer) development packages and
+Qt's JPEG and GIF image plugins. Qt PDF enables extra export tests that
+render the finished document. The commands below run from the
+repository root. Use a Qt installation that includes its QML runtime modules.
+
+```sh
+cmake -S app -B out/app -DCMAKE_BUILD_TYPE=Release
+cmake --build out/app --config Release --parallel 4
+./out/app/folio
+```
+
+Multi-configuration generators put executables in the `Release` subdirectory.
+On Windows the executable is `folio.exe`. The verified desktop build runs on
+Linux x86-64 with Qt 6.12.1.
+
+### Install and check a build
+
+On Linux, keep the matching Qt runtime, QML modules and native libraries
+installed. To check a private installation from the repository root, run
+
+```sh
+cmake --install out/app --config Release --prefix "$PWD/out/stage"
+./out/stage/bin/folio --smoke-test
+```
+
+The startup check loads the interface and Folio icon, then checks GIF decoding
+and JPEG reading and writing. It exits before opening a library. On Windows and
+macOS, CMake runs Qt deployment when installing the executable or app bundle.
+
+## Save and reopen notes
+
+1. Write on the initial temporary sheet. Click **Save sheet…** or press
+   `Ctrl+S` (`⌘S` on macOS), give the note a name and choose a parent folder.
+   The app creates a **Folio** directory there. If that name
+   exists, it picks the next available number.
+2. Use **+ Note** and **+ Page** to add notes and pages. The selector shows
+   each note's folder path. Scroll to see the rest of the paper.
+3. After 700 ms of inactivity the app saves a snapshot in the background.
+   **Save**, switching pages and closing the window wait for the latest changes.
+   If a write fails, keep the window open, restore access and press **Save**.
+   Undo and redo history belong to the current open page.
+4. Folio remembers the last native library, including libraries saved under
+   the previous app name. To open another one, choose
+   **Library → Open native library…** and select the folder containing
+   `native.json`. Only one native window can edit a library at a time.
+
+### Organize notes
+
+Choose **Library → New folder…** and pick its parent. Use **Move note…**
+to place the current note there and **Rename note…** to change its title.
+**+ Note** creates a note in the current note's folder. Two folders can
+contain notes with the same title. Moving or renaming a note keeps its
+page files, the current view and undo history.
+
+### Organize pages
+
+Click the page counter between the navigation arrows. **Duplicate page**
+inserts an independent copy after the current page. **Move page earlier**
+and **Move page later** keep the same page open. **Remove page…** asks for
+confirmation and keeps at least one page in the note. The removed page's
+PNG stays on disk. There is no undo for page removal. Older builds can reject libraries after pages are reordered or removed.
+
+### Bring existing notes across
+
+- Finish saving the source library. Choose **Library → Import older library…**,
+  select the folder containing `index.json` and `Scribble/`, then choose a
+  destination outside it. Import copies indexed pages and preserves folder
+  names, page order and metadata. If the main index is missing or unreadable,
+  the importer tries `index.json.bak`. Changes never sync back to the source.
+- Marker, pen, pencil, calligraphy and highlighter strokes, supported shapes, text
+  and pictures stay individually editable on supported pages. The highlighter
+  uses round tips. Text metrics depend on the installed fonts.
+  **Original locked** means the original picture is the background. This
+  happens for raster pages, unsupported styles and content outside the
+  decoder limits. New items on top stay editable. Imported Pencil strokes
+  keep their pressure variation and opacity. The native editor draws
+  smooth tips without a graphite texture. If an earlier native
+  build already saved the page with its original ink locked, import the
+  original note as a separate copy to recover those vectors.
+- With a native library open, use **Library → Import .wcanvas…** or
+  **Library → Export → Editable .wcanvas…** for individual notes. Export to a new filename with
+  space for both the temporary files and the archive.
+- Pages are limited to 200 MiB and 40 megapixels per decoded image.
+  New pages start on ruled Letter paper.
+
+## Change paper
+
+Choose **Library → Page paper…** on a temporary or saved sheet. The page
+counter menu also opens the dialog. Choose Letter, Legal, Tabloid or A0–A8,
+portrait or landscape, a background color, and optional margin lines. The
+patterns include ruled, blank, dots, graph, isometric, math, music and to-do.
+**Custom picture** takes a local PNG or JPEG up to 40 MiB and 40 megapixels.
+It crops from the center to cover the page.
+
+**Apply** keeps existing ink in place. The editor rejects a smaller sheet
+if it would cut off visible work. Undo restores the prior paper. The editor
+drops the oldest undo steps when previous paper images exceed 256 MiB.
+Imported raster backgrounds are protected from replacement. Replay uses
+the current paper for the session.
+
+A0 and A1 preserve the physical page dimensions in PDF and keep full
+vector coordinates. Raster exports use half the document dimensions along
+each axis. Full-size imported pages need a supported editable payload and
+a non-interlaced 8-bit RGB or RGBA preview. An oversized raster-only page
+cannot be opened.
+
+## Insert and edit
+
+- Choose **Insert → Text** (`T`) and tap the page. Enter plain text, choose a
+  size in document pixels and apply bold, italic or underline. Tap existing
+  text with the same tool to edit it. Add line breaks for long lines.
+- Choose **Line** (`L`), **Arrow**, **Rectangle** (`R`) or **Ellipse** (`O`).
+  Drag to draw, or tap for a default size. Use the tool menu to switch
+  shapes. Shapes share the Pen color and width. New text uses the Pen color.
+  Press `Esc` to go back to the last pen.
+- Use **Insert → Picture…** for a local PNG or JPEG, or paste an image with
+  `Ctrl+V` (`⌘V` on macOS). The picture appears at the center of the visible
+  page. Drag it to move it and use **−** or **+** next to **Delete** to resize.
+  The app fits large pictures within 65% of the sheet before storing them.
+- **Select** (`S`) lets you tap an item or choose **Box** or **Lasso**.
+  Drag a box around the items to include, or draw a freehand loop to
+  select writing between nearby lines. The loop closes when you lift
+  the pen. A stroke with a sample inside the loop is selected in full.
+  Drag the selection to move it, use **Delete** to remove it or press
+  `Esc` to clear it.
+- Use **−** (×0.8) or **+** (×1.25) beside **Delete** to resize the
+  selection together. Stroke widths and text sizes scale with the group.
+  Near the page edge the group shifts or stops growing to fit. If an
+  item exceeds a size limit, the whole selection stays unchanged.
+- Pictures sit behind ink and shapes. Text sits on top. Use **Select**
+  and **Delete** to remove text or pictures.
+
+## Ruler, protractor and laser
+
+Open **Guides** beside **Insert** and choose **Ruler** or **Protractor**.
+Start a stroke within 12 screen pixels of the straight edge or upper arc
+to follow it. Starting away from the guide keeps the whole stroke freehand.
+Use Calligraphy, Pen or Highlighter. Drag the angle label to move the
+guide or the circular arrow to rotate it. The handle snaps near multiples
+of 45°. The menu also rotates in 10° steps. Press `Esc` to hide the guide.
+Choose the guide again to center it in the current view. On very small
+pages, choosing a guide restores the default zoom to keep its handles visible.
+
+Use **Guides → Laser pointer** or press `P` to point without marking the
+page. Strokes remain for 1.2 seconds after the last lift and then fade over
+0.5 seconds. Press `P` again or `Esc` to return to writing. Guides and laser
+traces stay out of the note, undo history, replay and exports.
+
+## Share a page or note
+
+Use **Library → Export** and choose a new filename outside the library's
+`Scribble` folder. Existing files are never overwritten.
+
+- **Page as PNG…** and **Page as JPEG…** save the entire current page at
+  its stored raster resolution. Choose PNG for sharp writing or JPEG for
+  photos. JPEG uses quality 92.
+- **Copy page as picture** puts the full page on the system clipboard.
+  Image export and copying include unsaved writing, even on a temporary
+  sheet. On Wayland, paste before closing the app unless a clipboard
+  manager keeps the image available.
+- **Note as PDF…** saves the current note in page order, including blank
+  pages. Each page is an image on the corresponding paper size. Text in the
+  PDF cannot be selected.
+- Image files, clipboard pictures and PDFs omit recordings, source metadata
+  and editing data. Choose **Editable .wcanvas…** to share editable objects
+  and saved recordings.
+
+## Replay
+
+Use the play button beside **Redo**. With a page open, the app keeps the
+last 400 edits in memory, including moves, deletions, undo and redo. The
+first frame includes earlier edits. Switching pages or closing the app
+clears this session history. Normal saves and autosave leave any saved
+recording unchanged.
+
+1. Save the sheet in a library. Open **Replay this session** and choose
+   **Save replay to page…**. Confirm to store one GIF on this page. The
+   longest side is at most 1280 pixels. A failed save keeps the prior GIF.
+2. **Play saved recording** plays the stored version. The player accepts
+   GIFs up to 64 MiB and 4096 pixels per side. Press `Esc` to stop playback.
+3. Choose **Remove saved replay…** while playing the recording, or
+   **Replace saved replay…** while viewing the current session. These
+   actions require confirmation and cannot be undone.
+
+**Recordings can reveal deleted writing, text or pictures.** A saved
+recording stays until removed or replaced. Removing it leaves the open
+session, duplicate pages and earlier exports intact. Removing a page from
+the note leaves its file on disk.
+
+## Try writing
+
+- **Calligraphy** starts at 0.6 mm. The nib opens gradually as a loop turns
+  downwards and narrows as it turns upwards. Pressure widens the downstroke
+  up to the selected size while keeping the return stroke fine. At half
+  pressure (also used for a mouse), a vertical upstroke is about 0.18 mm
+  and a downstroke is about 0.53 mm at the default size. The canvas uses
+  four page pixels per millimetre. Physical size depends on the display.
+  When a tablet reports a pressure change without moving, the nib adjusts
+  at the visible tip. Motion under 0.1 page pixels accumulates from the last
+  accepted contact so slight jitter does not reverse the nib.
+- **Pen** keeps a constant width. Each pen remembers its own width for the session.
+- For **Calligraphy** and **Pen**, aim with the small hollow ring. It hides
+  while the stylus touches the sheet and reappears on lift. With a mouse the
+  ring stays visible throughout the stroke.
+- **Highlighter** (`H`) starts at 4 mm and 24% opacity. Double back over a
+  word without lifting to keep the color even. Lift and highlight again to
+  make it darker. Use the color dot for presets or a custom color. Each
+  writing tool remembers its own color for the session.
+- All three writing tools mark the page on contact. The ink follows with
+  a 9 ms smoothing time constant and trails the latest sample by at most four
+  page pixels. After 18 ms without movement, or immediately on lift, the
+  stroke reaches the last contact point. The eraser tracks the pointer directly.
+- Press `E` to switch between **Eraser** and the last pen. **Whole stroke**
+  (default) removes complete strokes and shapes. Choose **Segment** to cut
+  through handwriting, imported Pencil strokes or highlights. The remaining
+  pieces are individually editable. Shapes, pictures and text stay intact.
+  One eraser drag takes one undo step. The red ring shows the erasing radius
+  at the current zoom.
+- **Select** (`S`) picks the top stroke at a tap. Drag a box around several
+  strokes to select them together. Drag inside the selection to move it,
+  press `Esc` to clear it or cancel a drag, or press `Delete` to remove it.
+  Moving, resizing or deleting a group takes one undo step per action.
+- Use **−** and **+** beside the zoom percentage, or hold `Ctrl` (`⌘` on
+  macOS) and scroll over the page. Click the percentage or press `Ctrl+0`
+  to reset. Scrollbars let you reach the edges of a magnified page.
+- Undo with `Ctrl+Z` and redo with `Ctrl+Y` or `Ctrl+Shift+Z`. On macOS use
+  `⌘Z` and `⇧⌘Z`.
+
+For a stylus check, write “Tiếng Việt” in small letters along one rule. Check
+the dot under “ệ”, the accent marks and the openings in “ế” and “ệ”. Vary
+pressure through a loop, flick back to make a hook, and pause for a second
+before the next stroke. Confirm that the ink follows the tip, keeps its shape
+at lift and stays clear of the page when hovering. For a sharper tracking check,
+write a short horizontal line and turn down just before a right angle. The bend
+should stay under the last contact point as the next part appears. Lifting at
+zero pressure should leave the line where the last contact ended.
+
+## Verify the build
+
+```sh
+ctest --test-dir out/app -C Release --output-on-failure
+./out/app/ink-tests
+./out/app/ink-benchmark
+```
+
+CTest runs offscreen and skips the GPU pixel comparisons. Run `ink-tests` in a
+graphical session to include those checks. Keep the benchmark window visible and
+leave it undisturbed. Set `QSG_INFO=1` to identify the graphics driver. If Qt
+redirects logs on Linux, set `QT_FORCE_STDERR_LOGGING=1`.
+
+The benchmark uses a temporary native library with autosave and session
+replay capture enabled. It measures
+a long highlighter stroke alongside the pen and resume checks. It sends
+synthetic stylus contacts at a nominal 200 Hz. It sends a
+separate release after the last contact and checks that the app accepts it.
+It pairs each contact with the first frame that synchronises after it and measures up to
+Qt's `frameSwapped` signal. This includes application and rendering time.
+The measurement ends when Qt submits the frame showing the filtered stroke.
+It does not measure how far the ink trails the latest contact.
+Digitiser latency, driver delivery, compositor presentation and panel scanout
+are outside this measurement. The largest gap between submitted ink updates
+includes the wait for the first frame of each run and excludes planned pauses.
+
+At 60 Hz each run must have a 99th percentile at or below 33.3 ms and no
+update gap above 50 ms. The executable returns failure if a limit is missed,
+an input is rejected or a frame fails to arrive.
+
+### Long strokes on dense pages
+
+The thirteenth check, `dense-long`, draws a continuous 1,200-contact
+Calligraphy stroke over 1,000 strokes of 200 contacts each. The fourteenth,
+`dense-short`, follows with 40 strokes of 10 contacts each. This crosses
+the cache update at stroke 1,024. The fifteenth check, `after-cut`, splits
+the first cached stroke and times the next 10 strokes of 10 contacts each.
+Timing starts at the first pen contact after erasing. The other seeded checks
+use 20 contacts per stroke. Three more checks exercise the ruler,
+protractor and laser on the dense page. They verify straight line and arc
+geometry and check that the laser leaves the page unchanged.
+Two A0 checks time 40 short strokes and writing again after a one-second
+pause. The benchmark reports initial page creation, saving and the first
+frame separately. All cases include session replay capture.
+
+At 128 page items, Qt Quick caches the paper, pictures and finished ink
+at the current zoom and display density. The cache aligns to the screen
+pixel grid to preserve thin upstrokes and realigns after zooming or scrolling.
+New ink stays above this layer
+and below text. Once 64 more items accumulate, the canvas updates the
+cache on the next layer redraw or after 200 ms of inactivity. A new pen
+press cancels the timer. Editing an old stroke refreshes the layer. The cache only
+affects display and each stroke remains individually editable. Above
+4,096 pixels on either axis or 8 million pixels for the whole page,
+the canvas draws the vectors directly to bound GPU memory use.
+
+On a headless 60 Hz Wayland output with the Radeon 780M (OpenGL,
+1916 × 1054 window, Qt 6.12.1 Release), the old renderer passed the
+first 12 checks. In `dense-long` its p99 was 68.9 ms and its largest
+update gap was 162.4 ms. Two consecutive runs with the cache passed
+all 13 checks each. The dense stroke took 16.7 and 16.8 ms at p99,
+with maximum gaps of 19.5 and 19.0 ms respectively.
+
+### Calligraphy regression checks
+
+With the default 0.6 mm nib, a pressure-only tablet report used to move
+the tip up to four page pixels. A 0.01 pixel reversal could switch a
+downstroke to an upstroke. Both cases now have tests. The GPU test compares
+thin strokes across the transition from 127 to 128 items at 80% zoom.
+
+Two Release runs on the 60 Hz Wayland setup above passed all 20 scenarios
+each. The highest p99 over the first 14 writing tests was 16.91 ms.
+The longest update gap across all scenarios was 32.24 ms. These measurements
+use synthetic input and end at frame submission.
+
+### Stage 11 installation and timing checks
+
+The installed Release executable passed startup checks offscreen and
+on Wayland. All seven CTest suites passed. The Wayland run passed all 46
+ink and interface checks, including the three GPU checks skipped offscreen.
+
+Both 60 Hz Wayland runs on the Radeon 780M passed all 20 scenarios.
+The numbers below measure synthetic input through frame submission.
+
+| Measurement | Run 1 | Run 2 |
+|---|---:|---:|
+| Highest p99 across the first 14 writing tests | 16.91 ms | 16.97 ms |
+| Writing after a cut, p99 | 24.45 ms | 17.09 ms |
+| Longest update gap across all tests | 30.18 ms | 25.86 ms |
+| A0 short strokes, p99 | 16.41 ms | 16.36 ms |
+| A0 resume during autosave, p99 | 15.38 ms | 16.24 ms |
+
+Creating the A0 sheet, saving it and submitting its first frame took
+1.03 and 0.95 seconds. This initial cost is separate from writing latency.
+The runs do not rule out occasional stalls during sustained system load.
+
+### Stage 10 sharing checks
+
+The Release build passed 18 of 18 scenarios. Peak p99 was 27.46 ms
+immediately after cutting ink. The longest gap, 31.22 ms, occurred at
+first contact with the ruler. In a separate Wayland session, an external
+clipboard reader received a 2500 × 3235 PNG with the unsaved text and
+no replay or editing chunks. The app reported the clipboard ready after
+23 ms. This time excludes transfer to the receiving app.
+
+### Stage 8 and 9 timing checks
+
+On the same 60 Hz Wayland setup, stage 8 passed 15 of 15 scenarios.
+The highest p99 was 20.40 ms and the longest gap was 25.52 ms.
+
+After fixing guide placement on A8 and A0, stage 9 passed 18 of 18.
+The ruler, protractor and laser had p99 values of 16.68, 16.19 and
+16.11 ms. The first ruler contact had the longest gap at 29.44 ms.
+Writing after a cut had the highest p99 at 23.89 ms.
+
+### Stage 7 timing checks
+
+Two Release runs on the same 60 Hz Wayland setup with the Radeon 780M
+passed all 15 checks each. Across the first 14 checks, the highest p99
+was 16.78 ms and the largest gap was 24.01 ms.
+
+In `after-cut`, the first new pen contact took 28.51 and 31.39 ms to
+reach frame submission. The corresponding p99 values were 23.43 and
+26.30 ms. Splitting an early stroke usually updates only its fragments
+in undo and replay. The display still refreshes the cached ink layer.
+These checks exclude the eraser gesture and physical tablet latency.
+
+### Stage 6 timing checks
+
+On the Radeon 780M with the same 60 Hz Wayland setup, the Release build
+passed all 14 checks. The highest p99 was 16.90 ms during `dense-long`.
+The largest gap was 25.11 ms during highlighting on an empty sheet.
+This test covers synthetic writing and pauses. It does not time selection.
+
+### Stage 5 timing checks
+
+On the same setup, a separate test starting with 1,023 dense strokes
+reproduced 52.8–56.1 ms gaps when the next pen lift triggered a refresh.
+Waiting for a pause reduced those gaps to 20–21 ms. One other trial
+still had a 118 ms stall mid-stroke.
+
+Two isolated Release runs passed all 14 checks each. Across both runs,
+the highest p99 was 16.89 ms and the longest update gap was 24.45 ms.
+The new `dense-short` check had maximum gaps of 17.41 and 17.52 ms.
+An earlier run during a concurrent build missed the gap target twice.
+These figures measure synthetic events through frame submission.
+
+### Fountain pen and curve checks
+
+At 0.6 mm and 50% simulated pressure, the ratio of downstroke width to
+upstroke width increased from 2.2 to 2.9. The loop test checks the radius
+of a second lap to catch repeated jumps to the raw pen position. The
+reversal test checks the first sample after turning back inside the trail.
+
+Five 60 Hz Wayland runs on the Radeon 780M passed 55 of 60 timing checks.
+One long stroke and two resumes on the 1,000-stroke page missed the targets.
+Two highlighter runs on empty pages exceeded the gap limit. The longest gap
+was 522 ms, including 505 ms in Qt's GUI preparation phase. The final run
+passed 11 of 12 checks. Resuming after two seconds on the seeded page took
+40.1 ms at p99. The intermittent stalls remain unresolved.
+
+### Stage 4 reference runs with session replay
+
+Three runs used a virtual Wayland output at 60 Hz (AMD Radeon 780M,
+OpenGL, 1916 × 1054 window). Each included the same 12 checks with
+background saves and replay capture. All short strokes, pause and
+highlighter checks passed. Three long strokes exceeded the 50 ms gap
+limit. The largest gap was 76.7 ms at first contact on an empty page.
+One long stroke on a 1,000-stroke page also exceeded the p99 target at
+48.4 ms. The final run passed all 12 checks with a highest p99 of 20.7 ms
+and a largest gap of 23.8 ms. The intermittent stalls remain unresolved.
+
+### Stage 3 reference runs with highlighting and selection
+
+Three runs on a virtual Wayland output at 60 Hz (AMD Radeon 780M, OpenGL,
+1916 × 1054 window) covered empty sheets and sheets with 1,000 strokes.
+The highest p99 was 18.9 ms. Highlighter p99 ranged from 16.3 to 16.8 ms.
+The first run had a 99.4 ms gap during rapid short strokes on an empty
+sheet. The next two passed all 12 cases with maximum gaps of 24.4 ms and
+23.4 ms. The cause of the intermittent stall remains open.
+
+### Stage 2 reference runs with autosave
+
+On the Wayland setup below, three runs with temporary libraries met both
+targets. These runs used a ruled Letter sheet scaled to the benchmark window
+width. One one-second pause ended while a save was still running on the
+1,000-stroke page. Its resume p99 was 16.5 ms. The test uses synthetic input
+and cannot establish how a real stylus feels.
+
+| Input pattern | Empty p99 | 1,000 strokes p99 | Largest gap across both |
+|---|---:|---:|---:|
+| One long stroke | 16.2–16.5 ms | 17.3–19.8 ms | 26.0 ms |
+| 40 short strokes | 16.4–16.7 ms | 16.9–18.2 ms | 23.5 ms |
+| Resume after 1 s | 16.2–16.4 ms | 16.5–16.9 ms | 26.7 ms |
+| Resume after 2 s | 16.1–16.4 ms | 16.6–20.4 ms | 25.8 ms |
+
+### Reference runs before library support
+
+Release build, Qt 6.12.1, separate 60 Hz Wayland session with a virtual output,
+1916 × 1054 window, AMD Radeon 780M, OpenGL and 4× MSAA. Each case starts on
+a fresh sheet or a sheet seeded with 1,000 strokes. The two resume runs follow
+a short warm-up stroke on the same sheet. The ranges cover five runs on the
+same build, including two with Qt scene graph timing enabled.
+
+| Input pattern | Empty p99 | 1,000 strokes p99 | Largest gap across both |
+|---|---:|---:|---:|
+| One long stroke | 16.2–16.9 ms | 17.3–54.0 ms | 72.4 ms |
+| 40 short strokes | 16.3–17.0 ms | 16.9–25.2 ms | 30.8 ms |
+| Resume after 1 s | 16.0–16.8 ms | 16.6–18.8 ms | 19.7 ms |
+| Resume after 2 s | 16.4–16.9 ms | 17.1–36.5 ms | 43.0 ms |
+
+All five runs met the targets on an empty page. On the seeded page, two
+runs exceeded the p99 target after a two-second pause. One of those runs
+also missed both targets during the long stroke. The cause remains open.
+
+The initial Wayland run with a swap interval of one sometimes waited an extra
+frame. The app requests a zero swap interval on Wayland and leaves the
+platform default elsewhere. A separate CPU-rendered trial using llvmpipe
+missed the target with 1,000 strokes.
+
+## Known limits
+
+Use the page controls to move between pages. The editor displays one page at
+a time. Clipboard sharing copies a rendered page image. Imported styles and
+textures may look different, especially on pages with a protected background.
+
+Physical tablet feel requires a separate check on the target device. The timing
+results above describe Linux only.
