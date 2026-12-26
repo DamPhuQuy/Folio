@@ -1,6 +1,6 @@
 #pragma once
 
-#include "library.h"
+#include "library/library.h"
 
 namespace Exchange {
 bool exportNote(const Library::Book &book, const QJsonObject &item, const QString &destination, QString &error);

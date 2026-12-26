@@ -1,7 +1,7 @@
 #pragma once
 
 #include "canvas/canvas.h"
-#include "library.h"
+#include "library/library.h"
 #include "replay.h"
 #include <QFutureWatcher>
 #include <QLockFile>

@@ -1,14 +1,13 @@
 #pragma once
 
-#include <QJsonObject>
+#include "library/book.h"
+#include <QLockFile>
+#include <memory>
 
 namespace Library {
-struct Book {
-    QString root;
-    QJsonObject index;
-};
-
 QString pageFile(int id, int zeroBasedPage);
+QString pageDirectory(const Book &book);
+std::unique_ptr<QLockFile> lockLibrary(const Book &book);
 bool create(const QString &parent, Book &out, QString &error);
 bool importCopy(const QString &source, const QString &parent, Book &out, QString &error);
 bool open(const QString &root, Book &out, QString &error);

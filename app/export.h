@@ -1,6 +1,6 @@
 #pragma once
 
-#include "library.h"
+#include "library/library.h"
 #include "page/page.h"
 
 namespace Output {

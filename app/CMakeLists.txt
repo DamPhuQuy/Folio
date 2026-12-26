@@ -36,11 +36,11 @@ qt_add_qml_module(ink STATIC
         src/canvas/objects.cpp src/canvas/shapes.cpp src/canvas/selection.cpp
         src/canvas/scene.cpp src/canvas/stroke_node.cpp
         src/canvas/stencil.cpp src/canvas/laser_trail.cpp
-            library.h library.cpp exchange.h exchange.cpp
+            exchange.h exchange.cpp
             writingsheet.h writingsheet.cpp replay.h replay.cpp export.h export.cpp
 )
 target_include_directories(ink PRIVATE src/canvas)
-target_link_libraries(ink PUBLIC folio_page Qt6::Quick Qt6::QuickControls2 Qt6::QuickDialogs2
+target_link_libraries(ink PUBLIC folio_library Qt6::Quick Qt6::QuickControls2 Qt6::QuickDialogs2
                                  Qt6::Concurrent ZLIB::ZLIB libzip::zip GIF::GIF)
 
 qt_add_executable(folio WIN32 MACOSX_BUNDLE main.cpp)
