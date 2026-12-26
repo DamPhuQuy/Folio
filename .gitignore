@@ -1,0 +1,20 @@
+out/
+build/
+build-*/
+*.log
+
+# Local scratch: captures, profiles, plans and session transcripts never belong
+# in the published source.
+/attachments/
+/capture/
+/checks/
+/inbox/
+/investigation.cany/
+/pinned/
+/reference/
+/craft.json
+/feed.json
+/usage.json
+
+.DS_Store
+Thumbs.db
