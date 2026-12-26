@@ -154,6 +154,35 @@ private slots:
         QCOMPARE(QImage::fromData(writePage(reopened, error)).pixelColor(90, 80), QColor(Qt::white));
     }
 
+    void transparentPreviewSurvivesSavingWithoutInk()
+    {
+        Page page;
+        QString error;
+        const auto input = fixture({}, QColor(255, 0, 0, 128));
+        QVERIFY(readPage(input, {}, page, error));
+        QVERIFY(page.flattened);
+        const auto saved = writePage(page, error);
+        QCOMPARE(QImage::fromData(saved).pixelColor(0, 0), QColor(255, 0, 0, 128));
+        Page reopened;
+        QVERIFY(readPage(saved, {}, reopened, error));
+        QCOMPARE(reopened.background, page.background);
+    }
+
+    void malformedCoordinatesPreserveThePreview()
+    {
+        for (const auto point : {R"({"x":1,"y":2})", R"({"x":1,"y":2,"p":null})",
+                                 R"({"x":1,"y":"2","p":1})", R"({"y":2,"p":1})"}) {
+            const auto json = QByteArray(R"({"v":3,"strokes":[
+                {"type":"marker","width":2,"color":"black","pts":[POINT]}]})").replace("POINT", point);
+            Page page;
+            QString error;
+            QVERIFY(readPage(fixture(chunk("wcIn", "1") + chunk("wcVe", json), Qt::cyan), {}, page, error));
+            QVERIFY(page.flattened);
+            QCOMPARE(page.background.pixelColor(1, 2), QColor(Qt::cyan));
+            QVERIFY(page.metadata.contains(chunk("wcOl", json)));
+        }
+    }
+
     void importedPageCanMixDiametersAndPressure()
     {
         const QByteArray json = R"({"v":3,"strokes":[

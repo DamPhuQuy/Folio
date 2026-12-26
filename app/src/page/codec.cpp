@@ -43,7 +43,7 @@ bool readPage(const QByteArray &png, const QJsonObject &paper, Page &page, QStri
         const auto data = full.sliced(8, length);
         if (tag == "sVec" || tag == "wcVe") {
             if (vectors.isNull())
-                vectors = data.toByteArray();
+                vectors = QByteArray::fromRawData(data.data(), data.size());
         } else if (tag == "sRST") {
             if (loaded.raster.isNull())
                 loaded.raster = data.toByteArray();
@@ -78,7 +78,11 @@ bool readPage(const QByteArray &png, const QJsonObject &paper, Page &page, QStri
         error = "Cannot decode this page or its dimensions exceed 40 megapixels.";
         return false;
     }
-    const auto rasterSize = flat.isNull() ? logical / 2 : flat.size();
+    const bool requireBase = flat.isNull();
+    const auto rasterSize = requireBase ? logical / 2 : flat.size();
+    // Editable pages need the preview only if reconstruction fails.
+    if (!vectors.isEmpty())
+        flat = {};
     if (loaded.metadata.isEmpty())
         loaded.metadata = paperChunks(settings);
 
@@ -87,7 +91,7 @@ bool readPage(const QByteArray &png, const QJsonObject &paper, Page &page, QStri
         loaded.paper["template"] = "custom";
     if (large && logical == rasterSize * 2)
         loaded.reduction = 2;
-    if (readVectors(vectors, native, loaded, flat.isNull())) {
+    if (readVectors(vectors, native, loaded, requireBase)) {
         if (!loaded.raster.isEmpty()) {
             const auto base = decode(loaded.raster);
             if (!base.isNull() && base.size() == rasterSize && (loaded.flattened || !base.hasAlphaChannel()))
@@ -103,16 +107,18 @@ bool readPage(const QByteArray &png, const QJsonObject &paper, Page &page, QStri
     }
     // An unsupported page stays visually intact. Only ink added on top is editable.
     if (loaded.background.isNull()) {
+        loaded.strokes.clear();
+        if (flat.isNull() && !requireBase)
+            flat = decode(picture);
         if (flat.isNull()) {
             error = "This large page needs a supported template, raster base and editable ink.";
             return false;
         }
-        loaded.metadata += chunk("wcOl", vectors);
+        appendChunk(loaded.metadata, "wcOl", vectors);
         if (!loaded.raster.isEmpty())
-            loaded.metadata += chunk("wcRs", loaded.raster);
+            appendChunk(loaded.metadata, "wcRs", loaded.raster);
         loaded.raster = picture;
         loaded.background = std::move(flat);
-        loaded.strokes.clear();
         loaded.flattened = true;
     }
     page = std::move(loaded);
@@ -125,8 +131,9 @@ QByteArray writePage(const Page &page, QString &error)
     error = "Cannot encode the page image.";
     if (page.background.isNull())
         return {};
-    auto flat = page.background.convertToFormat(QImage::Format_ARGB32_Premultiplied);
-    {
+    auto flat = page.background.format() == QImage::Format_RGB32
+                    ? page.background : page.background.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    if (!page.strokes.isEmpty()) {
         QPainter painter(&flat);
         if (!painter.isActive())
             return {};
@@ -139,18 +146,21 @@ QByteArray writePage(const Page &page, QString &error)
     QBuffer output(&png);
     if (!output.open(QIODevice::WriteOnly) || !flat.save(&output, "PNG"))
         return {};
+    flat = {};
     const auto vectors = vectorBytes(page);
-    if (vectors.size() > maxVectors || png.size() + vectors.size() + page.metadata.size() + page.raster.size() + 48 > maxPage) {
+    const auto size = png.size() + vectors.size() + page.metadata.size() + page.raster.size() + 48;
+    if (vectors.size() > maxVectors || size > maxPage) {
         error = "The PNG exceeds 200 MiB or the editable ink exceeds 64 MiB.";
         return {};
     }
     const auto end = png.right(12);
+    png.reserve(size);
     png.chop(12);
     png += page.metadata;
     if (!page.raster.isEmpty())
-        png += chunk("sRST", page.raster);
-    png += chunk("wcIn", "1");
-    png += chunk("wcVe", vectors);
+        appendChunk(png, "sRST", page.raster);
+    appendChunk(png, "wcIn", "1");
+    appendChunk(png, "wcVe", vectors);
     png += end;
     error.clear();
     return png;
