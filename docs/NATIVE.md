@@ -277,6 +277,31 @@ At 60 Hz each run must have a 99th percentile at or below 33.3 ms and no
 update gap above 50 ms. The executable returns failure if a limit is missed,
 an input is rejected or a frame fails to arrive.
 
+### First contact and highlighter checks
+
+Compare `first_press` for `long` on a fresh page and `max_gap` for
+`highlighter` on both fresh and seeded pages. A slow first paper upload can
+delay the next ink frame even when input handling is fast. The GPU tests
+`paperDetailFollowsZoom` and `incrementalHighlightMatchesRebuiltTiles`
+check restored paper detail and compare a live highlight with its replay
+through undo and redo.
+
+Three Release runs per build on Linux with Qt 6.12.1, the offscreen platform
+and OpenGL on a Radeon 780M (1280 × 900, nominal 60 Hz) gave these results.
+The latency rows use the worst observation across the three runs.
+
+| Measurement | Before | With filtered paper and incremental highlights |
+| --- | ---: | ---: |
+| Checks meeting both latency limits | 58/60 | 60/60 |
+| First press on a fresh page, long stroke | 141.6 ms | 7.6 ms |
+| Gap between highlighter frames, including first press | 210.1 ms | 17.2 ms |
+| Median process CPU time | 8.79 s | 8.76 s |
+| Median peak RSS | 564.4 MiB | 590.1 MiB |
+
+Filtering the preview costs CPU on page load. Each active highlighter tile
+can retain up to 256 KiB of extra display pixels until pen lift. The RSS
+figures cover the entire benchmark, including A0 creation and autosave.
+
 ### Long strokes on dense pages
 
 The thirteenth check, `dense-long`, draws a continuous 1,200-contact
