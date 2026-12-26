@@ -13,6 +13,9 @@
 #include <cmath>
 #include <numbers>
 #include <vector>
+#ifdef Q_OS_LINUX
+#include <sys/resource.h>
+#endif
 
 using Clock = std::chrono::steady_clock;
 using Milliseconds = std::chrono::duration<double, std::milli>;
@@ -269,5 +272,14 @@ int main(int argc, char **argv)
 {
     QGuiApplication app(argc, argv);
     Canvas::configureSurface();
-    return Benchmark().run() ? EXIT_SUCCESS : EXIT_FAILURE;
+    const bool passed = Benchmark().run();
+#ifdef Q_OS_LINUX
+    rusage usage{};
+    if (getrusage(RUSAGE_SELF, &usage) == 0) {
+        const auto seconds = [](timeval t) { return t.tv_sec + t.tv_usec / 1e6; };
+        qInfo("Process CPU %.3f s, peak RSS %.1f MiB", seconds(usage.ru_utime) + seconds(usage.ru_stime),
+              usage.ru_maxrss / 1024.);
+    }
+#endif
+    return passed ? EXIT_SUCCESS : EXIT_FAILURE;
 }

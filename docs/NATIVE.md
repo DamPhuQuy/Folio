@@ -256,6 +256,9 @@ CTest runs offscreen and skips the GPU pixel comparisons. Run `ink-tests` in a
 graphical session to include those checks. Keep the benchmark window visible and
 leave it undisturbed. Set `QSG_INFO=1` to identify the graphics driver. If Qt
 redirects logs on Linux, set `QT_FORCE_STDERR_LOGGING=1`.
+On Linux the last line reports total CPU time across all benchmark threads
+and peak resident memory (RSS) for the process. Compare Release builds on
+the same machine with the same rendering backend and display scale.
 
 The benchmark uses a temporary native library with autosave and session
 replay capture enabled. It measures
