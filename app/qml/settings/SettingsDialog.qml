@@ -134,6 +134,7 @@ FolioDialog {
             ColumnLayout {
                 visible: !dialog.narrow
                 Layout.alignment: Qt.AlignTop
+                Layout.fillWidth: false
                 Layout.preferredWidth: 174
                 spacing: 2
                 Repeater {

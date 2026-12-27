@@ -268,6 +268,10 @@ private slots:
                 QCOMPARE(dialog->property("section").toString(), section);
                 QVERIFY(dialog->property("width").toReal() <= size.width());
                 QVERIFY(dialog->property("height").toReal() <= size.height());
+                if (section == "Storage & Recovery") {
+                    auto *backup = window->findChild<QQuickItem *>("backupDialog");
+                    QVERIFY(backup && backup->width() > dialog->property("width").toReal() / 2);
+                }
                 if (size.width() == 750 && (section == "General" || section == "Writing")) {
                     // Offscreen reset glyphs must not paint over Done in a short window.
                     done->forceActiveFocus(Qt::TabFocusReason);
@@ -291,6 +295,10 @@ private slots:
         for (const QString term : {"do day", "độ dày", "width", "thickness"}) {
             QVERIFY(field->setProperty("text", term));
             QTRY_VERIFY(results->isVisible() && results->property("count").toInt() >= 3);
+        }
+        for (int width : {783, 784}) {
+            QVERIFY(resizeAndPresent(window, {width, 860}));
+            QVERIFY(results->width() > dialog->property("width").toReal() / 2);
         }
         QTest::keyClick(window, Qt::Key_Return);
         QTRY_COMPARE(dialog->property("highlightKey").toString(), QStringLiteral("calligraphyWidth"));
