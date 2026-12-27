@@ -3,8 +3,8 @@
 #include "page/format/codec.h"
 #include "playback/replay.h"
 #include "replay/recording.h"
-#include "sharing/exchange.h"
-#include "sharing/export.h"
+#include "sharing/archive/exchange.h"
+#include "sharing/output/export.h"
 
 #include <QClipboard>
 #include <QDir>

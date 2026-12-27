@@ -4,7 +4,7 @@
 #include "document/document.h"
 #include "document/names.h"
 #include "library/library.h"
-#include "sharing/exchange.h"
+#include "sharing/archive/exchange.h"
 #include "page/format/codec.h"
 #include "page/paper/paper.h"
 #include "page/format/png.h"

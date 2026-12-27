@@ -1,9 +1,9 @@
-#include "sharing/export.h"
+#include "sharing/output/export.h"
 #include "page/objects/objects.h"
 #include "page/paper/paper.h"
 #include "library/catalog.h"
 #include "library/pages/page_store.h"
-#include "sharing/save_file.h"
+#include "sharing/output/save_file.h"
 
 #include <QJsonArray>
 #include <QPainter>

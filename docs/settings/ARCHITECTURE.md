@@ -83,7 +83,7 @@ Truyền mặc định khi tạo nháp, tạo tệp từ thư mục và tạo tr
 
 Nền giấy trắng hoặc kẻ dòng ở độ phân giải đầy đủ dùng bảng bốn màu cho nền, dòng kẻ, lề và giao điểm. Trước khi vẽ trực tiếp lên ảnh, chuyển sang định dạng mà QPainter hỗ trợ. Khi chỉ hiển thị hoặc dùng làm ảnh nguồn thì giữ bảng màu.
 
-Giữ cách đọc giấy cũ có thuộc tính rỗng trong [paper.cpp](../../app/src/page/paper/paper.cpp). Ưu tiên các mẫu khoảng cách sẵn có. Nếu cần khoảng cách khác, lưu giá trị cụ thể và đưa trường đó vào danh sách được giữ khi [chia sẻ bản chỉnh sửa](../../app/src/sharing/batch.cpp). Phải kiểm chứng nền tương thích hoặc cơ chế từ chối sửa ở bộ đọc cũ trước khi cho ghi giá trị mới. Bộ đọc bỏ qua trường lạ có thể dựng sai dòng kẻ. Không nâng lược đồ tài liệu chỉ để lưu Settings.
+Giữ cách đọc giấy cũ có thuộc tính rỗng trong [paper.cpp](../../app/src/page/paper/paper.cpp). Ưu tiên các mẫu khoảng cách sẵn có. Nếu cần khoảng cách khác, lưu giá trị cụ thể và đưa trường đó vào danh sách được giữ khi [chia sẻ bản chỉnh sửa](../../app/src/sharing/output/batch.cpp). Phải kiểm chứng nền tương thích hoặc cơ chế từ chối sửa ở bộ đọc cũ trước khi cho ghi giá trị mới. Bộ đọc bỏ qua trường lạ có thể dựng sai dòng kẻ. Không nâng lược đồ tài liệu chỉ để lưu Settings.
 
 ## Phiên làm việc và tác vụ nền · Q13, Q28, Q37–Q38, Q47–Q48
 

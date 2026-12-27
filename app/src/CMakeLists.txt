@@ -27,8 +27,8 @@ add_library(folio_library STATIC
 target_link_libraries(folio_library PUBLIC folio_page)
 
 add_library(folio_sharing STATIC
-    sharing/import_note.cpp sharing/export_note.cpp
-    sharing/export.cpp sharing/pdf.cpp sharing/batch.cpp)
+    sharing/archive/import_note.cpp sharing/archive/export_note.cpp
+    sharing/output/export.cpp sharing/output/pdf.cpp sharing/output/batch.cpp)
 target_link_libraries(folio_sharing PUBLIC folio_library folio_document PRIVATE libzip::zip)
 
 add_library(folio_workspace STATIC workspace/migration.cpp workspace/backup.cpp)

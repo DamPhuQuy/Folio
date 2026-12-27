@@ -1,4 +1,4 @@
-#include "sharing/batch.h"
+#include "sharing/output/batch.h"
 #include "document/names.h"
 #include "page/paper/paper.h"
 

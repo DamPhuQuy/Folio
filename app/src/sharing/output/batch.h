@@ -1,7 +1,7 @@
 #pragma once
 
 #include "document/document.h"
-#include "sharing/export.h"
+#include "sharing/output/export.h"
 
 namespace Output {
 struct Source {

@@ -2,7 +2,7 @@
 #include "sheet/preview.h"
 #include "page/format/codec.h"
 #include "page/paper/paper.h"
-#include "sharing/export.h"
+#include "sharing/output/export.h"
 
 #include <QClipboard>
 #include <QGuiApplication>

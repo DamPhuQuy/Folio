@@ -1,7 +1,7 @@
 #pragma once
 
 #include "page/paper/paper.h"
-#include "sharing/batch.h"
+#include "sharing/output/batch.h"
 #include "workspace/backup.h"
 
 #include <QCoreApplication>

@@ -1,6 +1,6 @@
-#include "sharing/exchange.h"
+#include "sharing/archive/exchange.h"
 #include "page/format/codec.h"
-#include "sharing/archive.h"
+#include "sharing/archive/archive.h"
 
 #include <QDateTime>
 #include <QFile>

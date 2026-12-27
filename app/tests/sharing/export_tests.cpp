@@ -1,6 +1,6 @@
-#include "sharing/batch.h"
+#include "sharing/output/batch.h"
 #include "page/format/png.h"
-#include "sharing/export.h"
+#include "sharing/output/export.h"
 #include "page/objects/objects.h"
 #include "page/paper/paper.h"
 

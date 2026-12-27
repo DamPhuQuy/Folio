@@ -1,6 +1,6 @@
 #pragma once
 
-#include "sharing/batch.h"
+#include "sharing/output/batch.h"
 #include <QFutureWatcher>
 #include <QQuickPaintedItem>
 #include <atomic>

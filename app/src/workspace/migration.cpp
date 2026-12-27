@@ -9,7 +9,7 @@
 #include "page/paper/paper.h"
 #include "page/format/png.h"
 #include "page/format/vectors.h"
-#include "sharing/exchange.h"
+#include "sharing/archive/exchange.h"
 
 #include <QDir>
 #include <QJsonArray>

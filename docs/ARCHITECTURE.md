@@ -82,7 +82,7 @@ again. Navigation flushes before replacing the active page. On failure the
 latest page stays in memory and the writer attempts a local recovery draft.
 [SQLite](../app/src/document/document.cpp) checks each write against
 the selected file. The old [page store](../app/src/library/pages/page_store.cpp)
-and [archive reader](../app/src/sharing/import_note.cpp) remain available
+and [archive reader](../app/src/sharing/archive/import_note.cpp) remain available
 to the [converter](../app/src/workspace/migration.cpp).
 
 Each tab owns its lock and undo history. The [viewport](../app/qml/PageView.qml)
@@ -92,7 +92,7 @@ history budget counts edits across open tabs. [Workspace](../app/src/workspace/w
 watches files and drives [history and backup jobs](../app/src/workspace/jobs.cpp).
 
 [Export](../app/src/sheet/exporter.cpp) captures the active page and
-selected order before launching a [batch](../app/src/sharing/batch.cpp).
+selected order before launching a [batch](../app/src/sharing/output/batch.cpp).
 It publishes complete files independently and withholds an incomplete
 merged PDF. The UI can keep editing while the worker renders.
 
