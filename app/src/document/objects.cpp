@@ -69,13 +69,18 @@ static bool prune(Database &db, qint64 page, const auto &wanted, const char *sel
     if (!rows.start(page))
         return false;
     QList<int> obsolete;
+    qsizetype retained = 0;
     while (rows.next()) {
         const auto id = rows.number(0);
         if (id < Replay || id > maxId || obsolete.size() > maxObjects)
             return db.fail("Invalid object reference.");
         if (!wanted.contains(int(id)))
             obsolete.append(id);
+        else
+            ++retained;
     }
+    if (retained != wanted.size())
+        return db.fail("Missing objects while saving the page.");
     Query erase(db, remove);
     for (int id : std::as_const(obsolete))
         if (!erase.run(page, id))
@@ -83,7 +88,7 @@ static bool prune(Database &db, qint64 page, const auto &wanted, const char *sel
     return db.error.isEmpty();
 }
 
-bool writeContents(Database &db, qint64 id, const Page &page)
+bool writeContents(Database &db, qint64 id, const Page &page, const QSet<int> *changedInk)
 {
     const auto paper = QJsonDocument(page.paper).toJson(QJsonDocument::Compact);
     if (!validSize(page.background.width(), page.background.height(), page.reduction) ||
@@ -129,6 +134,13 @@ bool writeContents(Database &db, qint64 id, const Page &page)
             return db.fail("Invalid stroke or shape.");
         }
 
+        // Unchanged plain ink was validated when loaded. Still charge its samples and the empty JSON object.
+        if (changedInk && description.isEmpty() && !changedInk->contains(it.key())) {
+            available -= 2 + s.samples.size() * sampleBytes;
+            if (available < 0)
+                return db.fail("Too much ink on one page.");
+            continue;
+        }
         const auto json = QJsonDocument(description).toJson(QJsonDocument::Compact);
         available -= json.size() + s.samples.size() * sampleBytes;
         if (available < 0 || json.size() > maxSettings)

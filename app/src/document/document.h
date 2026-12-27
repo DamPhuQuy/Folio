@@ -1,6 +1,7 @@
 #pragma once
 
 #include "page/page.h"
+#include <QSet>
 
 namespace Document {
 struct File {
@@ -23,7 +24,8 @@ bool create(File &file, const QString &path, const Page &page, QString &error);
 bool checkVersion(const File &file, QString &error);
 bool load(const File &file, int index, Page &page, QString &error);
 bool paper(const File &file, int index, QJsonObject &settings, QString &error);
-bool save(File &file, int index, const Page &page, QString &error);
+// Only pass changedInk for a tracked edit of this exact file revision. Copies and retries use a full snapshot.
+bool save(File &file, int index, const Page &page, QString &error, const QSet<int> *changedInk = nullptr);
 bool insert(File &file, int index, const Page &page, QString &error, qint64 restoreId = 0);
 bool remove(File &file, int index, QString &error);
 bool move(File &file, int from, int to, QString &error);

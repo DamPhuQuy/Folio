@@ -99,6 +99,6 @@ public:
 };
 
 constexpr int maxSettings = 1024 * 1024;
-bool writeContents(Database &db, qint64 id, const Page &page);
+bool writeContents(Database &db, qint64 id, const Page &page, const QSet<int> *changedInk = nullptr);
 bool readContents(Database &db, qint64 id, Page &page);
 }

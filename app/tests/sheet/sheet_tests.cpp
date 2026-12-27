@@ -49,6 +49,41 @@ private slots:
         QCOMPARE(ink.sheet().strokes.size(), 1);
     }
 
+    void retryIncludesInkFromBothSidesOfAFailedSave()
+    {
+        QTemporaryDir tmp;
+        QQuickWindow window;
+        WritingSheet ink(window.contentItem());
+        window.resize(400, 400);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        const auto path = tmp.filePath("retry.folio");
+        const auto offline = path + ".offline";
+        QVERIFY(ink.saveAs(QUrl::fromLocalFile(path)));
+        auto dot = [&](int x) { QTest::mouseClick(&window, Qt::LeftButton, {}, {x, 100}); };
+        dot(80);
+        QVERIFY(ink.save());
+        dot(100);
+        QVERIFY(QFile::rename(path, offline));
+        QVERIFY(!ink.save());
+        dot(120);
+        QVERIFY(QFile::rename(offline, path));
+        QVERIFY2(ink.save(), qPrintable(ink.error()));
+        Page page;
+        QString error;
+        QVERIFY(Document::load(ink.file(), 0, page, error));
+        QCOMPARE(page.strokes.size(), 3);
+        ink.undo();
+        QVERIFY(ink.save());
+        QVERIFY(Document::load(ink.file(), 0, page, error));
+        QCOMPARE(page.strokes.size(), 2);
+        ink.redo();
+        QVERIFY(ink.save());
+        QVERIFY(Document::load(ink.file(), 0, page, error));
+        QCOMPARE(page.strokes.keys(), ink.sheet().strokes.keys());
+        QCOMPARE(page.strokes.last().samples.first().point, QPointF(120, 100));
+    }
+
     void mixedPageSurvivesEditingAndExchange()
     {
         QTemporaryDir tmp;

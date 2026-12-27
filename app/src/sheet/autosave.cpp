@@ -4,11 +4,23 @@
 #include <QFileInfo>
 #include <QSettings>
 #include <QtConcurrentRun>
+#include <utility>
 
 void WritingSheet::setupAutosave()
 {
     idle.setSingleShot(true);
     continuous.setSingleShot(true);
+    connect(this, &Canvas::pageLoaded, this, [this] {
+        changedInk.reset();
+        if (standalone() && !sheet().renumbered)
+            changedInk.emplace();
+    });
+    connect(this, &Canvas::editApplied, this, [this](const auto &, const QMap<int, Stroke> &after) {
+        // Deletions are reconciled against all surviving IDs in the same transaction.
+        if (changedInk)
+            for (auto it = after.cbegin(); it != after.cend(); ++it)
+                changedInk->insert(it.key());
+    });
     connect(this, &Canvas::edited, this, [this] {
         changed = true;
         if (standalone() && filePath().isEmpty() && !inFlight) {
@@ -52,12 +64,13 @@ void WritingSheet::startSave()
         writer.setFuture(QtConcurrent::run(Library::savePage, book, row, number, sheet()));
     } else {
         documentWriter.setFuture(QtConcurrent::run([file = file(), index = number, page = sheet(),
+                                                    ink = std::exchange(changedInk, QSet<int>{}),
                                                     previous = session().recovery]() mutable {
             Write result;
             QString &error = result.error;
             const bool ok = file.path.isEmpty()
                 ? Document::create(file, draftPath("Draft"), page, error)
-                : Document::save(file, index, page, error);
+                : Document::save(file, index, page, error, ink ? &*ink : nullptr);
             if (ok) {
                 result.file = std::move(file);
                 return result;
@@ -88,6 +101,7 @@ bool WritingSheet::completeSave()
         inFlight = false;
         session().recovery = result.recovery;
         if (!result.error.isEmpty() || result.file.path.isEmpty()) {
+            changedInk.reset(); // Retry the whole snapshot, including edits made while the write was running.
             changed = true;
             emit draftsChanged();
             return fail(result.error.isEmpty() ? "Cannot save this page." : result.error);

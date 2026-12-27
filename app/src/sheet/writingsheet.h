@@ -167,6 +167,7 @@ private:
         QString error;
     };
     QFutureWatcher<Write> documentWriter;
+    std::optional<QSet<int>> changedInk;
     std::vector<std::unique_ptr<Session>> sessions;
     int activeTab = 0;
     QString closed;

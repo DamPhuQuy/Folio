@@ -53,12 +53,17 @@ bool execute(const QString &path, const char *sql)
 }
 
 // Install hooks only in the test process. SQLite calls these on the real storage connections.
-int objects = 0, assets = 0;
+int objects = 0, assets = 0, upserts = 0;
 const char *simulate = nullptr;
 QString moveDuringSave;
 
 int observe(sqlite3 *db, char **, const sqlite3_api_routines *)
 {
+    sqlite3_trace_v2(db, SQLITE_TRACE_STMT, [](unsigned, void *, void *, void *text) {
+        if (QByteArrayView(static_cast<const char *>(text)).contains("INSERT INTO objects VALUES"))
+            ++upserts;
+        return 0;
+    }, nullptr);
     if (simulate)
         sqlite3_exec(db, simulate, nullptr, nullptr, nullptr);
     sqlite3_update_hook(db, [](void *, int, const char *, const char *table, sqlite3_int64) {
@@ -172,6 +177,38 @@ private slots:
         QVERIFY2(load(moved, 0, check, error), qPrintable(error));
         QVERIFY(!check.strokes.contains(66));
         QVERIFY(replayData(check.metadata).isEmpty());
+    }
+
+    void trackedInkSavesKeepUnchangedRowsAndValidateTheDelta()
+    {
+        QTemporaryDir dir;
+        QString error;
+        File file;
+        auto page = blankPage({{"size", "a8"}});
+        for (int i = 1; i <= 128; ++i)
+            page.strokes[i * 8].appendExact({double(i), 15}, 1);
+        QVERIFY(create(file, dir.filePath("ink.folio"), page, error));
+        page.strokes.remove(16);
+        page.strokes[8].color = Qt::red;
+        page.strokes[1032].appendExact({20, 45}, 2);
+        const QSet<int> changed{8, 1032};
+        upserts = 0;
+        QVERIFY2(save(file, 0, page, error, &changed), qPrintable(error));
+        QCOMPARE(upserts, 2);
+        Page loaded;
+        QVERIFY(load(file, 0, loaded, error));
+        QCOMPARE(loaded.strokes.keys(), page.strokes.keys());
+        QCOMPARE(rendered(loaded), rendered(page));
+        const auto revision = file.revision;
+        page.strokes[1032].samples.first().radius = -1;
+        QVERIFY(!save(file, 0, page, error, &changed));
+        page.strokes[1032].samples.first().radius = 2;
+        page.strokes[1040].appendExact({20, 50}, 1);
+        QVERIFY(!save(file, 0, page, error, &changed));
+        QCOMPARE(file.revision, revision);
+        QVERIFY(load(file, 0, loaded, error));
+        QVERIFY(!loaded.strokes.contains(1040));
+        QCOMPARE(loaded.strokes[1032].samples.first().radius, 2.);
     }
 
     void orderAndRollback()

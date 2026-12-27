@@ -300,12 +300,12 @@ static bool edit(File &file, QString &error, auto change)
     return true;
 }
 
-bool save(File &file, int index, const Page &page, QString &error)
+bool save(File &file, int index, const Page &page, QString &error, const QSet<int> *changedInk)
 {
     return edit(file, error, [&](Database &db, File &next) {
         if (index < 0 || index >= next.pages.size())
             return db.fail("No such page.");
-        if (!writeContents(db, next.pages.at(index), page))
+        if (!writeContents(db, next.pages.at(index), page, changedInk))
             return false;
         next.sizes[index] = page.documentSize();
         return true;
