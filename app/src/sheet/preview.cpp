@@ -69,6 +69,9 @@ PagePreview::PagePreview(QQuickItem *parent) : QQuickPaintedItem(parent)
 {
     delay.setSingleShot(true);
     connect(this, &PagePreview::requestChanged, this, [this] {
+        disconnect(changed);
+        if (source)
+            changed = connect(source, &WritingSheet::documentChanged, this, &PagePreview::requestChanged);
         if (pending)
             *pending = true;
         image = {};
@@ -76,6 +79,12 @@ PagePreview::PagePreview(QQuickItem *parent) : QQuickPaintedItem(parent)
         delay.start(8);
     });
     connect(&delay, &QTimer::timeout, this, &PagePreview::request);
+}
+
+PagePreview::~PagePreview()
+{
+    if (pending)
+        *pending = true;
 }
 
 void PagePreview::request()
@@ -103,7 +112,7 @@ void PagePreview::request()
     QtConcurrent::run(&pool, [file, number = index, token = pending, initial, small = thumbnail]() mutable {
         Result result;
         QString reason;
-        if (*token || token.use_count() == 1)
+        if (*token)
             return result;
         if (initial.background.isNull()) {
             if (!Document::load(file, number, initial, reason))

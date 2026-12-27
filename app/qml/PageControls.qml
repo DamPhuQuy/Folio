@@ -6,9 +6,9 @@ Column {
     required property WritingSheet ink
     signal zoomRequested(real factor)
     signal paperRequested()
+    signal pagesRequested()
     signal failed(string reason)
 
-    readonly property bool hasLibrary: ink.folder.length > 0
     width: Window.width < 1020 ? 60 : 96
     spacing: 2
     Accessible.role: Accessible.ToolBar
@@ -28,17 +28,17 @@ Column {
     PageButton {
         text: "Previous page"
         path: "M5 15L12 8 19 15"
-        enabled: bar.hasLibrary && bar.ink.pageIndex > 0
+        enabled: bar.ink.pageIndex > 0
         onClicked: bar.check(bar.ink.select(bar.ink.noteIndex, bar.ink.pageIndex - 1))
     }
     PageButton {
         objectName: "pageActions"
-        text: bar.hasLibrary ? (bar.ink.pageIndex + 1) + " / " + bar.ink.pageCount : "1 / 1"
+        text: (bar.ink.pageIndex + 1) + " / " + bar.ink.pageCount
         font.pixelSize: text.length > 7 ? 11 : 13
-        hint: bar.hasLibrary ? "Manage page " + (bar.ink.pageIndex + 1) + " of " + bar.ink.pageCount : "Page paper"
+        hint: "Manage page " + (bar.ink.pageIndex + 1) + " of " + bar.ink.pageCount
         Accessible.name: hint
         down: pressed || pageMenu.visible
-        onClicked: bar.hasLibrary ? pageMenu.open() : bar.paperRequested()
+        onClicked: bar.ink.standalone ? bar.pagesRequested() : pageMenu.open()
         FolioMenu {
             id: pageMenu
             width: 210
@@ -63,12 +63,12 @@ Column {
     PageButton {
         text: "Next page"
         path: "M5 9L12 16 19 9"
-        enabled: bar.hasLibrary && bar.ink.pageIndex + 1 < bar.ink.pageCount
+        enabled: bar.ink.pageIndex + 1 < bar.ink.pageCount
         onClicked: bar.check(bar.ink.select(bar.ink.noteIndex, bar.ink.pageIndex + 1))
     }
     PageButton {
         objectName: "addPage"
-        visible: bar.hasLibrary
+        enabled: !bar.ink.readOnly
         text: "Add page"
         path: "M13 3H4V21H20V10L13 3V10H20 M8 15H15 M11.5 11.5V18.5"
         onClicked: bar.check(bar.ink.addPage())

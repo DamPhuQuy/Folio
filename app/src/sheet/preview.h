@@ -2,6 +2,7 @@
 
 #include "sheet/writingsheet.h"
 #include <QQuickPaintedItem>
+#include <atomic>
 
 class PagePreview : public QQuickPaintedItem {
     Q_OBJECT
@@ -11,6 +12,7 @@ class PagePreview : public QQuickPaintedItem {
     Q_PROPERTY(bool thumbnail MEMBER thumbnail NOTIFY requestChanged)
 public:
     explicit PagePreview(QQuickItem *parent = nullptr);
+    ~PagePreview() override;
     static bool load(const Document::File &file, int index, Page &page, QString &reason);
     static qsizetype cacheBytes();
     static qsizetype cacheCount();
@@ -21,6 +23,7 @@ signals:
     void requestChanged();
 private:
     void request();
+    QMetaObject::Connection changed;
     QPointer<WritingSheet> source;
     int index = -1;
     bool thumbnail = false;
