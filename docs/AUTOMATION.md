@@ -24,6 +24,13 @@ registration to the user or their integration tool.
 
 For GPU checks and frame timing, follow the [local test guide](NATIVE.md#verify-the-build).
 
+When running a nested Linux desktop for benchmarks, set `XDG_RUNTIME_DIR`
+to a private directory created with `mktemp -d` **before** starting
+`dbus-run-session`. Unset the host's `DISPLAY` and `WAYLAND_DISPLAY` first.
+Setting these inside the test script is too late. Services started by the
+new bus can replace the desktop's AT-SPI socket and break accessibility
+for other applications.
+
 ## Linux AppImage
 
 On an x86-64 machine with Docker BuildKit, run this from the repository root.
