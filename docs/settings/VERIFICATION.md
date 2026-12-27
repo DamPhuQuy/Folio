@@ -1,6 +1,23 @@
 # Folio · Kế hoạch nghiệm thu Settings
 
-**Trạng thái chung M0–M8 · Chưa chạy.** Đây là các ca cần thực hiện theo [đặc tả Q01–Q50](SPEC.md) và [kế hoạch triển khai](PLAN.md). Mọi dòng dưới đây mặc định là **Chưa chạy**. Kết quả của các phiên bản trước chỉ dùng để đối chiếu.
+**Trạng thái M0–M8 · Chưa đạt điều kiện phát hành.** Các ca dưới đây theo [đặc tả Q01–Q50](SPEC.md) và [kế hoạch triển khai](PLAN.md). Hạng mục thiếu bằng chứng vẫn là **Chưa kiểm chứng**.
+
+## Kết quả Linux ngày 27/12/2026
+
+Bản Release x86-64, Qt 6.12.1, GCC 16.2.1. Đối chứng là mã ứng dụng `b243162`. Bản thử gồm thay đổi Settings trong cây làm việc trên `061ffbe`. Không dùng dữ liệu thật của người viết.
+
+| Kiểm tra | Kết quả |
+|---|---|
+| CTest đối chứng và bản thử | 22/22 và 23/23 bộ đạt. Bản thử có thêm bộ Settings. |
+| Qt Quick trên GPU Wayland | 11/11 ở đối chứng, 14/14 ở E và 15/15 ở F–I. Ca mới đối chiếu mực trang đích khi giữ bút qua thời hạn dọn lớp cũ, sau khi nhấc bút và sau Undo. |
+| Cấu hình | 20/20 ca QtTest tính cả khởi tạo và kết thúc. Có thử xung đột, ghi gián đoạn, tệp hỏng, phiên bản mới hơn, Safe Mode và hoàn tác nhập. |
+| Tài liệu | Đạt các ca giữ giấy và công cụ từng tab, nạp tab khi cần, tìm lại tệp đã chuyển, phân biệt cửa sổ phụ, thay đổi đích khi sao lưu đang chạy. |
+| Giấy và đầu ra | Sau khi chuyển ảnh đối chiếu sang RGB32, kiểm thử yêu cầu mực làm thay đổi ảnh nền. Không còn cảnh báo QPainter. Đạt so sánh từng điểm ảnh của giấy trắng và kẻ dòng với QPainter, đổi màu khi xem lại, khôi phục màu gốc và phân biệt màu giấy liên tiếp trong PDF. |
+| Giao diện | 20/20 ca QtTest tính cả khởi tạo và kết thúc. Đã chụp sáu trang Settings tại 750 × 480 và 1.180 × 800. Kiểm thử tìm theo tiếng Việt có dấu và không dấu, nhập phím khi ghim sidebar, thử nét và xóa vùng thử. Thử cả đóng nhanh khi khóa ghi bận, hoàn nguyên Focus, giữ sidebar ghim và sửa riêng thông số của preset. |
+| Bản cài | `ink_qmllint`, `cmake --install`, `folio --smoke-test` và `folio --safe-mode --smoke-test` đều đạt. |
+| Chưa kiểm chứng | Bút vật lý, trình đọc màn hình, toàn bộ tổ hợp DPI và màn hình, Windows, macOS Intel và Apple Silicon. |
+
+[Báo cáo đo](PERFORMANCE.md) lưu các lượt A–E và tách kết quả đo lại giữa desktop Hyprland và phiên Sway có đầu ra ảo. Bộ đo sử dụng sự kiện stylus mô phỏng. Nhật ký Qt trên máy Linux có cảnh báo kết nối dịch vụ trợ năng AT-SPI. Không suy ra khả năng sử dụng trình đọc màn hình từ các ca offscreen.
 
 ## M0 · Chuẩn bị dữ liệu và đối chứng
 
@@ -64,6 +81,16 @@ Mỗi lần chạy ghi một dòng, kèm đường dẫn tới ảnh, log hoặc
 
 | Mốc, Q và ca | Commit, gói, OS, Qt, thiết bị | Dữ liệu và thao tác | Kỳ vọng / thực tế | Bằng chứng | Trạng thái |
 |---|---|---|---|---|---|
-| M… · Q… | — | — | — | — | Chưa chạy |
+| M0, M8 · Q30 | Linux Release, Qt 6.12.1, Wayland | 5 cặp cùng DPR, mỗi bút 400 mẫu | CPU Pen tăng 5,280%, vượt 5%. Có khung hình cách nhau 56,834 ms. | [Kết quả](PERFORMANCE.md) | Không đạt |
+| M8 · Q30, lượt E | Linux Release, Wayland 60 Hz | Viết tiếp khi xuất PDF, chuyển từ trang có 5.000 nét | 34/36 lượt có PDF đạt. Khi chạm sang trang kế sau nghỉ 2 giây, Highlighter mất 43,008 ms. | [Lượt E](PERFORMANCE.md) | Không đạt |
+| M8 · Q30, lượt F | Linux Release, Hyprland và Sway | Trang dày, PDF và sao lưu, RAM | Trang dày đạt 16/16 trên desktop. Pen trượt giữa nét dưới tải kép. RSS sau đóng Settings tăng 8,492 MiB trên Sway. | [Đo lại](measurements/linux-2026-12-27-recheck.txt) | Không đạt |
+| M8 · Q30, lượt G | Linux Release, Sway và Hyprland | Sau đổi biểu tượng, năm cặp mỗi môi trường | Đạt ngưỡng CPU và RAM. Viết tiếp trên tài liệu đạt 72/72 ở Sway. Desktop đạt 16/16 trang dày và 18/18 với tải kép. | [Đo lại](PERFORMANCE.md) | Đạt các ca đã đo |
+| M8 · Giao diện, lượt H | Qt Quick software, 750 × 480 | So ảnh nút Done khi chuyển General sang Writing | Trước sửa, biểu tượng đặt lại màu vẽ đè nút. Sau sửa so khớp từng điểm ảnh. Xem lại ảnh ở cả 750 × 480 và 1.180 × 800. | [Kiểm thử trước và sau](measurements/linux-2026-12-27-recheck.txt) | Đạt |
+| M8 · Q30, lượt H | Hyprland, 5 cặp cùng DPR | Lặp CPU, RAM, trang dày và tải kép | CPU Pen tăng 8,530%. Trang dày và tải kép đạt 34/34. | [Đo lại](PERFORMANCE.md) | Không đạt CPU |
+| M8 · Q30, lượt I | Hyprland, Qt 6.12.1, 60 Hz | Thanh công cụ dùng lớp riêng, đo 7 cặp, 5 cặp cùng DPR | CPU Pen giảm 2,776%, RSS sau đóng lần 10 giảm 11,691 MiB. Đạt 21/21 nét dài, 16/16 trang dày và 18/18 khi xuất PDF cùng sao lưu. | [Nhật ký F–I](measurements/linux-2026-12-27-recheck.txt) | Đạt các ca đã đo |
+| M8 · Q30, lượt I | Sway với đầu ra ảo 60 Hz | Viết tiếp, bốn preset và nghỉ 60 giây | 72/72 lượt viết tiếp trên tài liệu, 12/12 nét dài ở bốn preset, không có khung hình mới khi để yên cả lúc đóng và mở Settings. | [Nhật ký F–I](measurements/linux-2026-12-27-recheck.txt) | Đạt các ca đã đo |
+| M8 · Giao diện, lượt I | Sway, OpenGL Radeon 780M | Thử đổi bút, màu, kích thước, thứ tự và trang cài đặt với cùng tiêu điểm nút Done | Lặp 3 lần đều đạt 8/8 mục QtTest, gồm khởi tạo và kết thúc. | [Nhật ký F–I](measurements/linux-2026-12-27-recheck.txt) | Đạt trong phạm vi thử |
+| M1–M7 · CTest | Linux Release, Qt 6.12.1 | 23 bộ CTest ngoài màn hình, GPU chạy riêng | 23 bộ đạt, gồm kiểm thử xung đột, phiên lỗi và tương thích | [Nhật ký](measurements/linux-2026-12-27.txt) | Đạt trên Linux trong phạm vi trên |
+| M8 · Q50 | Thiết bị thật và các gói còn lại | Bút, trợ năng, Windows, macOS x86-64 và arm64 | Chưa có số đo và kiểm thử gói trên đúng mã ứng viên | — | Chưa kiểm chứng |
 
 Chỉ đánh dấu **Đạt** khi có bằng chứng cho đúng ca và môi trường. Ghi **Không đạt** kèm bước tái hiện, hoặc **Chưa kiểm chứng** kèm lý do nếu thiếu thiết bị hay bị bỏ qua. Chỉ kết luận hoàn thành khi đủ cả tám nhóm Q50, gồm chức năng và an toàn dữ liệu ở M1–M7.
