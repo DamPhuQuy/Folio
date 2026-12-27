@@ -58,6 +58,7 @@ class UiTests : public QObject {
 private slots:
     void initTestCase()
     {
+        QCoreApplication::setOrganizationName("Folio tests");
         Canvas::configureSurface();
     }
 
