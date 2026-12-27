@@ -3,6 +3,7 @@
 #include "page/paper.h"
 
 #include <QFileInfo>
+#include <QJsonDocument>
 #include <QPointerEvent>
 #include <algorithm>
 #include <ranges>
@@ -74,6 +75,41 @@ static QList<int> selectedPages(QList<int> indexes, int count)
     return indexes;
 }
 
+// Blank paper dominates the cost of a multi-page change. Keep one surface per paper style.
+static bool readSelection(const Document::File &file, const QList<int> &indexes, QList<Page> &pages, QString &error)
+{
+    QHash<QByteArray, QImage> paper;
+    qsizetype total = 0;
+    for (int index : indexes) {
+        Page page;
+        if (!Document::load(file, index, page, error))
+            return false;
+        if (page.raster.isEmpty()) {
+            const auto style = QJsonDocument(page.paper).toJson(QJsonDocument::Compact);
+            auto &surface = paper[style];
+            if (surface.size() == page.background.size())
+                page.background = surface;
+            else {
+                surface = page.background;
+                total += surface.sizeInBytes();
+            }
+        } else {
+            total += page.background.sizeInBytes() + page.raster.size();
+        }
+        total += page.metadata.size() + sizeof(Page);
+        for (const auto &stroke : std::as_const(page.strokes))
+            total += sizeof(Stroke) + 48 + stroke.samples.capacity() * sizeof(Sample)
+                + stroke.picture.sizeInBytes() + stroke.object["data"].toString().size() * 2
+                + stroke.object["txt"].toString().size() * 2;
+        if (total > 255 * 1024 * 1024) {
+            error = "This selection is too large to undo safely. Select fewer pages.";
+            return false;
+        }
+        pages.append(std::move(page));
+    }
+    return true;
+}
+
 bool WritingSheet::editPages(const QList<int> &pages, const QString &action, int target)
 {
     const auto indexes = selectedPages(pages, pageCount());
@@ -99,10 +135,11 @@ bool WritingSheet::editPages(const QList<int> &pages, const QString &action, int
         change.focus = file().pages[indexes.first()];
     } else if (action == "remove" || action == "duplicate") {
         int pos = indexes.last() + 1;
+        QList<Page> selected;
+        if (!readSelection(file(), indexes, selected, reason))
+            return fail(reason);
         for (int index : indexes) {
-            Page page;
-            if (!Document::load(file(), index, page, reason))
-                return fail(reason);
+            auto page = selected.takeFirst();
             if (action == "duplicate") {
                 const qint64 id = -1 - change.added.size();
                 change.after.insert(pos++, id);
@@ -161,17 +198,29 @@ bool WritingSheet::transferPages(const QList<int> &pages, const QString &path)
     auto &dest = target->file;
     auto order = dest.pages;
     QMap<qint64, Page> added;
+    QList<Page> selected;
+    if (!readSelection(file(), indexes, selected, reason))
+        return fail(reason);
     for (int i = 0; i < indexes.size(); ++i) {
-        Page page;
-        if (!Document::load(file(), indexes[i], page, reason))
-            return fail(reason);
         order << -1 - i;
-        added.insert(-1 - i, std::move(page));
+        added.insert(-1 - i, selected.takeFirst());
     }
     if (!Document::arrange(dest, order, added, reason))
         return fail(reason);
     // Old structural undo entries must never remove pages added by a different session.
-    forgetHistory(*target);
+    const auto appended = dest.pages.sliced(dest.pages.size() - indexes.size());
+    for (auto *stack : {&target->past, &target->future}) {
+        for (auto &entry : *stack) {
+            if (entry.before.isEmpty())
+                continue;
+            entry.before += appended;
+            entry.after += appended;
+            const auto extra = 2 * appended.size() * sizeof(qint64);
+            entry.cost += extra;
+            historyCost += extra;
+        }
+    }
+    reduceHistory();
     emit fileSaved(dest.path);
     for (int i = 0; i < indexes.size(); ++i) {
         Page actual;
@@ -180,7 +229,16 @@ bool WritingSheet::transferPages(const QList<int> &pages, const QString &path)
             actual.strokes.keys() != expected.strokes.keys() || actual.documentSize() != expected.documentSize() ||
             actual.paper != expected.paper || actual.metadata != expected.metadata || actual.raster != expected.raster)
             return fail("Check both documents. Source pages were kept. " + reason);
+        for (auto it = actual.strokes.cbegin(); it != actual.strokes.cend(); ++it) {
+            const auto &stroke = expected.strokes.constFind(it.key()).value();
+            if (it->object != stroke.object || it->color != stroke.color || it->pencil != stroke.pencil ||
+                !std::ranges::equal(it->samples, stroke.samples, [](const Sample &a, const Sample &b) {
+                    return a.point == b.point && a.radius == b.radius && a.pressure == b.pressure;
+                }))
+                return fail("The destination differs from the source. Both copies were kept.");
+        }
     }
+    added.clear();
     // Undo restores the source and deliberately retains the verified destination copy.
     if (!editPages(indexes, "remove"))
         return fail("Copied to the destination. Check both documents before retrying. " + error());

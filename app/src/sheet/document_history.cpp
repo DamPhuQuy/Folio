@@ -23,10 +23,14 @@ qsizetype bytes(const Change &change)
         + (change.before.size() + change.after.size()) * sizeof(qint64);
     if (change.edit.paper)
         cost += bytes(*change.edit.paper);
-    for (const auto &page : change.added)
-        cost += bytes(page);
-    for (const auto &page : change.removed)
-        cost += bytes(page);
+    QSet<qint64> surfaces;
+    for (const auto *group : {&change.added, &change.removed})
+        for (const auto &page : *group) {
+            cost += bytes(page);
+            if (surfaces.contains(page.background.cacheKey()))
+                cost -= page.background.sizeInBytes();
+            surfaces.insert(page.background.cacheKey());
+        }
     return cost;
 }
 }
