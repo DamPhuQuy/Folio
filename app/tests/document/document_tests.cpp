@@ -310,6 +310,15 @@ private slots:
         QVERIFY2(Document::copy(reopened, dir.filePath("snapshot.folio"), error), qPrintable(error));
         qInfo() << "1000 pages, open middle" << openMs << "ms, snapshot" << timer.elapsed() << "ms,"
                 << file.size << "bytes";
+        QVERIFY(execute(file.path, "DELETE FROM pages WHERE position IN (51,999)"));
+        QVERIFY(!Document::open(reopened, file.path, error));
+        QVERIFY2(salvage(reopened, file.path, error), qPrintable(error));
+        QCOMPARE(reopened.pages.size(), 1000);
+        QVERIFY(!load(reopened, 51, check, error));
+        QVERIFY(!load(reopened, 999, check, error));
+        QCOMPARE(reopened.pages.at(52), file.pages.at(52));
+        QVERIFY2(load(reopened, 500, check, error), qPrintable(error));
+        QCOMPARE(check.strokes.size(), 2);
     }
 
     void interrupted()

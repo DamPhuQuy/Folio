@@ -22,14 +22,13 @@ static constexpr char schema[] = R"(
     PRAGMA user_version=1;
     CREATE TABLE document (
         singleton INTEGER PRIMARY KEY CHECK(singleton=1),
-        uuid BLOB NOT NULL, revision INTEGER NOT NULL, metadata BLOB NOT NULL
+        uuid BLOB NOT NULL, revision INTEGER NOT NULL, metadata BLOB NOT NULL, page_count INTEGER NOT NULL
     ) STRICT;
     CREATE TABLE pages (
         page INTEGER PRIMARY KEY AUTOINCREMENT, position INTEGER NOT NULL,
         paper BLOB, width INTEGER, height INTEGER, reduction INTEGER, flattened INTEGER,
         object_count INTEGER, asset_count INTEGER, replay_offset INTEGER
     ) STRICT;
-    CREATE INDEX page_order ON pages(position);
     CREATE TABLE objects (
         page INTEGER NOT NULL REFERENCES pages ON DELETE CASCADE,
         id INTEGER NOT NULL, layer INTEGER NOT NULL, color INTEGER NOT NULL, pencil INTEGER NOT NULL,
@@ -95,7 +94,7 @@ bool Database::connect(const QString &path, bool write)
            (!write || exec("PRAGMA synchronous=FULL; PRAGMA secure_delete=ON;"));
 }
 
-static bool header(Database &db, File &file)
+static bool header(Database &db, File &file, int &count)
 {
     Query type(db, "PRAGMA application_id");
     if (!type.row() || type.number(0) != 0x464f4c49)
@@ -106,15 +105,18 @@ static bool header(Database &db, File &file)
     Query journal(db, "SELECT journal_mode='delete' FROM pragma_journal_mode");
     if (!journal.row() || (!journal.number(0) && !file.salvageOnly))
         return db.fail("This document uses an unsupported journal mode. Recover to a new file.");
-    Query info(db, "SELECT uuid,revision,metadata FROM document WHERE singleton=1");
+    Query info(db, "SELECT uuid,revision,metadata,page_count FROM document WHERE singleton=1");
     if (!info.row())
         return false;
     file.id = QString::fromUtf8(info.bytes(0, 36));
     file.revision = info.number(1);
     const auto metadata = QJsonDocument::fromJson(info.bytes(2, maxSettings));
+    const auto pages = info.number(3);
     if (!db.error.isEmpty() || QUuid(file.id).isNull() || file.revision < 1 ||
-        file.revision == std::numeric_limits<qint64>::max() || !metadata.isObject())
+        file.revision == std::numeric_limits<qint64>::max() || pages < 1 || pages > maxPages ||
+        (!metadata.isObject() && !file.salvageOnly))
         return db.fail("Invalid document header.");
+    count = int(pages);
     file.metadata = metadata.object();
     return true;
 }
@@ -128,11 +130,12 @@ bool Database::begin(const File &file, bool write)
     File current;
     current.path = file.path;
     current.salvageOnly = file.salvageOnly;
-    if (!header(*this, current))
+    int count;
+    if (!header(*this, current, count))
         return false;
     stamp(current);
-    if (current.id != file.id || current.revision != file.revision || current.identity != file.identity ||
-        current.size != file.size || current.modified != file.modified)
+    if (count != file.pages.size() || current.id != file.id || current.revision != file.revision ||
+        current.identity != file.identity || current.size != file.size || current.modified != file.modified)
         return fail("The document changed on disk. Reload it or save your changes to a new file.");
     return true;
 }
@@ -143,28 +146,32 @@ static bool readIndex(File &file, const QString &path, QString &error, bool salv
     File next;
     next.path = QFileInfo(path).absoluteFilePath();
     next.salvageOnly = salvageOnly;
-    if (!db.connect(path, false) || !db.exec("BEGIN") || !header(db, next))
+    int count;
+    if (!db.connect(path, false) || !db.exec("BEGIN") || !header(db, next, count))
         return false;
-    Query pages(db, "SELECT page,position,coalesce(width,0),coalesce(height,0),coalesce(reduction,0) "
-                    "FROM pages ORDER BY position");
+    Query pages(db, "SELECT page,position,coalesce(width,0),coalesce(height,0),coalesce(reduction,0) FROM pages");
     if (!pages.start())
         return false;
+    // A missing row remains a damaged slot in a recovered copy, including the last page.
+    next.pages.fill(0, count);
+    next.sizes.resize(count);
     QSet<qint64> seen;
     while (pages.next()) {
-        const auto id = pages.number(0);
-        if (id <= 0 || seen.contains(id) || pages.number(1) != next.pages.size() || next.pages.size() >= maxPages)
-            return db.fail("Invalid page order or too many pages.");
+        const auto id = pages.number(0), position = pages.number(1);
+        if (id <= 0 || seen.contains(id) || position < 0 || position >= count || next.pages.at(position) != 0)
+            return db.fail("Invalid page order.");
         seen.insert(id);
-        next.pages.append(id);
+        next.pages[position] = id;
         const auto w = pages.number(2), h = pages.number(3), scale = pages.number(4);
-        // Keep the index readable when one page is damaged.
-        next.sizes.append(w > 0 && w <= 16384 && h > 0 && h <= 16384 && (scale == 1 || scale == 2)
-                              ? QSize(w * scale, h * scale) : QSize());
+        if (w > 0 && w <= 16384 && h > 0 && h <= 16384 && (scale == 1 || scale == 2))
+            next.sizes[position] = QSize(w * scale, h * scale);
     }
     if (!error.isEmpty())
         return false;
+    if (seen.size() != count && !salvageOnly)
+        return db.fail("Missing pages. Recover this document to a new file.");
     stamp(next);
-    if (next.pages.isEmpty() || next.identity.isEmpty())
+    if (seen.isEmpty() || next.identity.isEmpty())
         return db.fail("The document is missing or contains no pages.");
     file = std::move(next);
     return true;
@@ -213,7 +220,8 @@ bool create(File &file, const QString &path, const Page &page, QString &error)
             return db.fail("Document metadata is too large.");
         return db.connect(staged, true) && db.exec("PRAGMA journal_mode=DELETE; BEGIN IMMEDIATE;") &&
                db.exec(schema) &&
-               Query(db, "INSERT INTO document VALUES(1,?,1,?)").run(QUuid::createUuid().toByteArray(QUuid::WithoutBraces), metadata) &&
+               Query(db, "INSERT INTO document VALUES(1,?,1,?,1)")
+                   .run(QUuid::createUuid().toByteArray(QUuid::WithoutBraces), metadata) &&
                db.exec("INSERT INTO pages(position) VALUES(0)") && writeContents(db, 1, page) && db.exec("COMMIT");
     });
 }
@@ -236,7 +244,7 @@ bool copy(const File &file, const QString &dest, QString &error)
 bool load(const File &file, int index, Page &page, QString &error)
 {
     Database db(error);
-    if (index < 0 || index >= file.pages.size())
+    if (index < 0 || index >= file.pages.size() || !file.pages.at(index))
         return db.fail("No such page.");
     Page next;
     if (!db.begin(file, false) || !readContents(db, file.pages.at(index), next))
@@ -272,7 +280,8 @@ static bool edit(File &file, QString &error, auto change)
             return false;
         if (identity(file.path) != file.identity)
             return db.fail(moved);
-        if (!db.exec("UPDATE document SET revision=revision+1 WHERE singleton=1") || !db.exec("COMMIT"))
+        if (!Query(db, "UPDATE document SET revision=revision+1,page_count=? WHERE singleton=1").run(next.pages.size()) ||
+            !db.exec("COMMIT"))
             return false;
     }
     ++next.revision;
