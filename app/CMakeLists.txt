@@ -1,6 +1,13 @@
 cmake_minimum_required(VERSION 4.3)
 project(Folio VERSION 0.1.3 LANGUAGES CXX)
 
+# Qt's dependency probes run in separate CMake projects without our MSVC flag mapping.
+find_package(Qt6 6.12.1 REQUIRED COMPONENTS Quick QuickControls2 QuickDialogs2 Concurrent)
+find_package(ZLIB REQUIRED)
+find_package(GIF 5.1 REQUIRED)
+find_package(libzip CONFIG REQUIRED)
+qt_standard_project_setup(REQUIRES 6.12)
+
 set(CMAKE_CXX_STANDARD 26)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -11,11 +18,6 @@ endif()
 if(MSVC)
     add_compile_options(/utf-8 /permissive- /Zc:__cplusplus)
 endif()
-find_package(Qt6 6.12.1 REQUIRED COMPONENTS Quick QuickControls2 QuickDialogs2 Concurrent)
-find_package(ZLIB REQUIRED)
-find_package(GIF 5.1 REQUIRED)
-find_package(libzip CONFIG REQUIRED)
-qt_standard_project_setup(REQUIRES 6.12)
 
 add_subdirectory(src)
 
