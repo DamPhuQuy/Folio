@@ -81,7 +81,7 @@ revision to a background writer. A later edit marks the active page dirty
 again. Navigation flushes before replacing the active page. On failure the
 latest page stays in memory and the writer attempts a local recovery draft.
 [SQLite](../app/src/document/document.cpp) checks each write against
-the selected file. The old [page store](../app/src/library/page_store.cpp)
+the selected file. The old [page store](../app/src/library/pages/page_store.cpp)
 and [archive reader](../app/src/sharing/import_note.cpp) remain available
 to the [converter](../app/src/workspace/migration.cpp).
 

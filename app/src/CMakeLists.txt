@@ -21,8 +21,9 @@ add_library(folio_document STATIC
 target_link_libraries(folio_document PUBLIC folio_page PRIVATE SQLite3::SQLite3)
 
 add_library(folio_library STATIC
-    library/library.cpp library/index.cpp library/storage.cpp
-    library/catalog.cpp library/pages.cpp library/page_store.cpp)
+    library/library.cpp library/catalog.cpp
+    library/pages/pages.cpp library/pages/page_store.cpp
+    library/storage/index.cpp library/storage/storage.cpp)
 target_link_libraries(folio_library PUBLIC folio_page)
 
 add_library(folio_sharing STATIC

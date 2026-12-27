@@ -4,7 +4,7 @@
 #include "sheet/session.h"
 #include <vector>
 #include "library/library.h"
-#include "library/page_store.h"
+#include "library/pages/page_store.h"
 #include <QFutureWatcher>
 #include <QLockFile>
 #include <QUrl>

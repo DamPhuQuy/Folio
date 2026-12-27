@@ -1,5 +1,5 @@
-#include "library/page_store.h"
-#include "library/pages.h"
+#include "library/pages/page_store.h"
+#include "library/pages/pages.h"
 #include "page/paper/paper.h"
 
 #include <QtTest>

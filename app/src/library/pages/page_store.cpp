@@ -1,4 +1,4 @@
-#include "library/page_store.h"
+#include "library/pages/page_store.h"
 #include "library/catalog.h"
 #include "page/format/codec.h"
 #include "page/page.h"

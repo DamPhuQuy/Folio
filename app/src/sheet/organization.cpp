@@ -1,6 +1,6 @@
 #include "sheet/writingsheet.h"
 #include "library/catalog.h"
-#include "library/pages.h"
+#include "library/pages/pages.h"
 #include <QFileInfo>
 
 QStringList WritingSheet::titles() const

@@ -1,7 +1,7 @@
-#include "library/pages.h"
+#include "library/pages/pages.h"
 #include "library/catalog.h"
-#include "library/page_store.h"
-#include "library/storage.h"
+#include "library/pages/page_store.h"
+#include "library/storage/storage.h"
 #include "page/page.h"
 
 #include <algorithm>

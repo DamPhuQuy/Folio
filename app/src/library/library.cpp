@@ -1,6 +1,6 @@
 #include "library/library.h"
-#include "library/index.h"
-#include "library/storage.h"
+#include "library/storage/index.h"
+#include "library/storage/storage.h"
 
 #include <QDateTime>
 #include <QDir>

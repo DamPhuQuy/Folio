@@ -1,6 +1,6 @@
 #include "sheet/writingsheet.h"
 #include "library/catalog.h"
-#include "library/pages.h"
+#include "library/pages/pages.h"
 #include "page/paper/paper.h"
 #include "page/format/codec.h"
 

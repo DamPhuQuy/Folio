@@ -2,7 +2,7 @@
 #include "page/objects/objects.h"
 #include "page/paper/paper.h"
 #include "library/catalog.h"
-#include "library/page_store.h"
+#include "library/pages/page_store.h"
 #include "sharing/save_file.h"
 
 #include <QJsonArray>
