@@ -2,6 +2,7 @@
 #include "sheet/writingsheet.h"
 #include "page/paper.h"
 
+#include <QPainter>
 #include <QQuickWindow>
 #include <QQmlComponent>
 #include <QQmlEngine>
@@ -61,10 +62,66 @@ private slots:
         QVERIFY(ink->filePath().isEmpty());
         QVERIFY(QFileInfo::exists(tmp.filePath("Untitled.pdf")));
         QCOMPARE(exporter->defaults().value("destination").toUrl(), QUrl::fromLocalFile(tmp.path()));
+        Document::File file;
+        QString error;
+        const auto page = blankPage({{"size", "a8"}});
+        QVERIFY(Document::create(file, tmp.filePath("Two.folio"), page, error));
+        QVERIFY(Document::insert(file, 1, page, error));
+        QVERIFY(ink->openDocument(file.path));
         QVERIFY(QMetaObject::invokeMethod(dialog, "shareCopy"));
         QTRY_VERIFY(panel->property("visible").toBool());
+        QVERIFY(QMetaObject::invokeMethod(dialog, "flip", Q_ARG(QVariant, QVariant(1))));
+        auto *name = window->findChild<QQuickItem *>("exportName");
+        QVERIFY(name);
+        name->forceActiveFocus();
+        QTest::keyClick(window, Qt::Key_End);
+        QTest::keyClick(window, Qt::Key_X);
+        QVERIFY(name->property("text").toString().endsWith('x', Qt::CaseInsensitive));
+        QCOMPARE(dialog->property("index").toInt(), 1);
+        QTest::keyClick(window, Qt::Key_Slash);
+        QVERIFY(!button->isEnabled());
+        QTest::keyClick(window, Qt::Key_Backspace);
+        QVERIFY(button->isEnabled());
+        QCOMPARE(dialog->property("index").toInt(), 1);
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!panel->property("visible").toBool());
+    }
+
+    void previewFollowsContentOnly()
+    {
+        WritingSheet sheet;
+        Exporter exporter;
+        QSignalSpy ready(&exporter, &Exporter::previewReady);
+        auto page = blankPage({{"size", "a8"}, {"bg", "red"}});
+        page.strokes[1].append({20, 20}, 3);
+        sheet.loadPage(page);
+        exporter.prepare(&sheet, {}, {});
+        auto rename = [&](const QString &name, bool paper) {
+            exporter.plan(0, {}, "png", name, false, paper, paper);
+            return exporter.preview(0);
+        };
+        QCOMPARE(rename("First", false), "First • Page 1");
+        ready.clear();
+        QCOMPARE(rename("Second", true), "Second • Page 1");
+        QCOMPARE(rename("Third", true), "Third • Page 1");
+        QTRY_COMPARE(ready.size(), 1);
+        QVERIFY(ready.first().first().toString().isEmpty());
+        const auto expected = Output::flatten(page).scaled(650, 780, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        exporter.setSize(expected.size());
+        auto painted = [&] {
+            QImage image(expected.size(), QImage::Format_RGB32);
+            image.fill(Qt::black);
+            QPainter painter(&image);
+            exporter.paint(&painter);
+            painter.end();
+            return image;
+        };
+        QCOMPARE(painted(), expected);
+        QCOMPARE(rename("Fourth", true), "Fourth • Page 1");
+        QCOMPARE(painted(), expected);
+        QCOMPARE(rename("Fourth", false), "Fourth • Page 1");
+        QTRY_COMPARE(ready.size(), 2);
+        QCOMPARE(painted().pixelColor(5, 5), QColor(Qt::white));
     }
 
     void livePageAndSelection()

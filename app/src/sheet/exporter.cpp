@@ -35,6 +35,7 @@ Exporter::Exporter(QQuickItem *parent) : QQuickPaintedItem(parent)
 
 Exporter::~Exporter()
 {
+    previewStop.request_stop();
     cancel();
     watcher.waitForFinished();
 }
@@ -61,6 +62,13 @@ void Exporter::clear()
     sources.clear();
     job = {};
     pages.clear();
+    clearPreview();
+}
+
+void Exporter::clearPreview()
+{
+    previewStop.request_stop();
+    requested = {};
     image = {};
     update();
 }
@@ -153,18 +161,50 @@ QVariantMap Exporter::plan(int scope, const QString &range, const QString &forma
 
 QString Exporter::preview(int index)
 {
-    image = {};
-    update();
-    if (index < 0 || index >= pages.size())
+    if (index < 0 || index >= pages.size()) {
+        clearPreview();
         return {};
+    }
     const auto [number, page] = pages.at(index);
     const auto &source = job.sources.at(number);
-    Page content;
-    const auto error = source.read(page, content);
-    if (!error.isEmpty())
-        return source.name + " — " + error;
-    image = Output::flatten(content, job.paper).scaled(650, 780, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-    return source.folder + source.name + QString(" • Page %1").arg(page + 1);
+    const auto caption = source.folder + source.name + QString(" • Page %1").arg(page + 1);
+    // prepare() fixes the sources for the dialog. Renaming only changes the caption and targets.
+    const PreviewKey key{number, page, job.paper.background, job.paper.pattern};
+    if (key == requested)
+        return caption;
+    clearPreview();
+    if (!source.error.isEmpty())
+        return source.name + " — " + source.error;
+    requested = key;
+    previewStop = {};
+    const auto stop = previewStop.get_token();
+    static QThreadPool pool;
+    pool.setMaxThreadCount(1);
+    pool.setThreadPriority(QThread::LowPriority);
+    struct Result { QImage image; QString error; };
+    QtConcurrent::run(&pool, [source, page, paper = job.paper, stop] {
+        Result result;
+        Page content;
+        if (!stop.stop_requested())
+            result.error = source.read(page, content);
+        if (result.error.isEmpty() && !stop.stop_requested()) {
+            const auto raster = Output::flatten(content, paper, stop);
+            if (!raster.isNull())
+                result.image = raster.scaled(650, 780, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+            if (result.image.isNull())
+                result.error = "Cannot render this page.";
+        }
+        return result;
+    }).then(this, [this, stop](Result result) {
+        if (stop.stop_requested())
+            return;
+        image = std::move(result.image);
+        if (!result.error.isEmpty())
+            requested = {};
+        update();
+        emit previewReady(result.error);
+    });
+    return caption;
 }
 
 QString Exporter::start(WritingSheet *ink, const QUrl &destination, int collision)
@@ -190,7 +230,7 @@ QString Exporter::start(WritingSheet *ink, const QUrl &destination, int collisio
     }
     sources.clear();
     pages.clear();
-    image = {};
+    clearPreview();
     QSettings settings;
     auto values = settings.value("export").toMap();
     values["destination"] = destination;

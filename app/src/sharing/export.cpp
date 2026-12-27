@@ -7,6 +7,11 @@
 
 QImage Output::flatten(const Page &page, Paper paper)
 {
+    return flatten(page, paper, {});
+}
+
+QImage Output::flatten(const Page &page, Paper paper, std::stop_token stop)
+{
     // A fresh raster keeps source image metadata and covered objects out of shared files.
     QImage image(page.background.size(), QImage::Format_RGB32);
     if (image.isNull())
@@ -36,8 +41,10 @@ QImage Output::flatten(const Page &page, Paper paper)
     painter.setRenderHint(QPainter::Antialiasing);
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
     painter.scale(1 / (pageScale * page.reduction), 1 / (pageScale * page.reduction));
-    paintObjects(painter, page.strokes);
+    paintObjects(painter, page.strokes, {}, stop);
     painter.end();
+    if (stop.stop_requested())
+        return {};
     return image;
 }
 

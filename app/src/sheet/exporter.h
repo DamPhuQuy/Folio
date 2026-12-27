@@ -4,6 +4,7 @@
 #include <QFutureWatcher>
 #include <QQuickPaintedItem>
 #include <atomic>
+#include <stop_token>
 
 class WritingSheet;
 Q_MOC_INCLUDE("sheet/writingsheet.h")
@@ -36,10 +37,18 @@ public:
 
 signals:
     void statusChanged();
+    void previewReady(const QString &error);
     void finished(const QString &summary, const QStringList &details, bool retry);
 
 private:
     void launch(WritingSheet *ink = nullptr);
+    void clearPreview();
+    struct PreviewKey {
+        int source = -1, page = -1;
+        bool background = true, pattern = true;
+        bool operator==(const PreviewKey &) const = default;
+    } requested;
+    std::stop_source previewStop{std::nostopstate};
     QList<Output::Source> sources;
     QList<int> selected;
     QList<Output::Target::Part> pages;

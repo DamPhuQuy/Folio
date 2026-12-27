@@ -51,17 +51,17 @@ Item {
 
     function shareCopy() { choose([], [], true) }
     function showProgress() { progress.visible = true }
-    function refresh() {
+    function refresh(page = 0) {
         if (configuring || !dialog.visible || running) return
         plan = exporter.plan(scope.custom ? 3 : scope.currentIndex, range.text, clean ? "folio" : formats[format.currentIndex],
                              filename.text, merged, background.checked, pattern.checked)
         issue.text = plan.error || ""
-        flip(0)
+        flip(page)
     }
 
     function flip(page) {
         index = page
-        caption.text = exporter.preview(plan.error ? -1 : index)
+        caption.text = plan.error ? "" : exporter.preview(index)
     }
 
     Files.FileDialog {
@@ -101,8 +101,12 @@ Item {
                         Exporter {
                             id: exporter
                             objectName: "exporter"
+                            visible: !root.plan.error
                             anchors.fill: parent
                             anchors.margins: 12
+                            onPreviewReady: (error) => {
+                                if (error && !root.plan.error) caption.text += " — " + error
+                            }
                             onFinished: (summary, details, retry) => {
                                 root.summary = summary
                                 root.details = details
@@ -125,7 +129,7 @@ Item {
                         ActionButton {
                             text: "Previous page"
                             path: "M15 6 L9 12 L15 18"
-                            enabled: root.index > 0
+                            enabled: !root.plan.error && root.index > 0
                             onClicked: root.flip(root.index - 1)
                         }
                         Label { text: (root.plan.pages ? root.index + 1 : 0) + " / " + (root.plan.pages || 0) }
@@ -217,7 +221,7 @@ Item {
                             Layout.fillWidth: true
                             placeholderText: "File name"
                             Accessible.name: "File name without extension"
-                            onTextEdited: root.refresh()
+                            onTextEdited: root.refresh(root.index)
                         }
                         RowLayout {
                             ActionButton {
