@@ -12,7 +12,10 @@ ApplicationWindow {
     minimumWidth: 750
     minimumHeight: 480
     color: "#f0eae9"
+    FontLoader { id: nunito; source: "resources/nunito/Nunito.ttf" }
+    font.family: nunito.name
     font.pixelSize: 14
+    font.weight: Font.Medium
 
     readonly property color plum: "#382a34"
     readonly property color muted: "#6e5861"
@@ -57,7 +60,8 @@ ApplicationWindow {
             spacing: window.compact ? 4 : 12
             LibraryBar {
                 id: library
-                Layout.preferredWidth: Math.min(300, 146 + Math.max(0, window.width - 1000) / 3)
+                Layout.preferredWidth: Math.min(300, 146 + Math.max(0, window.width - 1000) / 3
+                                                + (library.hasLibrary && window.width >= 1150 ? 26 : 0))
                 Layout.minimumWidth: Layout.preferredWidth
                 Layout.fillHeight: true
                 ink: view.sheet

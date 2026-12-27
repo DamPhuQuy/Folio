@@ -1,6 +1,7 @@
 #include "sheet/writingsheet.h"
 #include "page/paper.h"
 
+#include <QFontMetrics>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QWheelEvent>
@@ -23,6 +24,9 @@ private slots:
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
         QVERIFY(window && QTest::qWaitForWindowActive(window));
         QCOMPARE(window->title(), QStringLiteral("Folio"));
+        const auto font = window->property("font").value<QFont>();
+        QVERIFY(font.family().startsWith("Nunito"));
+        QVERIFY(QFontMetrics(font).inFont(u'ổ'));
         auto *ink = window->findChild<Canvas *>("ink");
         QVERIFY(ink);
         QCOMPARE(ink->tool(), Canvas::Calligraphy);

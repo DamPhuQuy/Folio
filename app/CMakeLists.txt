@@ -30,7 +30,7 @@ qt_add_qml_module(ink STATIC
     URI Folio
     OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/Folio"
     QML_FILES ${qml_files}
-    RESOURCES resources/folio.png
+    RESOURCES resources/folio.png resources/nunito/Nunito.ttf resources/nunito/OFL.txt
     SOURCES
         src/canvas/canvas.h src/canvas/canvas.cpp
         src/canvas/input.cpp src/canvas/tools.cpp src/canvas/gesture.cpp

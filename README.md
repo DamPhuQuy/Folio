@@ -114,4 +114,6 @@ image plugins without opening your library. Run the
 [graphics tests and ink benchmark](docs/NATIVE.md#verify-the-build) in a
 graphical session to check rendering and frame timing.
 
+Folio bundles [Nunito](https://github.com/google/fonts/tree/main/ofl/nunito) under the [SIL Open Font License](app/resources/nunito/OFL.txt).
+
 [Desktop guide](docs/NATIVE.md) · [Architecture](docs/ARCHITECTURE.md) · [All documentation](docs/README.md) · [Apache 2.0 license](LICENSE)

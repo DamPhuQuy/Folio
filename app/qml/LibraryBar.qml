@@ -46,7 +46,6 @@ Item {
         onActivated: { noteName.clear(); nameNote.open() }
     }
 
-    readonly property string titleFont: Qt.platform.os === "linux" ? "serif" : "Georgia"
     readonly property string status: ink.error || (copyNotice.running ? "Page copied to clipboard"
         : !hasLibrary ? "" : (ink.flattened ? "Original locked · " : "")
         + (ink.saving ? "Saving…" : ink.modified ? "Unsaved" : "Saved"))
@@ -63,8 +62,8 @@ Item {
                 : bar.width < 192 ? "Sheet" : "Temporary sheet"
             hint: bar.hasLibrary ? "Library · " + bar.ink.folder : bar.status || "Library · Save to keep your writing"
             Accessible.name: "Library"
-            font.family: bar.titleFont
-            font.pixelSize: 18
+            font.weight: Font.DemiBold
+            font.pixelSize: 17
             horizontalPadding: 6
             path: "M3 4H7V20H3Z M10 4V20 M13 5L17 4 21 19 17 20Z M3 8H7"
             onClicked: libraryMenu.open()
@@ -149,8 +148,8 @@ Item {
                         elide: Text.ElideRight
                         textFormat: Text.PlainText
                         text: notes.currentText
-                        font.family: bar.titleFont
-                        font.pixelSize: bar.width < 185 ? 14 : 18
+                        font.weight: Font.DemiBold
+                        font.pixelSize: bar.width < 185 ? 14 : 16
                     }
                     Label {
                         width: parent.width

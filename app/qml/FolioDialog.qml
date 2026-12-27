@@ -14,8 +14,8 @@ Dialog {
     }
     header: Label {
         text: dialog.title
-        font.family: Qt.platform.os === "linux" ? "serif" : "Georgia"
-        font.pixelSize: 21
+        font.weight: Font.Bold
+        font.pixelSize: 20
         wrapMode: Text.Wrap
         leftPadding: dialog.padding
         rightPadding: dialog.padding
