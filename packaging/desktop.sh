@@ -8,19 +8,26 @@ version=$(sed -n 's/^CMAKE_PROJECT_VERSION:STATIC=//p' out/app/CMakeCache.txt | 
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 name="Folio-$version-$PLATFORM"
 mkdir -p out/dist out/check
-cp LICENSE out/stage/
+mkdir -p out/stage/licenses
+cp LICENSE out/stage/licenses/
 for port in libzip giflib zlib; do
-    cp "$vcpkg_root/installed/$TRIPLET/share/$port/copyright" "out/stage/$port-LICENSE"
+    cp "$vcpkg_root/installed/$TRIPLET/share/$port/copyright" "out/stage/licenses/$port-LICENSE"
+done
+for license in GPL-3.0-only.txt LGPL-3.0-only.txt; do
+    curl -fsSL --retry 3 "https://raw.githubusercontent.com/qt/qtbase/c07c2d5a527a644d36e7853d55132ae38921682f/LICENSES/$license" \
+        -o "out/stage/licenses/$license"
 done
 
-# Deployed bundles contain the native platform plugin. Only the Qt SDK has offscreen.
+# Test the platform plugin shipped in the package.
 unset QT_QPA_PLATFORM QT_PLUGIN_PATH QML2_IMPORT_PATH QML_IMPORT_PATH DYLD_FRAMEWORK_PATH DYLD_LIBRARY_PATH
 export QT_QUICK_BACKEND=software
 if [[ $RUNNER_OS == Windows ]]; then
     file="$name.zip"
     (cd out/stage && cmake -E tar cf "../dist/$file" --format=zip .)
     (cd out/check && cmake -E tar xf "../dist/$file")
-    PATH="/usr/bin:$SYSTEMROOT/System32" out/check/folio.exe --smoke-test
+    test -f out/check/msvcp140.dll
+    test -f out/check/vcruntime140.dll
+    PATH="/usr/bin" out/check/folio.exe --smoke-test
 else
     file="$name.dmg"
     codesign --force --deep --sign - out/stage/folio.app

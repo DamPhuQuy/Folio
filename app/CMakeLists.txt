@@ -56,6 +56,11 @@ set_target_properties(folio PROPERTIES
     MACOSX_BUNDLE_GUI_IDENTIFIER org.writecanvas.native)
 
 install(TARGETS folio BUNDLE DESTINATION . RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+if(MSVC)
+    # A portable ZIP must work without running the Visual C++ installer.
+    set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION "${CMAKE_INSTALL_BINDIR}")
+    include(InstallRequiredSystemLibraries)
+endif()
 # Use the distribution's Qt on Linux. Its input plugins may lack relocatable RPATHs.
 if(WIN32 OR APPLE)
     qt_generate_deploy_qml_app_script(TARGET folio OUTPUT_SCRIPT deploy_script
