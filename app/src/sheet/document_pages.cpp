@@ -24,6 +24,8 @@ bool WritingSheet::goTo(int index)
         QString reason;
         if (!PagePreview::load(file(), index, page, reason))
             return fail(reason);
+        // Share the saved page with the neighboring preview only when the pen leaves it.
+        PagePreview::remember(file(), number, sheet());
         number = index;
         loadPage(std::move(page), true);
         documentUpdated();

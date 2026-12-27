@@ -24,9 +24,11 @@ QString key(const Document::File &file, int index)
 qsizetype cost(const Page &page)
 {
     qsizetype bytes = sizeof(Page) + page.background.sizeInBytes() + page.metadata.size() + page.raster.size();
-    for (const auto &stroke : page.strokes)
-        bytes += sizeof(Stroke) + stroke.picture.sizeInBytes() + stroke.samples.capacity() * sizeof(Sample)
-            + stroke.object["data"].toString().size() * 2 + stroke.object["txt"].toString().size() * 2;
+    for (const auto &stroke : page.strokes) {
+        bytes += sizeof(Stroke) + stroke.picture.sizeInBytes() + stroke.samples.capacity() * sizeof(Sample);
+        if (!stroke.object.isEmpty())
+            bytes += stroke.object["data"].toString().size() * 2 + stroke.object["txt"].toString().size() * 2;
+    }
     return bytes;
 }
 
@@ -49,6 +51,13 @@ qsizetype PagePreview::cacheBytes() { return pages.totalCost() + images.totalCos
 qsizetype PagePreview::cacheCount() { return pages.size() + images.size(); }
 qsizetype PagePreview::decodedCount() { return decoded.load(); }
 void PagePreview::clear() { pages.clear(); images.clear(); }
+
+void PagePreview::remember(const Document::File &file, int index, const Page &page)
+{
+    const auto id = key(file, index);
+    if (!pages.contains(id))
+        pages.insert(id, new Page(page), cost(page));
+}
 
 void PagePreview::pageSaved(const Document::File &before, const Document::File &after, int index)
 {
@@ -82,7 +91,7 @@ bool PagePreview::load(const Document::File &file, int index, Page &page, QStrin
     if (!Document::load(file, index, page, reason))
         return false;
     ++decoded;
-    pages.insert(id, new Page(page), cost(page));
+    remember(file, index, page);
     return true;
 }
 
@@ -152,7 +161,7 @@ void PagePreview::request()
         image = result.image;
         if (!live && source && id == key(source->file(), index)) {
             if (!result.page.background.isNull())
-                pages.insert(id, new Page(result.page), cost(result.page));
+                remember(source->file(), index, result.page);
             images.insert(name, new QImage(image), image.sizeInBytes());
         }
         update();

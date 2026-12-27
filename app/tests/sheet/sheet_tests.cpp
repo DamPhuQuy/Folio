@@ -36,6 +36,7 @@ private slots:
         QCOMPARE(PagePreview::decodedCount(), decoded);
         QVERIFY(ink.sheet().strokes.empty());
         QVERIFY(ink.goTo(0));
+        QCOMPARE(PagePreview::decodedCount(), decoded);
         QCOMPARE(ink.sheet().strokes.size(), 1);
         QCOMPARE(ink.sheet().strokes.first().object["txt"].toString(), "saved");
 
