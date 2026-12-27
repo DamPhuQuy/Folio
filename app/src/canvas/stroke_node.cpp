@@ -23,6 +23,7 @@
 namespace {
 using Vertex = QSGGeometry::Point2D;
 constexpr int chunk = 96;
+constexpr int storedChunk = 4 * chunk;
 constexpr int capSides = 20;
 
 void vertex(auto &mesh, QPointF p)
@@ -259,17 +260,19 @@ void StrokeNode::sync(const Stroke &stroke, QQuickWindow *window, const QRectF &
 #ifdef __cpp_lib_inplace_vector
     // walkPiece emits at most a cap and two strips, or six strips without a cap.
     constexpr int maxVertices = std::max(capSides * 3 + 2 * 6, 6 * 6);
-    thread_local std::inplace_vector<Vertex, (chunk + 1) * maxVertices> mesh;
+    thread_local std::inplace_vector<Vertex, (storedChunk + 1) * maxVertices> mesh;
 #else
     thread_local std::vector<Vertex> mesh;
 #endif
+    // Rebuild settled ink in fewer scene nodes without enlarging the live tip's update region.
+    const int block = !writing && !tail ? storedChunk : chunk;
     while (settled < size) {
         if (!tail) {
             tail = new InkGeometry(stroke.color);
             appendChildNode(tail);
         }
         mesh.clear();
-        const auto boundary = (settled / chunk + 1) * chunk;
+        const auto boundary = (settled / block + 1) * block;
         const auto end = size <= boundary + 1 ? size : boundary;
         const bool growing = writing && end == size;
         // A change in tip position or pressure can affect the two most recent pieces.
