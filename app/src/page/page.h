@@ -30,17 +30,4 @@ struct Page {
         }
         strokes.swap(spaced);
     }
-
-    void restorePackedIds()
-    {
-        if (!packedCount)
-            return;
-        QMap<int, Stroke> stored;
-        for (auto it = strokes.cbegin(); it != strokes.cend(); ++it) {
-            const int key = it.key() <= packedCount * idStride ? it.key() / idStride : it.key();
-            stored.insert(stored.constEnd(), key, *it);
-        }
-        strokes.swap(stored);
-        packedCount = 0;
-    }
 };

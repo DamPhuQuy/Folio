@@ -76,8 +76,6 @@ void WritingSheet::startSave()
                                                     previous = session().recovery]() mutable {
             Write result;
             QString &error = result.error;
-            // Appending ink must not rewrite thousands of imported strokes on the way to the next page.
-            page.restorePackedIds();
             const bool ok = file.path.isEmpty()
                 ? Document::create(file, draftPath("Draft"), page, error)
                 : Document::save(file, index, page, error, ink ? &*ink : nullptr);

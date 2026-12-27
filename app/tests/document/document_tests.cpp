@@ -179,6 +179,30 @@ private slots:
         QVERIFY(replayData(check.metadata).isEmpty());
     }
 
+    void packedImagesKeepTheirAssetKeys()
+    {
+        QTemporaryDir dir;
+        File file;
+        Page page, check;
+        QString error;
+        QVERIFY(Document::open(file, QFINDTESTDATA("portable-v1.folio"), error));
+        QVERIFY(load(file, 0, page, error));
+        page.packedCount = page.strokes.size();
+        page.spaceStrokeIds(page.packedCount);
+        QVERIFY(create(file, dir.filePath("images.folio"), page, error));
+        QVERIFY(load(file, 0, check, error));
+        QCOMPARE(check.strokes.firstKey(), 1);
+        QCOMPARE(check.strokes.lastKey(), page.packedCount);
+        QCOMPARE(rendered(check), rendered(page));
+        const auto revision = file.revision;
+        page.strokes.remove(Page::idStride);
+        page.strokes[999].appendExact({30, 40}, 1);
+        QVERIFY(!save(file, 0, page, error));
+        QCOMPARE(file.revision, revision);
+        QVERIFY(load(file, 0, check, error));
+        QCOMPARE(check.strokes.firstKey(), 1);
+    }
+
     void trackedInkSavesKeepUnchangedRowsAndValidateTheDelta()
     {
         QTemporaryDir dir;

@@ -92,7 +92,8 @@ bool writeContents(Database &db, qint64 id, const Page &page, const QSet<int> *c
 {
     const auto paper = QJsonDocument(page.paper).toJson(QJsonDocument::Compact);
     if (!validSize(page.background.width(), page.background.height(), page.reduction) ||
-        page.strokes.size() > maxObjects || paper.size() > maxSettings ||
+        page.strokes.size() > maxObjects || page.packedCount < 0 || page.packedCount > page.strokes.size() ||
+        paper.size() > maxSettings ||
         page.metadata.size() + page.raster.size() > maxPage ||
         ((page.flattened || page.paper["template"] == "custom") && page.raster.isEmpty()))
         return db.fail("Invalid or oversized page.");
@@ -114,11 +115,21 @@ bool writeContents(Database &db, qint64 id, const Page &page, const QSet<int> *c
     )");
     ObjectBudget budget;
     qsizetype available = maxVectors;
+    QSet<int> storedIds;
+    storedIds.reserve(page.strokes.size());
     for (auto it = page.strokes.cbegin(); it != page.strokes.cend(); ++it) {
         const auto &s = *it;
         if (it.key() <= 0 || it.key() > maxId || !s.color.isValid() ||
             (!s.object.isEmpty() && !budget.take(s)))
             return db.fail("Invalid page object or too many images.");
+        // Translate just the IDs of older imports, without copying the strokes on every save.
+        int key = it.key();
+        if (storedIds.size() < page.packedCount) {
+            key = int(storedIds.size()) + 1;
+            if (it.key() != key * Page::idStride)
+                return db.fail("Inconsistent imported stroke order.");
+        }
+        storedIds.insert(key);
         auto description = s.object;
         if (s.isText() || s.isImage()) {
             if (s.isText() == s.isImage() || s.picture.isNull() || !s.samples.isEmpty())
@@ -128,7 +139,7 @@ bool writeContents(Database &db, qint64 id, const Page &page, const QSet<int> *c
             if (s.isImage()) {
                 description["w"] = s.bounds.width() / pageScale;
                 description["h"] = s.bounds.height() / pageScale;
-                assets.insert(it.key(), description.take("data").toString().toLatin1());
+                assets.insert(key, description.take("data").toString().toLatin1());
             }
         } else if (s.samples.isEmpty() || !validShape(s)) {
             return db.fail("Invalid stroke or shape.");
@@ -155,7 +166,7 @@ bool writeContents(Database &db, qint64 id, const Page &page, const QSet<int> *c
                 out += sizeof(double);
             }
         }
-        if (!stroke.run(id, it.key(), s.layer(), colorCode(s.color.rgba64()), s.pencil, json, data))
+        if (!stroke.run(id, key, s.layer(), colorCode(s.color.rgba64()), s.pencil, json, data))
             return false;
     }
 
@@ -168,7 +179,7 @@ bool writeContents(Database &db, qint64 id, const Page &page, const QSet<int> *c
             return false;
     }
 
-    return prune(db, id, page.strokes, "SELECT id FROM objects WHERE page=?", "DELETE FROM objects WHERE page=? AND id=?") &&
+    return prune(db, id, storedIds, "SELECT id FROM objects WHERE page=?", "DELETE FROM objects WHERE page=? AND id=?") &&
            prune(db, id, assets, "SELECT id FROM assets WHERE page=?", "DELETE FROM assets WHERE page=? AND id=?") &&
            Query(db, "UPDATE pages SET paper=?,width=?,height=?,reduction=?,flattened=?,"
                      "object_count=?,asset_count=?,replay_offset=? WHERE page=?")
