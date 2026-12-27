@@ -18,8 +18,9 @@ qsizetype bytes(const QMap<int, Stroke> &objects, QSet<qint64> &surfaces)
     }
     return total;
 }
+}
 
-qsizetype bytes(const Page &page, QSet<qint64> &surfaces)
+qsizetype Change::pageCost(const Page &page, QSet<qint64> &surfaces)
 {
     qsizetype cost = sizeof(Page) + page.metadata.size() + page.raster.size() + bytes(page.strokes, surfaces);
     if (!surfaces.contains(page.background.cacheKey())) {
@@ -27,7 +28,6 @@ qsizetype bytes(const Page &page, QSet<qint64> &surfaces)
         cost += page.background.sizeInBytes();
     }
     return cost;
-}
 }
 
 qsizetype Change::memoryCost() const
@@ -37,10 +37,10 @@ qsizetype Change::memoryCost() const
     total += bytes(edit.before, surfaces);
     total += bytes(edit.after, surfaces);
     if (edit.paper)
-        total += bytes(*edit.paper, surfaces);
+        total += pageCost(*edit.paper, surfaces);
     for (const auto *group : {&added, &removed})
         for (const auto &page : *group)
-            total += bytes(page, surfaces);
+            total += pageCost(page, surfaces);
     return total;
 }
 
@@ -119,8 +119,7 @@ void WritingSheet::remember(Change change)
         historyCost -= redo.cost;
     tab.future.clear();
     change.serial = ++sequence;
-    if (!change.cost)
-        change.cost = change.memoryCost();
+    Q_ASSERT(change.cost > 0 && change.cost <= Change::limit);
     historyCost += change.cost;
     tab.past.push_back(std::move(change));
     reduceHistory();
@@ -142,9 +141,11 @@ void WritingSheet::step(bool undoing)
     } else if (!save() || !arrange(change, undoing)) {
         return;
     }
-    historyCost -= change.cost;
-    change.cost = change.memoryCost();
-    historyCost += change.cost;
+    if (change.edit.paper) {
+        historyCost -= change.cost;
+        change.cost = change.memoryCost();
+        historyCost += change.cost;
+    }
     target.push_back(std::move(change));
     source.pop_back();
     reduceHistory();

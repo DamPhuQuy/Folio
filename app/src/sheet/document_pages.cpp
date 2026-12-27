@@ -75,11 +75,27 @@ static QList<int> selectedPages(QList<int> indexes, int count)
     return indexes;
 }
 
-// Blank paper dominates the cost of a multi-page change. Keep one surface per paper style.
-static bool readSelection(const Document::File &file, const QList<int> &indexes, QList<Page> &pages, QString &error)
+// Prepare the entire undo entry before modifying either file, including the last page replacement.
+static bool readSelection(const Document::File &file, const QList<int> &indexes, bool duplicate,
+                          Change &change, QString &error)
 {
+    if (duplicate) {
+        int pos = indexes.last() + 1;
+        for (int i = 0; i < indexes.size(); ++i)
+            change.after.insert(pos++, -1 - i);
+        change.focus = -1;
+    } else {
+        for (auto index : std::views::reverse(indexes))
+            change.after.removeAt(index);
+        if (change.after.isEmpty()) {
+            change.after << -1;
+            change.added.insert(-1, blankPage());
+        }
+        change.focus = change.after[qMin(indexes.first(), int(change.after.size()) - 1)];
+    }
+    change.cost = change.memoryCost();
     QHash<QByteArray, QImage> paper;
-    qsizetype total = 0;
+    QSet<qint64> surfaces;
     for (int index : indexes) {
         Page page;
         if (!Document::load(file, index, page, error))
@@ -89,23 +105,18 @@ static bool readSelection(const Document::File &file, const QList<int> &indexes,
             auto &surface = paper[style];
             if (surface.size() == page.background.size())
                 page.background = surface;
-            else {
+            else
                 surface = page.background;
-                total += surface.sizeInBytes();
-            }
-        } else {
-            total += page.background.sizeInBytes() + page.raster.size();
         }
-        total += page.metadata.size() + sizeof(Page);
-        for (const auto &stroke : std::as_const(page.strokes))
-            total += sizeof(Stroke) + 48 + stroke.samples.capacity() * sizeof(Sample)
-                + stroke.picture.sizeInBytes() + stroke.object["data"].toString().size() * 2
-                + stroke.object["txt"].toString().size() * 2;
-        if (total > 255 * 1024 * 1024) {
+        change.cost += Change::pageCost(page, surfaces);
+        if (change.cost > Change::limit) {
             error = "This selection is too large to undo safely. Select fewer pages.";
             return false;
         }
-        pages.append(std::move(page));
+        if (duplicate)
+            change.added.insert(-1 - change.added.size(), std::move(page));
+        else
+            change.removed.insert(file.pages[index], std::move(page));
     }
     return true;
 }
@@ -134,36 +145,17 @@ bool WritingSheet::editPages(const QList<int> &pages, const QString &action, int
             change.after.insert(pos++, file().pages[index]);
         change.focus = file().pages[indexes.first()];
     } else if (action == "remove" || action == "duplicate") {
-        int pos = indexes.last() + 1;
-        QList<Page> selected;
-        if (!readSelection(file(), indexes, selected, reason))
+        if (!readSelection(file(), indexes, action == "duplicate", change, reason))
             return fail(reason);
-        for (int index : indexes) {
-            auto page = selected.takeFirst();
-            if (action == "duplicate") {
-                const qint64 id = -1 - change.added.size();
-                change.after.insert(pos++, id);
-                change.added.insert(id, std::move(page));
-            } else {
-                change.removed.insert(file().pages[index], std::move(page));
-            }
-        }
-        if (action == "remove") {
-            for (auto index : std::views::reverse(indexes))
-                change.after.removeAt(index);
-            if (change.after.isEmpty()) {
-                change.after << -1;
-                change.added.insert(-1, blankPage());
-            }
-            change.focus = change.after[qMin(indexes.first(), int(change.after.size()) - 1)];
-        } else {
-            change.focus = -1;
-        }
     } else {
         return fail("Unknown page operation.");
     }
     if (change.before == change.after)
         return true;
+    if (!change.cost)
+        change.cost = change.memoryCost();
+    if (change.cost > Change::limit)
+        return fail("This change is too large to undo safely.");
     if (!arrange(change, false))
         return false;
     remember(std::move(change));
@@ -198,12 +190,14 @@ bool WritingSheet::transferPages(const QList<int> &pages, const QString &path)
     auto &dest = target->file;
     auto order = dest.pages;
     QMap<qint64, Page> added;
-    QList<Page> selected;
-    if (!readSelection(file(), indexes, selected, reason))
+    Change change;
+    change.before = change.after = file().pages;
+    change.page = file().pages[number];
+    if (!readSelection(file(), indexes, false, change, reason))
         return fail(reason);
     for (int i = 0; i < indexes.size(); ++i) {
         order << -1 - i;
-        added.insert(-1 - i, selected.takeFirst());
+        added.insert(-1 - i, change.removed.value(file().pages[indexes[i]]));
     }
     if (!Document::arrange(dest, order, added, reason))
         return fail(reason);
@@ -240,8 +234,10 @@ bool WritingSheet::transferPages(const QList<int> &pages, const QString &path)
     }
     added.clear();
     // Undo restores the source and deliberately retains the verified destination copy.
-    if (!editPages(indexes, "remove"))
+    if (!arrange(change, false))
         return fail("Copied to the destination. Check both documents before retrying. " + error());
+    remember(std::move(change));
+    emit historyChanged();
     return true;
 }
 

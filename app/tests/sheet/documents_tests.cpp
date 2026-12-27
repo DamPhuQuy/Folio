@@ -258,6 +258,52 @@ private slots:
         QVERIFY(ink.filePath().isEmpty() && ink.draft());
     }
 
+    void rejectOversizedRemovalBeforeWritingEitherFile()
+    {
+        Document::File source;
+        QString reason;
+        QList<int> indexes;
+        for (int i = 0; i < 8; ++i) {
+            auto page = blankPage({{"size", "letter"}, {"bg", QString("#f%1efdf").arg(i)}});
+            if (i == 0)
+                QVERIFY(Document::create(source, path("large").toLocalFile(), page, reason));
+            else
+                QVERIFY(Document::insert(source, i, page, reason));
+            indexes << i;
+        }
+
+        WritingSheet ink;
+        QVERIFY(ink.saveAs(path("other")));
+        QVERIFY(text(ink, "Other tab").isEmpty());
+        QVERIFY(ink.save());
+        const auto other = ink.file();
+        QVERIFY(ink.openDocument(source.path));
+        QVERIFY(text(ink, "Keep me").isEmpty());
+        QVERIFY(ink.save());
+        const auto revision = ink.file().revision;
+        const auto cost = ink.historyBytes();
+        QVERIFY(!ink.editPages(indexes, "remove"));
+        QVERIFY(ink.error().contains("undo"));
+        QVERIFY(!ink.transferPages(indexes, other.path));
+        QVERIFY(ink.error().contains("undo"));
+        Document::File disk;
+        QVERIFY(Document::open(disk, source.path, reason));
+        QCOMPARE(disk.revision, revision);
+        QCOMPARE(disk.pages, source.pages);
+        QVERIFY(Document::open(disk, other.path, reason));
+        QCOMPARE(disk.revision, other.revision);
+        QCOMPARE(ink.historyBytes(), cost);
+        QVERIFY(ink.canUndo());
+        QVERIFY(ink.activateTab(0));
+        QVERIFY(ink.canUndo());
+        QVERIFY(ink.activateTab(1));
+        indexes.removeLast();
+        QVERIFY2(ink.editPages(indexes, "remove"), qPrintable(ink.error()));
+        ink.undo();
+        QCOMPARE(ink.file().pages, source.pages);
+        QCOMPARE(ink.sheet().strokes.first().object["txt"].toString(), "Keep me");
+    }
+
     void transferVerifiesDestinationBeforeRemovingSource()
     {
         WritingSheet ink;
