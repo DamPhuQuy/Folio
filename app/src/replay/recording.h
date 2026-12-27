@@ -10,12 +10,14 @@ struct Recording {
         int delay;
         QMap<int, Stroke> changed;
         QList<int> removed;
-        void apply(QMap<int, Stroke> &strokes) const;
+        bool apply(QMap<int, Stroke> &strokes, bool decode = true) const;
     };
 
     QMap<int, Stroke> initial;
     QList<Frame> frames;
 
+    void reset(const QMap<int, Stroke> &strokes = {});
+    bool begin(QMap<int, Stroke> &shown) const;
     bool capture(const QMap<int, Stroke> &before, const QMap<int, Stroke> &after, qint64 elapsedMs);
     QByteArray encode(const Page &page) const;
 };

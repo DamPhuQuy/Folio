@@ -87,6 +87,51 @@ private slots:
         QCOMPARE(pixel(replay).alpha(), 0);
     }
 
+    void deletedPicturesDecodeOnlyDuringPlaybackAndGifExport()
+    {
+        QTemporaryDir tmp;
+        const auto file = tmp.filePath("photo.png");
+        QImage image(80, 80, QImage::Format_RGB32);
+        image.fill(Qt::blue);
+        QVERIFY(image.save(file));
+
+        Canvas canvas;
+        canvas.loadPage(whitePage());
+        Replay replay;
+        replay.setSize({400, 300});
+        replay.setSource(&canvas);
+        QVERIFY(canvas.insertPicture(QUrl::fromLocalFile(file), QPointF(100, 100) * pageScale).isEmpty());
+        QVERIFY(!canvas.sheet().strokes.first().picture.isNull());
+        QTest::qWait(140);
+        canvas.deleteSelection();
+        const auto recording = replay.recording();
+        QCOMPARE(recording.frames.size(), 2);
+        QVERIFY(recording.frames.first().changed.first().picture.isNull());
+        replay.play();
+        QCOMPARE(pixel(replay), QColor(Qt::white));
+        QTRY_COMPARE(pixel(replay), QColor(Qt::blue));
+        QTRY_COMPARE(pixel(replay), QColor(Qt::white));
+        replay.stop();
+
+        QBuffer gif;
+        gif.setData(recording.encode(canvas.sheet()));
+        QVERIFY(gif.open(QIODevice::ReadOnly));
+        QImageReader reader(&gif, "gif");
+        for (auto color : {Qt::white, Qt::blue, Qt::white})
+            QCOMPARE(reader.read().pixelColor(100, 100), QColor(color));
+        QVERIFY(!reader.canRead());
+        QVERIFY(canvas.sheet().strokes.isEmpty());
+
+        canvas.undo();
+        replay.setSource(nullptr);
+        replay.setSource(&canvas);
+        QVERIFY(replay.recording().initial.first().picture.isNull());
+        canvas.redo();
+        replay.play();
+        QCOMPARE(pixel(replay), QColor(Qt::blue));
+        QTRY_COMPARE(pixel(replay), QColor(Qt::white));
+    }
+
     void recordingRequiresExplicitSaveAndSurvivesExchange()
     {
         QTemporaryDir tmp;

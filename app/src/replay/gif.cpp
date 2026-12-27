@@ -79,7 +79,8 @@ QByteArray Recording::encode(const Page &page) const
     EGifSetGifVersion(gif, true);
     bool ok = EGifPutScreenDesc(gif, size.width(), size.height(), 8, 0, nullptr) == GIF_OK;
     const auto scale = size.width() / (page.documentSize().width() * pageScale);
-    auto strokes = initial;
+    QMap<int, Stroke> strokes;
+    ok = ok && begin(strokes);
     auto area = paper.rect();
     const auto include = [&](const Stroke &stroke) {
         const auto pad = stroke.maxRadius * scale + 2;
@@ -98,7 +99,10 @@ QByteArray Recording::encode(const Page &page) const
                     include(strokes.value(it.key()));
                 include(it.value());
             }
-            frame.apply(strokes);
+            if (!frame.apply(strokes)) {
+                ok = false;
+                break;
+            }
             area &= paper.rect();
             if (area.isEmpty())
                 area = QRect(0, 0, 1, 1);

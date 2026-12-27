@@ -33,12 +33,7 @@ void Replay::setSource(Canvas *source)
 
 void Replay::reset()
 {
-    session.frames.clear();
-    session.initial.clear();
-    if (canvas) {
-        session.initial = canvas->sheet().strokes;
-        session.initial.detach(); // Pay for the index copy on page load instead of the first pen contact.
-    }
+    session.reset(canvas ? canvas->sheet().strokes : QMap<int, Stroke>{});
     refreshRecording();
 }
 
@@ -70,9 +65,11 @@ void Replay::play()
         return;
     paper = canvas->sheet().background;
     reduction = canvas->sheet().reduction;
-    shown = session.initial;
     index = 0;
-    timer.start(session.frames.constFirst().delay);
+    if (session.begin(shown))
+        timer.start(session.frames.constFirst().delay);
+    else
+        paper = {};
     update();
 }
 
@@ -98,8 +95,9 @@ void Replay::advance()
         if (!paper.isNull() && reader->canRead())
             timer.start(std::clamp(reader->nextImageDelay(), 40, 2500));
     } else if (index >= 0 && index < session.frames.size()) {
-        session.frames.at(index++).apply(shown);
-        if (index < session.frames.size())
+        if (!session.frames.at(index++).apply(shown))
+            paper = {};
+        else if (index < session.frames.size())
             timer.start(session.frames.at(index).delay);
     }
     update();
@@ -121,9 +119,10 @@ void Replay::stop()
 void Replay::paint(QPainter *painter)
 {
     if (paper.isNull()) {
-        if (reader) {
+        if (reader || index >= 0) {
             painter->setPen(Qt::darkGray);
-            painter->drawText(boundingRect(), Qt::AlignCenter, "Cannot decode the original replay GIF.");
+            painter->drawText(boundingRect(), Qt::AlignCenter, reader ? "Cannot decode the original replay GIF."
+                                                                     : "Cannot decode an image in this replay.");
         }
         return;
     }
