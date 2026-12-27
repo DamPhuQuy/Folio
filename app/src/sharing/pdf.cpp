@@ -24,7 +24,20 @@ QPageLayout layout(const QJsonObject &paper, QSize raster)
     return {size, landscape ? QPageLayout::Landscape : QPageLayout::Portrait, {}};
 }
 
-bool paintPage(QPainter &painter, Page page, const QRectF &sheet, Output::Paper paper)
+bool contrasts(const Stroke &text, const QImage &base, int reduction)
+{
+    const auto origin = text.bounds.topLeft() / pageScale;
+    const auto color = text.color.rgb();
+    for (int y = 0; y < text.picture.height(); ++y) {
+        const auto *line = reinterpret_cast<const QRgb *>(text.picture.constScanLine(y));
+        for (int x = 0; x < text.picture.width(); ++x)
+            if (qAlpha(line[x]) && base.pixel(int(origin.x() + x) / reduction, int(origin.y() + y) / reduction) != color)
+                return true;
+    }
+    return false;
+}
+
+bool paintPage(QPainter &painter, Page page, const QRectF &sheet, Output::Paper paper, QImage &previous)
 {
     const auto k = pageScale * page.reduction;
     const auto size = page.background.size();
@@ -56,9 +69,15 @@ bool paintPage(QPainter &painter, Page page, const QRectF &sheet, Output::Paper 
             }
         }
     }
-    auto base = Output::flatten(page, paper);
+    // Reuse the PDF image stream on repeated paper, also on sheets with only exposed vectors.
+    const bool reusable = page.strokes.isEmpty() && page.raster.isEmpty() && !page.flattened
+                          && paper.background && paper.pattern;
+    auto base = reusable && page.background == previous ? previous : Output::flatten(page, paper);
     if (base.isNull())
         return false;
+    if (reusable)
+        previous = base;
+    vectors.removeIf([&](const Stroke &s) { return s.isText() && !contrasts(s, base, page.reduction); });
     if (!vectors.isEmpty() && (!page.strokes.isEmpty() || !page.raster.isEmpty() || page.flattened)) {
         // Remove the pixels underneath opaque vector marks from the embedded raster too.
         QImage mask(size, QImage::Format_ARGB32_Premultiplied);
@@ -112,6 +131,7 @@ QString Output::pdf(QFile &file, int count, const std::function<QString(int, Pag
     QPdfWriter writer(&file);
     writer.setResolution(300);
     QPainter painter;
+    QImage previous;
     for (int n = 0; n < count; ++n) {
         Page page;
         const auto error = load(n, page);
@@ -121,7 +141,7 @@ QString Output::pdf(QFile &file, int count, const std::function<QString(int, Pag
             return QString("Cannot prepare PDF page %1.").arg(n + 1);
         if (n == 0 ? !painter.begin(&writer) : !writer.newPage())
             return QString("Cannot write PDF page %1.").arg(n + 1);
-        if (!paintPage(painter, std::move(page), {0., 0., qreal(writer.width()), qreal(writer.height())}, paper))
+        if (!paintPage(painter, std::move(page), {0., 0., qreal(writer.width()), qreal(writer.height())}, paper, previous))
             return QString("Cannot paint PDF page %1.").arg(n + 1);
         if (file.error() != QFile::NoError)
             return file.errorString();

@@ -7,6 +7,10 @@
 #include <QBuffer>
 #include <QTemporaryDir>
 #include <QtTest>
+#ifdef Q_OS_LINUX
+#include <csignal>
+#include <sys/resource.h>
+#endif
 #ifdef QT_PDF_LIB
 #include <QPageSize>
 #include <QPdfDocument>
@@ -88,6 +92,40 @@ private slots:
         QCOMPARE(QImage(last).pixelColor(10, 10), QColor(Qt::red));
         QVERIFY(QDir(tmp.filePath("Bài 3")).entryList({".folio-*"}, QDir::Dirs | QDir::Hidden).isEmpty());
     }
+
+#ifdef Q_OS_LINUX
+    void failedWritePreservesOriginal()
+    {
+        QTemporaryDir tmp;
+        QFile old(tmp.filePath("Existing.pdf"));
+        QVERIFY(old.open(QFile::WriteOnly));
+        QCOMPARE(old.write("old PDF"), 7);
+        old.close();
+        Output::Source draft;
+        draft.current = 0;
+        draft.live = blankPage({{"size", "a8"}});
+        draft.name = "Existing";
+        draft.pages = {0};
+        Output::Batch job{{draft}, tmp.path()};
+        job.collision = Output::Replace;
+        // Reproduce a short write in this test process without filling the host drive.
+        rlimit limit;
+        QCOMPARE(getrlimit(RLIMIT_FSIZE, &limit), 0);
+        const auto handler = std::signal(SIGXFSZ, SIG_IGN);
+        const auto restore = qScopeGuard([&] {
+            setrlimit(RLIMIT_FSIZE, &limit);
+            std::signal(SIGXFSZ, handler);
+        });
+        const rlimit small{1024, limit.rlim_max};
+        QCOMPARE(setrlimit(RLIMIT_FSIZE, &small), 0);
+        const auto report = Output::run(job);
+        QCOMPARE(report.errors.size(), 1);
+        QVERIFY(report.written.isEmpty());
+        QVERIFY(old.open(QFile::ReadOnly));
+        QCOMPARE(old.readAll(), QByteArray("old PDF"));
+        QVERIFY(QDir(tmp.path()).entryList({".folio-*"}, QDir::Dirs | QDir::Hidden).isEmpty());
+    }
+#endif
 
     void partialBatchAndMergedFailure()
     {
@@ -215,6 +253,7 @@ private slots:
         QVERIFY(makeObject(page.strokes[4], {{"txt", "hidden"}, {"x", 50}, {"y", 600}, {"size", 48}, {"color", "blue"}}));
         QVERIFY(makeObject(page.strokes[5], {{"txt", "Tiếng Việt"}, {"x", 50}, {"y", 600}, {"size", 48}, {"color", "black"}}));
         QVERIFY(makeObject(page.strokes[6], {{"txt", "off page"}, {"x", 600}, {"y", 710}, {"size", 48}, {"color", "red"}}));
+        QVERIFY(makeObject(page.strokes[7], {{"txt", "invisible"}, {"x", 50}, {"y", 710}, {"size", 48}, {"color", "white"}}));
         QFile file(tmp.filePath("visible.pdf"));
         QVERIFY(file.open(QFile::WriteOnly));
         QCOMPARE(Output::pdf(file, 1, [&](int, Page &out) { out = page; return QString(); }), QString());
@@ -225,6 +264,7 @@ private slots:
         QVERIFY2(text.contains("Tiếng Việt"), qPrintable(text));
         QVERIFY(!text.contains("hidden"));
         QVERIFY(!text.contains("off page"));
+        QVERIFY(!text.contains("invisible"));
         const auto flat = doc.render(0, page.background.size());
         QCOMPARE(flat.pixelColor(150, 150), QColor(Qt::blue));
         const auto green = flat.pixelColor(200, 400).green();
