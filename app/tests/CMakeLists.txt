@@ -14,6 +14,7 @@ function(folio_test domain name)
 endfunction()
 
 folio_test(ink stroke folio_strokes)
+folio_test(settings settings folio_settings)
 folio_test(page page folio_page ZLIB::ZLIB)
 folio_test(page paper folio_page)
 folio_test(page selection folio_page)
