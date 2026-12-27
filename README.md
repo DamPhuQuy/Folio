@@ -7,19 +7,31 @@ stylus or mouse, add text and pictures, and organize notes into folders
 on your computer. You can move a line of handwriting, erase part of a
 stroke or [replay your edits](docs/NATIVE.md#replay).
 
-## Linux x86-64 download
+## Download Folio
 
-Download the AppImage and its `.sha256` file from the
+Choose your package and the matching `.sha256` file from the
 [latest release](https://github.com/DamPhuQuy/Folio/releases/latest).
-Run these commands in the download folder, using the version you downloaded.
+All packages include Qt.
+
+| Desktop | Package | How to run |
+| --- | --- | --- |
+| Windows x64 | `Windows-x86_64.zip` | Extract the entire ZIP and open `folio.exe`. Keep the other files alongside it. |
+| Mac with Apple silicon | `macOS-arm64.dmg` | Open the disk image and drag Folio into Applications. |
+| Mac with Intel processor | `macOS-x86_64.dmg` | Open the disk image and drag Folio into Applications. |
+| Linux x86-64 | `x86_64.AppImage` | Make the file executable and run it. |
+
+Windows builds are unsigned. Mac builds use an ad hoc signature and have
+not been notarized by Apple. Your operating system may block the first launch.
+
+On Linux, run these commands in the download folder, using your version.
 
 ```sh
-sha256sum -c Folio-0.1.0-x86_64.AppImage.sha256
-chmod +x Folio-0.1.0-x86_64.AppImage
-./Folio-0.1.0-x86_64.AppImage
+sha256sum -c Folio-0.1.1-x86_64.AppImage.sha256
+chmod +x Folio-0.1.1-x86_64.AppImage
+./Folio-0.1.1-x86_64.AppImage
 ```
 
-Qt is included. Folio uses your desktop's OpenGL libraries. If Ubuntu
+Folio uses your desktop's OpenGL libraries. If Ubuntu
 reports a missing `libOpenGL.so.0`, install `libopengl0`.
 If FUSE is unavailable, run the AppImage with
 `--appimage-extract-and-run`. See [packaging and releases](docs/AUTOMATION.md#linux-appimage)

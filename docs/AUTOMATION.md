@@ -37,10 +37,25 @@ cover qtbase, qtdeclarative, qtsvg and qtwayland. To inspect the bundled
 licenses and Qt component lists, use `--appimage-extract` and open
 `squashfs-root/usr/share/doc/folio/`.
 
-The [Linux AppImage workflow](../.github/workflows/appimage.yml) builds
-pull requests, pushes to `main` and version tags. Manual runs also produce
-an artifact. To publish, update the project version in
+## Windows and macOS
+
+The [desktop packaging script](../packaging/desktop.sh) builds with Qt
+6.8.3 and uses vcpkg for libzip, giflib and zlib. CMake stages Folio with
+its Qt dependencies. The Windows job extracts the portable ZIP and runs
+the startup check with the Qt SDK removed from the search path. Each Mac
+job creates a disk image, mounts it read-only, checks the bundle signature
+and runs the app's startup check from that image.
+
+Windows ZIPs are unsigned. The Mac bundles use ad hoc signatures without
+Apple notarization. These checks do not establish a verified publisher.
+
+## Publishing a release
+
+The [desktop workflow](../.github/workflows/desktop.yml) builds pull
+requests, pushes to `main` and version tags. Manual runs also produce
+four artifacts. To publish, update the project version in
 [`app/CMakeLists.txt`](../app/CMakeLists.txt), commit it on `main`, then
 push an annotated tag named `vMAJOR.MINOR.PATCH` at that commit.
-Only a tag push can create a public release. The release job checks
-the filename against the tag and verifies the checksum before upload.
+Only a tag push can create a public release. All four packages must pass
+their tests. The release job checks the filenames against the tag and
+verifies SHA-256 checksums before uploading all packages together.
