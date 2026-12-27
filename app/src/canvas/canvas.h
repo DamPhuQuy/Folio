@@ -67,7 +67,7 @@ public:
     Q_INVOKABLE virtual void redo();
     QSizeF pixelDensity() const;
     const Page &sheet() const { return current; }
-    void loadPage(Page page, bool preserveIds = false);
+    void loadPage(Page page, bool storedIds = false);
 
 signals:
     void pixelDensityChanged();
@@ -91,6 +91,7 @@ protected:
     void finishStroke();
     Presets presets;
     virtual bool editable() const { return true; }
+    virtual bool hasStrokeHistory() const { return false; }
     virtual QString record(const PageEdit &edit) { history.commit(edit); return {}; }
     void replayEdit(const PageEdit &edit, bool reverse);
     void itemChange(ItemChange change, const ItemChangeData &data) override;
@@ -104,8 +105,7 @@ protected:
 private:
     static constexpr qreal eraserRadius = 8;
     static constexpr int cacheThreshold = 128;
-    // Leave room for cuts without renumbering every later stroke in undo and replay.
-    static constexpr int idStride = 8;
+    static constexpr int idStride = Page::idStride;
 
     class BaseLayer;
     BaseLayer *baseLayer;

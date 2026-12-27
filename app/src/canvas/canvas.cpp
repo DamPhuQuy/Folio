@@ -58,7 +58,7 @@ void Canvas::itemChange(ItemChange change, const ItemChangeData &data)
     }
 }
 
-void Canvas::loadPage(Page page, bool preserveIds)
+void Canvas::loadPage(Page page, bool storedIds)
 {
     baseLayer->cacheTimer.stop();
     cancel();
@@ -67,14 +67,13 @@ void Canvas::loadPage(Page page, bool preserveIds)
         setGuide(NoGuide, {});
     delete std::exchange(laser, nullptr);
     history = {};
-    if (!preserveIds && page.strokes.size() >= cacheThreshold) {
-        QMap<int, Stroke> spaced;
-        int id = 0;
-        for (auto &stroke : page.strokes) {
-            id += idStride;
-            spaced.insert(spaced.end(), id, std::move(stroke));
+    if (page.strokes.size() >= cacheThreshold) {
+        // Older conversions used 1..N. Never change IDs referenced by session history.
+        const bool packed = page.strokes.firstKey() == 1 && page.strokes.lastKey() == page.strokes.size();
+        if (!storedIds || (packed && !hasStrokeHistory())) {
+            page.spaceStrokeIds();
+            page.renumbered = storedIds;
         }
-        page.strokes = std::move(spaced);
     }
     current = std::move(page);
     nextId = current.strokes.isEmpty() ? 0 : current.strokes.lastKey();

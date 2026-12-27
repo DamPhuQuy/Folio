@@ -54,6 +54,16 @@ bool WritingSheet::canRedo() const
     return standalone() ? !readOnly() && !session().future.empty() : Canvas::canRedo();
 }
 
+bool WritingSheet::hasStrokeHistory() const
+{
+    const auto page = file().pages.value(number);
+    for (const auto *stack : {&session().past, &session().future})
+        for (const auto &change : *stack)
+            if (change.page == page && change.before.isEmpty())
+                return true;
+    return false;
+}
+
 void WritingSheet::undo()
 {
     if (standalone())

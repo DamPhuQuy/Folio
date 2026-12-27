@@ -143,15 +143,19 @@ private slots:
         replay.setSource(&s.canvas);
         s.canvas.setTool(Canvas::Eraser);
         QVERIFY(s.canvas.setProperty("segmentEraser", true));
-        for (int pass = 0; pass < 2; ++pass) {
+        for (int pass = 0; pass < 3; ++pass) {
+            if (pass) {
+                Page loaded;
+                for (const auto &stroke : s.canvas.sheet().strokes)
+                    loaded.strokes.insert(loaded.strokes.size() + 1, stroke);
+                s.canvas.loadPage(std::move(loaded), pass == 2);
+            }
+            QCOMPARE(s.canvas.sheet().renumbered, pass == 2);
             s.stroke({95, 40}, {95, 90});
             QCOMPARE(s.canvas.sheet().strokes.size(), 152);
             QCOMPARE(replay.recording().frames.constLast().changed.size(), 2);
             s.canvas.undo();
-            Page loaded;
-            for (const auto &stroke : s.canvas.sheet().strokes)
-                loaded.strokes.insert(loaded.strokes.size() + 1, stroke);
-            s.canvas.loadPage(std::move(loaded));
+            QCOMPARE(s.canvas.sheet().strokes.size(), 151);
         }
     }
 
