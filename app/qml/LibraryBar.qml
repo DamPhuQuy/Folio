@@ -157,6 +157,7 @@ Item {
                         width: parent.width
                         elide: Text.ElideRight
                         visible: text.length > 0
+                        mutabilityGroup: Item.DynamicMutabilityGroup
                         color: bar.ink.error ? bar.palette.brightText : bar.palette.dark
                         font.pixelSize: 12
                         textFormat: Text.PlainText
