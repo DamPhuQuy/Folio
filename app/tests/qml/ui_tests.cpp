@@ -7,6 +7,7 @@
 #include <QStandardPaths>
 #include <QUuid>
 #include <QQmlApplicationEngine>
+#include <QQmlExpression>
 #include <QQuickWindow>
 #include <QWheelEvent>
 #include <QtTest>
@@ -216,6 +217,27 @@ private slots:
             QCOMPARE(entry->property("text").toString(), QString::fromUtf8(label));
             QVERIFY(entry->isVisible() && entry->width() >= entry->implicitWidth() && entry->height() >= 36);
         }
+    }
+
+    void tooltipsLeaveWritingShortcutsActive()
+    {
+        QQmlApplicationEngine engine;
+        engine.loadFromModule("Folio", "Main");
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0));
+        QVERIFY(window && QTest::qWaitForWindowActive(window));
+        auto *ink = window->findChild<Canvas *>("ink");
+        auto *zoom = window->findChild<QQuickItem *>("zoomIn");
+        QVERIFY(ink && zoom);
+        const auto point = zoom->mapToScene(zoom->boundingRect().center()).toPoint();
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, point);
+        QCOMPARE(ink->scale(), 1.25);
+        QTest::mouseMove(window, point);
+        QQmlExpression tooltip(qmlContext(zoom), zoom, "ToolTip.visible");
+        QTRY_VERIFY(tooltip.evaluate().toBool());
+        QTest::keyClick(window, Qt::Key_0, Qt::ControlModifier);
+        QCOMPARE(ink->scale(), 1.0);
+        QTest::keyClick(window, Qt::Key_H);
+        QCOMPARE(ink->tool(), Canvas::Highlighter);
     }
 
     void settingsAndPinnedSearchOwnTheirShortcuts()

@@ -16,7 +16,7 @@ RowLayout {
     signal canceled()
     readonly property bool blocked: saveFile.visible || openFile.visible || locate.visible
     readonly property bool shortcuts: ink.standalone && ink.enabled && !explorer.editing
-    readonly property bool sidebarKeys: ink.standalone && !blocked && !ink.writing && !Overlay.overlay.visible
+    readonly property bool sidebarKeys: ink.standalone && !explorer.inputBlocked && !ink.writing
     readonly property string status: ink.error || (ink.readOnly ? "Read-only · Save As to edit"
         : copied.running ? "Page copied" : ink.saving ? "Saving…" : ink.modified ? "Unsaved"
         : ink.draft ? (ink.filePath ? "Saved locally" : "") : ink.flattened ? "Original locked" : "Saved")

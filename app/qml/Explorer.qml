@@ -9,6 +9,7 @@ Item {
     id: root
     required property Workspace workspace
     required property WritingSheet ink
+    required property bool inputBlocked
     property bool shown: false
     property bool pinned: false
     property bool previewing: false
@@ -76,7 +77,7 @@ Item {
 
     Shortcut {
         sequence: "Escape"
-        enabled: root.shown && !root.Overlay.overlay.visible
+        enabled: root.shown && !root.inputBlocked
         onActivated: root.dismiss()
     }
     MouseArea {

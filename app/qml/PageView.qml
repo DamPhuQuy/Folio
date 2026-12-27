@@ -151,7 +151,7 @@ Flickable {
         y: Math.round((topOffset + view.offset) * pixelDensity.height) / pixelDensity.height - topOffset
         scale: view.zoom || Math.min(1, (view.width - 24) / implicitWidth)
         transformOrigin: Item.TopLeft
-        enabled: !view.blocked && !Overlay.overlay.visible && !busy
+        enabled: !view.blocked && !busy
         onPageLoaded: if (!standalone) { view.contentY = 0; view.contentX = 0 }
         onDocumentChanged: if (!view.scrolling) view.reflow()
         onPageRequested: index => view.reveal(index)

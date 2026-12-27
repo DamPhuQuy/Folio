@@ -43,6 +43,9 @@ ApplicationWindow {
     readonly property real available: width / Math.max(1, look.scale)
     readonly property bool compact: available < 1000 || look.dense || look.scale < 1
     readonly property bool showPages: !focusMode
+    // The shared tooltip lives in the overlay alongside menus and dialogs.
+    readonly property bool inputBlocked: documents.blocked || Overlay.overlay.visibleChildren.some(
+        item => item !== view.ToolTip.toolTip.contentItem.parent)
     readonly property bool pagesOnLeft: look.options.pageSide === "Left"
     readonly property real pageMargin: showPages ? pages.width : 0
     property bool closingAfterSave: false
@@ -96,12 +99,12 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "Ctrl+,"
-        enabled: !settingsLayer.active && !window.Overlay.overlay.visible && !documents.blocked
+        enabled: !settingsLayer.active && !window.inputBlocked
         onActivated: window.openSettings()
     }
     Shortcut {
         sequence: "F11"
-        enabled: !window.Overlay.overlay.visible && !documents.blocked
+        enabled: !window.inputBlocked
         onActivated: window.toggleFocus()
     }
     Shortcut {
@@ -285,6 +288,7 @@ ApplicationWindow {
     Explorer {
         id: sidebar
         objectName: "explorer"
+        inputBlocked: window.inputBlocked
         previewing: profile.previewing
         visible: view.sheet.standalone && (!window.focusMode || handle.expanded)
         scale: Math.max(1, Math.min(look.scale, window.width * 0.48 / 264))
@@ -417,7 +421,7 @@ ApplicationWindow {
         sheet.adaptivePaper: look.dark && look.options.adaptivePaper
         headerHeight: window.header.height
         sheet.inputExclusion: exportDialog.progressItem
-        blocked: sidebar.blockingInput || documents.blocked
+        blocked: sidebar.blockingInput || window.inputBlocked
         onFailed: reason => failure.show(reason)
     }
 
