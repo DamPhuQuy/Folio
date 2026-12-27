@@ -109,6 +109,51 @@ private slots:
         QVERIFY(QFileInfo::exists(offline));
     }
 
+    void cutsKeepTheirIdsAcrossPagesOfAnOlderConversion()
+    {
+        Document::File file;
+        QString error;
+        auto page = blankPage({{"size", "a8"}});
+        for (int id = 1; id < 127; ++id)
+            page.strokes[id].appendExact({28, 100}, 1);
+        page.strokes[127].appendExact({32, 42}, 1);
+        page.strokes[127].appendExact({176, 42}, 1);
+        QVERIFY(Document::create(file, path("packed").toLocalFile(), page, error));
+        page.strokes[128].appendExact({60, 110}, 1);
+        QVERIFY(Document::insert(file, 1, page, error));
+
+        QQuickWindow window;
+        WritingSheet ink(window.contentItem());
+        window.resize(440, 420);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QVERIFY(ink.openDocument(file.path));
+        ink.setTool(Canvas::Eraser);
+        QVERIFY(ink.setProperty("segmentEraser", true));
+        const auto cut = [&] { QTest::mouseClick(&window, Qt::LeftButton, {}, {100, 42}); };
+        // The first split reaches the spacing threshold with a live undo entry.
+        cut();
+        QCOMPARE(ink.sheet().strokes.lastKey(), 128);
+        QVERIFY(ink.goTo(1));
+        QVERIFY(ink.sheet().renumbered);
+        ink.undo();
+        QCOMPARE(ink.pageIndex(), 0);
+        QCOMPARE(ink.sheet().strokes.size(), 127);
+        QCOMPARE(ink.sheet().strokes.last().bounds, page.strokes[127].bounds);
+        ink.redo();
+        QCOMPARE(ink.sheet().strokes.lastKey(), 128);
+        QVERIFY(ink.goTo(1));
+        cut();
+        QCOMPARE(ink.sheet().strokes.size(), 129);
+        QVERIFY(ink.goTo(0));
+        ink.undo();
+        QCOMPARE(ink.pageIndex(), 1);
+        QCOMPARE(ink.sheet().strokes.size(), 128);
+        QCOMPARE(ink.sheet().strokes[127 * Page::idStride].bounds, page.strokes[127].bounds);
+        ink.redo();
+        QCOMPARE(ink.sheet().strokes.size(), 129);
+    }
+
     void continuousInputNeverPersistsHalfAStroke()
     {
         QQuickWindow window;
