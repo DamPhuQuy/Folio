@@ -1,5 +1,5 @@
 #include "surface.h"
-#include "canvas/laser_trail.h"
+#include "canvas/tools/laser_trail.h"
 #include "playback/replay.h"
 #include <QtTest>
 

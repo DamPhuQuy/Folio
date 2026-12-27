@@ -1,5 +1,5 @@
 #include "canvas/canvas.h"
-#include "canvas/adaptive.h"
+#include "canvas/render/adaptive.h"
 
 #include <QPainter>
 #include <QQuickWindow>

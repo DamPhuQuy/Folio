@@ -1,6 +1,6 @@
 #include "canvas/canvas.h"
-#include "canvas/laser_trail.h"
-#include "canvas/stencil.h"
+#include "canvas/tools/laser_trail.h"
+#include "canvas/tools/stencil.h"
 
 #include <algorithm>
 #include <cmath>

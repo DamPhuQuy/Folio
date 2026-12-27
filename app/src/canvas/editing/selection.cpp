@@ -1,5 +1,5 @@
 #include "canvas/canvas.h"
-#include "canvas/base_layer.h"
+#include "canvas/render/base_layer.h"
 #include "page/editing/selection.h"
 
 #include <algorithm>

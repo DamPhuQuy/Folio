@@ -1,6 +1,6 @@
 #include "sheet/preview.h"
 #include "page/objects/paint.h"
-#include "canvas/adaptive.h"
+#include "canvas/render/adaptive.h"
 
 #include <QCache>
 #include <QPainter>

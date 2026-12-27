@@ -1,7 +1,7 @@
-#include "canvas/base_layer.h"
-#include "canvas/adaptive.h"
-#include "canvas/page_node.h"
-#include "canvas/stencil.h"
+#include "canvas/render/base_layer.h"
+#include "canvas/render/adaptive.h"
+#include "canvas/render/page_node.h"
+#include "canvas/tools/stencil.h"
 
 #include <QQmlProperty>
 #include <QQuickWindow>

@@ -44,12 +44,14 @@ qt_add_qml_module(ink STATIC
     QML_FILES ${qml_files}
     RESOURCES resources/folio.png resources/nunito/Nunito.ttf resources/nunito/OFL.txt
     SOURCES
-        src/settings/settingsqml.h src/canvas/writing.cpp src/canvas/cursor.cpp src/sheet/session_store.cpp
+        src/settings/settingsqml.h
         src/canvas/canvas.h src/canvas/canvas.cpp
-        src/canvas/input.cpp src/canvas/tools.cpp src/canvas/gesture.cpp
-        src/canvas/objects.cpp src/canvas/shapes.cpp src/canvas/selection.cpp
-        src/canvas/scene.cpp src/canvas/stroke_node.cpp
-        src/canvas/stencil.cpp src/canvas/laser_trail.cpp
+        src/canvas/input/input.cpp src/canvas/input/gesture.cpp src/canvas/input/cursor.cpp
+        src/canvas/tools/tools.cpp src/canvas/tools/writing.cpp
+        src/canvas/tools/stencil.cpp src/canvas/tools/laser_trail.cpp
+        src/canvas/editing/objects.cpp src/canvas/editing/shapes.cpp src/canvas/editing/selection.cpp
+        src/canvas/render/scene.cpp src/canvas/render/stroke_node.cpp
+        src/sheet/session_store.cpp
         src/playback/replay.h src/playback/replay.cpp
         src/sheet/writingsheet.h src/sheet/writingsheet.cpp
         src/sheet/documents.cpp src/sheet/document_history.cpp src/sheet/document_pages.cpp

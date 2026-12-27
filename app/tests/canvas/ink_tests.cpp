@@ -1,6 +1,6 @@
 #include "surface.h"
-#include "canvas/adaptive.h"
-#include "canvas/stroke_node.h"
+#include "canvas/render/adaptive.h"
+#include "canvas/render/stroke_node.h"
 
 #include <QQmlApplicationEngine>
 #include <QQmlProperty>

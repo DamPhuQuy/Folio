@@ -1,4 +1,4 @@
-#include "canvas/stroke_node.h"
+#include "canvas/render/stroke_node.h"
 #include "ink/path.h"
 
 #include <QHash>

@@ -1,5 +1,5 @@
-#include "canvas/laser_trail.h"
-#include "canvas/stroke_node.h"
+#include "canvas/tools/laser_trail.h"
+#include "canvas/render/stroke_node.h"
 #include "ink/stroke.h"
 
 struct LaserTrail::Beam : QQuickItem {

@@ -1,4 +1,4 @@
-#include "canvas/stencil.h"
+#include "canvas/tools/stencil.h"
 #include "ink/stroke.h"
 
 #include <QLineF>

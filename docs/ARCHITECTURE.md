@@ -30,7 +30,7 @@ The [Qt Quick target](../app/CMakeLists.txt) registers the UI-facing QML types.
 
 ## From pen contact to page
 
-[Tablet events](../app/src/canvas/input.cpp) reach the canvas before Qt Quick
+[Tablet events](../app/src/canvas/input/input.cpp) reach the canvas before Qt Quick
 can convert them to mouse events. The [ink model](adr/0002-single-ink-engine.md)
 stores a position, radius and optional pressure per sample. Drawing and erasing share the same
 [path geometry](../app/src/ink/path.h). A gesture commits one edit to
@@ -39,12 +39,12 @@ The render cache never replaces the editable strokes.
 
 ### Rendering and ownership
 
-On page load the [scene graph](../app/src/canvas/scene.cpp) sizes the paper
+On page load the [scene graph](../app/src/canvas/render/scene.cpp) sizes the paper
 texture for the current zoom and device pixel ratio. A small view can use a
 filtered preview. Zooming beyond its resolution replaces it with the original
 image once. The document keeps the original pixels for saving and export.
 
-The [highlighter](../app/src/canvas/stroke_node.cpp) keeps the settled stroke
+The [highlighter](../app/src/canvas/render/stroke_node.cpp) keeps the settled stroke
 and a display image for each active tile. Only the region touched by the
 previous tip, the new tip and the newly settled segment needs resampling.
 Qt uploads a replacement texture only when the tile changes. Pen lift releases

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "canvas/stroke_node.h"
+#include "canvas/render/stroke_node.h"
 #include <QMap>
 #include <QSGClipNode>
 #include <QSGImageNode>

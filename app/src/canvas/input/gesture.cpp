@@ -1,7 +1,7 @@
 #include "canvas/canvas.h"
-#include "canvas/base_layer.h"
-#include "canvas/laser_trail.h"
-#include "canvas/stencil.h"
+#include "canvas/render/base_layer.h"
+#include "canvas/tools/laser_trail.h"
+#include "canvas/tools/stencil.h"
 
 #include <algorithm>
 #include <optional>
