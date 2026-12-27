@@ -100,6 +100,12 @@ private slots:
         QCOMPARE(rect("highlighter"), highlighter);
         click("highlighter");
         QCOMPARE(ink->tool(), Canvas::Highlighter);
+        QTRY_VERIFY(rect("colorButton").left() >= rect("insertButton").right());
+        click("colorButton");
+        QTRY_VERIFY(!ink->isEnabled());
+        click("pageView");
+        QTRY_VERIFY(ink->isEnabled());
+        QVERIFY(ink->sheet().strokes.isEmpty());
         click("addPage");
         QTRY_COMPARE(ink->pageCount(), 2);
         click("notes");

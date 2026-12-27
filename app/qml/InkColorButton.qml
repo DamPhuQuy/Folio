@@ -40,6 +40,7 @@ ToolButton {
         y: parent.height + 6
         x: -width / 2 + parent.width / 2
         modal: true
+        dim: false
         focus: true
         padding: 12
         background: Rectangle { color: "white"; radius: 10; border.color: colorButton.palette.mid }
