@@ -27,14 +27,14 @@ FolioDialog {
     contentItem: ColumnLayout {
         spacing: 12
         RowLayout {
-            ComboBox {
+            FolioMenu.Choice {
                 id: sheetSize
                 objectName: "sheetSize"
                 Accessible.name: "Page size"
                 model: ["LETTER", "LEGAL", "TABLOID", "A0", "A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8"]
                 Layout.fillWidth: true
             }
-            ComboBox {
+            FolioMenu.Choice {
                 id: orientation
                 objectName: "orientation"
                 Accessible.name: "Orientation"
@@ -42,7 +42,7 @@ FolioDialog {
                 Layout.fillWidth: true
             }
         }
-        ComboBox {
+        FolioMenu.Choice {
             id: pattern
             objectName: "paperPattern"
             Accessible.name: "Paper pattern"

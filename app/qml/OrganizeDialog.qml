@@ -34,7 +34,7 @@ FolioDialog {
             visible: folderList.visible
             text: organize.title === "New folder" ? "Inside" : "Destination"
         }
-        ComboBox {
+        FolioMenu.Choice {
             id: folderList
             Layout.fillWidth: true
             visible: organize.title !== "Rename note"

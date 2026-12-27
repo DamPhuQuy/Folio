@@ -148,7 +148,7 @@ Item {
                         spacing: 8
                         RowLayout {
                             visible: !root.clean
-                            ComboBox {
+                            FolioMenu.Choice {
                                 id: format
                                 objectName: "exportFormat"
                                 Layout.fillWidth: true
@@ -158,7 +158,7 @@ Item {
                             }
                             ActionButton { text: "Choose documents…"; onClicked: exporter.chooseDocuments() }
                         }
-                        ComboBox {
+                        FolioMenu.Choice {
                             id: scope
                             objectName: "exportScope"
                             readonly property bool custom: currentIndex === count - 1
@@ -236,7 +236,7 @@ Item {
                         RowLayout {
                             visible: !root.clean
                             Label { text: "Existing files" }
-                            ComboBox {
+                            FolioMenu.Choice {
                                 id: collision
                                 Layout.fillWidth: true
                                 Accessible.name: "Existing files"

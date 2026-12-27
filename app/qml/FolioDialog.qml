@@ -8,6 +8,9 @@ Dialog {
     modal: true
     anchors.centerIn: parent
     padding: 20
+    palette.highlight: ApplicationWindow.contentItem?.palette.highlight ?? "transparent"
+    palette.highlightedText: ApplicationWindow.contentItem?.palette.highlightedText ?? "transparent"
+
     onAboutToShow: {
         const primary = (standardButton(Dialog.Ok) || standardButton(Dialog.Save)) as ActionButton
         if (primary) primary.highlighted = true

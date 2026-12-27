@@ -3,6 +3,12 @@ import QtQuick.Controls.Basic
 
 Menu {
     id: menu
+    component Choice: ComboBox {
+        // Basic paints highlighted rows with light (midlight while pressed).
+        palette.light: parent?.palette.highlight ?? "transparent"
+        palette.midlight: parent?.palette.highlight ?? "transparent"
+        palette.mid: parent?.palette.midlight ?? "transparent"
+    }
     component Entry: MenuItem {
         implicitHeight: Math.max(36, implicitContentHeight + 6)
         opacity: enabled ? 1 : 0.52

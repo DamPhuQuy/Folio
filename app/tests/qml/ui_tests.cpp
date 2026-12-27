@@ -627,6 +627,24 @@ private slots:
         QCOMPARE(ink->tool(), Canvas::Highlighter);
     }
 
+    void highlightedChoicesUseTheAccentPair()
+    {
+        QQmlApplicationEngine engine;
+        engine.loadFromModule("Folio", "Main");
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0));
+        QVERIFY(window && QTest::qWaitForWindowActive(window));
+        auto *dialog = window->findChild<QObject *>("paperDialog");
+        auto *size = window->findChild<QQuickItem *>("sheetSize");
+        QVERIFY(dialog && size && QMetaObject::invokeMethod(dialog, "choose"));
+        QTRY_VERIFY(size->isVisible() && size->width() > 0);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          size->mapToScene(size->boundingRect().center()).toPoint());
+        QQmlExpression pair(qmlContext(size), size,
+            "popup.contentItem.currentItem?.background.color === palette.highlight && "
+            "popup.contentItem.currentItem.contentItem.color === palette.highlightedText");
+        QTRY_VERIFY(pair.evaluate().toBool());
+    }
+
     void paperDialogAppliesToTemporarySheet()
     {
         QQmlApplicationEngine engine;

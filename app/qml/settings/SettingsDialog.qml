@@ -118,7 +118,7 @@ FolioDialog {
                 }
             }
             CheckBox { id: changed; text: "Changed only"; Accessible.name: text }
-            ComboBox {
+            FolioMenu.Choice {
                 visible: dialog.narrow
                 Layout.preferredWidth: 198
                 Accessible.name: "Section"
@@ -221,7 +221,7 @@ FolioDialog {
                     Label { text: dialog.section; font.pixelSize: 18; font.weight: Font.Bold }
                     RowLayout {
                         visible: dialog.section === "Writing" || dialog.section === "Cursor"
-                        ComboBox {
+                        FolioMenu.Choice {
                             visible: dialog.section === "Cursor"
                             Layout.fillWidth: true
                             Accessible.name: "Input device"
@@ -229,7 +229,7 @@ FolioDialog {
                             currentIndex: model.indexOf(dialog.device)
                             onActivated: dialog.device = currentText
                         }
-                        ComboBox {
+                        FolioMenu.Choice {
                             Layout.fillWidth: true
                             Accessible.name: "Tool to customize"
                             model: dialog.section === "Cursor" ? catalog.cursorTools : catalog.pens
@@ -409,7 +409,7 @@ FolioDialog {
                     textFormat: Text.PlainText
                     Layout.fillWidth: true
                 }
-                ComboBox {
+                FolioMenu.Choice {
                     id: conflict
                     Accessible.name: "Conflict resolution"
                     model: ["Copy duplicate themes", "Keep existing", "Replace existing"]

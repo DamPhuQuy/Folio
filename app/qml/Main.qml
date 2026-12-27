@@ -122,8 +122,11 @@ ApplicationWindow {
     palette.buttonText: look.text
     palette.brightText: look.dark ? "#ffabb1" : "#a12b27"
     palette.dark: look.muted
-    palette.highlight: look.accent
-    palette.highlightedText: look.textOn(look.accent)
+    // Qt's file pickers use highlightedText on a lightly tinted row.
+    palette.highlight: Qt.tint(look.panel, Qt.alpha(look.accentOn(look.panel), 0.3))
+    palette.highlightedText: look.text
+    contentItem.palette.highlight: look.accent
+    contentItem.palette.highlightedText: look.textOn(look.accent)
     palette.light: look.button
     palette.shadow: look.dark ? "black" : look.text
     palette.mid: look.border

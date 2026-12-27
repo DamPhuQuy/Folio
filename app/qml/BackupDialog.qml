@@ -68,7 +68,7 @@ Item {
                 Count { key: "historyMiB"; value: dialog.prefs.historyMiB ?? 2048; to: 1000000; Accessible.name: "Local history limit in MiB" }
             }
             RowLayout {
-                ComboBox {
+                FolioMenu.Choice {
                     id: version
                     model: dialog.info.versions || []
                     textRole: "label"
@@ -133,7 +133,7 @@ Item {
                       (dialog.workspace.status ? "\n" + dialog.workspace.status : "")
             }
             Heading { text: "Restore from backup" }
-            ComboBox {
+            FolioMenu.Choice {
                 id: point
                 Layout.fillWidth: true
                 model: dialog.info.points || []
@@ -144,7 +144,7 @@ Item {
                 Accessible.name: "Backup date"
             }
             RowLayout {
-                ComboBox {
+                FolioMenu.Choice {
                     id: entry
                     Layout.fillWidth: true
                     Layout.minimumWidth: 100

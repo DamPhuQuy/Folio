@@ -83,7 +83,7 @@ RowLayout {
     }
     Component {
         id: choice
-        ComboBox {
+        FolioMenu.Choice {
             implicitHeight: 36
             Accessible.name: row.spec.label
             model: row.spec.labels || row.options
