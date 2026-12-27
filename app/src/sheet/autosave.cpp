@@ -51,7 +51,7 @@ void WritingSheet::startSave()
         writer.setFuture(QtConcurrent::run(Library::savePage, book, row, number, sheet()));
     } else {
         documentWriter.setFuture(QtConcurrent::run([file = file(), index = number, page = sheet(),
-                                                    previous = recovery()]() mutable {
+                                                    previous = session().recovery]() mutable {
             Write result;
             QString &error = result.error;
             const bool ok = file.path.isEmpty()
@@ -62,12 +62,13 @@ void WritingSheet::startSave()
                 return result;
             }
             QString reason;
-            Document::File rescue;
-            if ((!previous.isEmpty() && Document::open(rescue, previous, reason)
-                  && Document::save(rescue, 0, page, reason)) ||
-                Document::create(rescue, draftPath("Recovery " + QFileInfo(file.path).completeBaseName().left(30)
-                                                   + " p" + QString::number(index + 1)), page, reason)) {
-                result.recovery = rescue.path;
+            Session rescue;
+            rescue.file = std::move(previous);
+            takeLock(rescue);
+            if ((!rescue.readOnly && Document::save(rescue.file, 0, page, reason)) ||
+                Document::create(rescue.file, draftPath("Recovery " + QFileInfo(file.path).completeBaseName().left(30)
+                                                       + " p" + QString::number(index + 1)), page, reason)) {
+                result.recovery = std::move(rescue.file);
                 error += " Unsaved original. This page is in Drafts. Retry, reload or use Save As.";
             } else {
                 error += " Unsaved. Latest edits are only in memory. " + reason;

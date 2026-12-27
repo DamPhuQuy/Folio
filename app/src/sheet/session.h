@@ -1,7 +1,7 @@
 #pragma once
 
 #include "document/document.h"
-#include "page/history.h"
+#include "canvas/canvas.h"
 
 #include <QLockFile>
 #include <QVector3D>
@@ -23,10 +23,9 @@ struct Session {
     std::deque<Change> past, future;
     int number = 0;
     int tool = 0;
-    qreal width = 0.6;
-    QColor color;
+    Canvas::Presets presets;
     QVector3D view;
     bool draft = true;
     bool readOnly = false;
-    QString recovery;
+    Document::File recovery;
 };

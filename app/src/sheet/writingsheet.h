@@ -17,6 +17,7 @@ Q_MOC_INCLUDE("playback/replay.h")
 class WritingSheet : public Canvas {
     Q_OBJECT
     QML_NAMED_ELEMENT(WritingSheet)
+    Q_PROPERTY(QQuickItem *inputExclusion MEMBER inputExclusion)
     Q_PROPERTY(bool standalone READ standalone NOTIFY documentChanged)
     Q_PROPERTY(bool readOnly READ readOnly NOTIFY documentChanged)
     Q_PROPERTY(bool draft READ draft NOTIFY documentChanged)
@@ -48,7 +49,7 @@ public:
     bool draft() const { return standalone() && session().draft; }
     const Document::File &file() const { return session().file; }
     QString filePath() const { return file().path; }
-    QString recovery() const { return session().recovery; }
+    QString recovery() const { return session().recovery.path; }
     QStringList drafts() const;
     QStringList tabs() const;
     QStringList tabPaths() const;
@@ -61,7 +62,7 @@ public:
     Q_INVOKABLE bool newDocument();
     Q_INVOKABLE bool openUrl(const QUrl &url) { return openDocument(url.toLocalFile()); }
     Q_INVOKABLE bool openDocument(const QString &path);
-    Q_INVOKABLE bool saveAs(const QUrl &destination);
+    Q_INVOKABLE bool saveAs(const QUrl &destination, bool onlyPage = false);
     Q_INVOKABLE bool reload();
     Q_INVOKABLE bool activateTab(int index);
     Q_INVOKABLE bool closeTab(int index);
@@ -161,7 +162,8 @@ private:
 
     struct Write {
         Document::File file;
-        QString error, recovery;
+        Document::File recovery;
+        QString error;
     };
     QFutureWatcher<Write> documentWriter;
     std::vector<std::unique_ptr<Session>> sessions;
@@ -169,6 +171,7 @@ private:
     QString closed;
     quint64 sequence = 0;
     qsizetype historyCost = 0;
+    QPointer<QQuickItem> inputExclusion;
     QTimer continuous;
     Library::Book book;
     std::unique_ptr<QLockFile> lock;

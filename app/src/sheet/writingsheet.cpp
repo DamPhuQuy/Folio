@@ -67,8 +67,12 @@ bool WritingSheet::activate(Library::Book candidate, const QString &newTitle)
         if (page.background.isNull())
             return fail(reason);
     }
-    if (keepSheet)
+    if (keepSheet) {
         changed = true;
+        for (const auto &entry : session().past)
+            if (entry.before.isEmpty() && entry.page == file().pages.value(number))
+                Canvas::record(entry.edit);
+    }
     lock = std::move(guard);
     book = std::move(candidate);
     row = first;

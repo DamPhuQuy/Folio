@@ -153,9 +153,13 @@ private slots:
     {
         QTemporaryDir temp;
         WritingSheet sheet;
-        QVERIFY(!sheet.duplicatePage());
-        QVERIFY(!sheet.removePage());
-        QVERIFY(!sheet.movePage(0));
+        QVERIFY(sheet.draft());
+        QVERIFY(sheet.duplicatePage());
+        QCOMPARE(sheet.pageCount(), 2);
+        QVERIFY(sheet.movePage(0));
+        QVERIFY(sheet.removePage());
+        QCOMPARE(sheet.pageCount(), 1);
+        QVERIFY(!sheet.movePage(1));
         QVERIFY(sheet.createLibrary(QUrl::fromLocalFile(temp.path()), "Pages"));
         QVERIFY(!sheet.removePage());
         QVERIFY(sheet.addPage());

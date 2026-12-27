@@ -33,6 +33,10 @@ class Canvas : public QQuickItem {
 public:
     enum Tool { Calligraphy, Pen, Eraser, Highlighter, Select, Line, Arrow, Rectangle, Ellipse, Text, Laser };
     Q_ENUM(Tool)
+    struct Presets {
+        qreal widths[Select + 1] = {0.6, 0.6, 0.6, 4.0, 0.6};
+        QColor colors[Select + 1] = {{}, {}, {}, QColor(0xff, 0xe6, 0x00), {}};
+    };
     enum Guide { NoGuide, Ruler, Protractor };
     Q_ENUM(Guide)
 
@@ -43,7 +47,7 @@ public:
     int guide() const;
     Q_INVOKABLE void setGuide(int kind, QPointF center);
     Q_INVOKABLE void turnGuide(int degrees);
-    qreal widthMm() const { return widths[preset()]; }
+    qreal widthMm() const { return presets.widths[preset()]; }
     void setWidthMm(qreal mm);
     QColor inkColor() const;
     void setInkColor(QColor color);
@@ -85,6 +89,7 @@ protected:
     void setMetadata(QByteArray metadata) { current.metadata = std::move(metadata); emit recordingChanged(); }
     bool writing() const { return active != None; }
     void finishStroke();
+    Presets presets;
     virtual bool editable() const { return true; }
     virtual void record(const PageEdit &edit) { history.commit(edit); }
     void replayEdit(const PageEdit &edit, bool reverse);
@@ -134,8 +139,6 @@ private:
     Tool preset() const { return selected > Select ? Pen : selected; }
 
     Tool selected = Calligraphy;
-    qreal widths[Select + 1] = {0.6, 0.6, 0.6, 4.0, 0.6};
-    QColor colors[Select + 1] = {{}, {}, {}, QColor(0xff, 0xe6, 0x00), {}};
     QSet<int> selection, rebuild;
     bool lassoMode = false;
     QPolygonF lasso;

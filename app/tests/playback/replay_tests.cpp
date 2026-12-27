@@ -96,7 +96,9 @@ private slots:
         replay.setSource(&sheet);
         sheet.setTool(Canvas::Text);
         QVERIFY(sheet.putText(0, {80, 60}, {{"txt", "Một"}, {"size", 55}}).isEmpty());
-        QVERIFY(!sheet.storeReplay(&replay, false));
+        QVERIFY(sheet.save());
+        QVERIFY(sheet.draft());
+        QVERIFY(!replay.hasRecording());
         QVERIFY(sheet.createLibrary(QUrl::fromLocalFile(tmp.path()), "Ghi chú"));
         QVERIFY(!replay.hasRecording());
         QVERIFY(sheet.storeReplay(&replay, false));

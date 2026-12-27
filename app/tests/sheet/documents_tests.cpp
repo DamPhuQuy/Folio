@@ -82,6 +82,63 @@ private slots:
         QVERIFY(ink.discardDraft(rescue));
     }
 
+    void savePageSeparatelyWhenOtherPagesAreUnavailable()
+    {
+        WritingSheet ink;
+        QVERIFY(ink.saveAs(path("removable")));
+        QVERIFY(ink.addPage());
+        QVERIFY(text(ink, "Chỉ trang này").isEmpty());
+        const auto offline = path("disconnected").toLocalFile();
+        QVERIFY(QFile::rename(ink.filePath(), offline));
+        QVERIFY(!ink.save());
+        const auto first = ink.recovery();
+        QVERIFY(!first.isEmpty());
+        WritingSheet rescue;
+        QVERIFY(rescue.openDocument(first));
+        QVERIFY(text(ink, "Sau khi mất ổ").isEmpty());
+        QVERIFY(!ink.save());
+        QVERIFY(ink.recovery() != first);
+        QVERIFY(!ink.saveAs(path("missing pages")));
+        QVERIFY(!QFileInfo::exists(path("missing pages").toLocalFile()));
+        QVERIFY(ink.modified());
+        QVERIFY(ink.saveAs(path("page only"), true));
+        QCOMPARE(ink.pageCount(), 1);
+        QCOMPARE(ink.pageIndex(), 0);
+        QCOMPARE(ink.sheet().strokes.size(), 2);
+        QCOMPARE(rescue.sheet().strokes.size(), 1);
+        QVERIFY(QFileInfo::exists(offline));
+    }
+
+    void continuousInputNeverPersistsHalfAStroke()
+    {
+        QQuickWindow window;
+        WritingSheet ink(window.contentItem());
+        window.resize(440, 420);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QVERIFY(ink.saveAs(path("continuous")));
+        const auto revision = ink.file().revision;
+        QElapsedTimer elapsed;
+        elapsed.start();
+        while (elapsed.elapsed() < 6700 && revision == ink.file().revision) {
+            QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, {80, 90});
+            QTest::qWait(150);
+        }
+        QVERIFY(ink.file().revision > revision);
+        QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, {125, 130});
+        const auto before = ink.file().revision;
+        QTest::mousePress(&window, Qt::LeftButton, Qt::NoModifier, {90, 140});
+        QTest::qWait(900);
+        QCOMPARE(ink.file().revision, before);
+        QTest::mouseRelease(&window, Qt::LeftButton, Qt::NoModifier, {180, 145});
+        QTRY_VERIFY(!ink.modified());
+        QCOMPARE(ink.file().revision, before + 1);
+        Page check;
+        QString reason;
+        QVERIFY(Document::load(ink.file(), 0, check, reason));
+        QCOMPARE(check.strokes.size(), ink.sheet().strokes.size());
+    }
+
     void pagesAndHistoryAcrossTenTabs()
     {
         WritingSheet ink;
@@ -98,11 +155,17 @@ private slots:
         ink.redo();
         ink.redo();
         QCOMPARE(ink.sheet().strokes.first().object["txt"].toString(), "B");
+        ink.setTool(Canvas::Pen);
+        ink.setInkColor(Qt::red);
+        ink.setWidthMm(1.75);
         ink.setTool(Canvas::Highlighter);
         ink.setInkColor(Qt::green);
         ink.captureView(1.5, 100, 200);
         for (int i = 1; i < 10; ++i) {
             QVERIFY(ink.newDocument());
+            ink.setTool(Canvas::Pen);
+            QCOMPARE(ink.widthMm(), 0.6);
+            ink.setInkColor(Qt::blue);
             QVERIFY(ink.saveAs(path("tab" + QString::number(i))));
         }
         QCOMPARE(ink.tabs().size(), 10);
@@ -112,6 +175,9 @@ private slots:
         QCOMPARE(ink.pageIndex(), 1);
         QCOMPARE(ink.tool(), Canvas::Highlighter);
         QCOMPARE(ink.inkColor(), QColor(Qt::green));
+        ink.setTool(Canvas::Pen);
+        QCOMPARE(ink.widthMm(), 1.75);
+        QCOMPARE(ink.inkColor(), QColor(Qt::red));
         QCOMPARE(view.first().first().toDouble(), 1.5);
         QVERIFY(ink.movePage(0));
         QCOMPARE(ink.pageIndex(), 0);
@@ -128,6 +194,30 @@ private slots:
         QVERIFY(ink.closeTab(0));
         QVERIFY(ink.reopenTab());
         QCOMPARE(ink.pageIndex(), 1);
+    }
+
+    void moveAndTrashFolderWithTwoOpenDocuments()
+    {
+        WritingSheet ink;
+        const auto folder = temp.filePath("source");
+        const auto next = temp.filePath("renamed");
+        QVERIFY(QDir().mkdir(folder));
+        QVERIFY(ink.saveAs(path("source/A")));
+        QVERIFY(ink.newDocument());
+        QVERIFY(ink.saveAs(path("source/B")));
+        QVERIFY(text(ink, "Before moving").isEmpty());
+        QVERIFY(ink.prepareFileOperation(folder));
+        QVERIFY(QDir().rename(folder, next));
+        ink.filesMoved(folder, next);
+        QCOMPARE(ink.filePath(), path("renamed/B").toLocalFile());
+        QVERIFY(ink.activateTab(0));
+        QVERIFY(ink.activateTab(1));
+        QCOMPARE(ink.sheet().strokes.size(), 1);
+        QVERIFY(ink.prepareFileOperation(next));
+        QVERIFY(QDir().rename(next, temp.filePath("mock trash")));
+        ink.filesTrashed(next);
+        QCOMPARE(ink.tabs().size(), 1);
+        QVERIFY(ink.filePath().isEmpty() && ink.draft());
     }
 
     void transferVerifiesDestinationBeforeRemovingSource()

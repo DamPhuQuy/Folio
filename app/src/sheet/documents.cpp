@@ -7,6 +7,7 @@
 #include <QDateTime>
 #include <QSettings>
 #include <QStandardPaths>
+#include <QTemporaryDir>
 #include <QUuid>
 
 namespace {
@@ -97,8 +98,7 @@ void WritingSheet::rememberView()
     auto &tab = session();
     tab.number = number;
     tab.tool = tool();
-    tab.width = widthMm();
-    tab.color = inkColor();
+    tab.presets = presets;
     if (filePath().isEmpty())
         return;
     const auto pos = tab.view;
@@ -121,15 +121,16 @@ bool WritingSheet::switchTo(int index, Page page)
     activeTab = index;
     auto &tab = session();
     number = tab.number;
+    presets = tab.presets;
     setTool(tab.tool);
-    if (tab.color.isValid()) {
-        setWidthMm(tab.width);
-        setInkColor(tab.color);
-    }
+    emit widthChangedMm();
+    emit inkColorChanged();
     loadPage(std::move(page), true);
     documentUpdated();
     const auto view = tab.view;
     emit restoreView(view.x(), view.y(), view.z());
+    if (!filePath().isEmpty())
+        QSettings().setValue("lastDocument", filePath());
     if (!draft())
         emit fileOpened(filePath());
     return true;
@@ -260,7 +261,7 @@ void WritingSheet::saved()
     }
 }
 
-bool WritingSheet::saveAs(const QUrl &destination)
+bool WritingSheet::saveAs(const QUrl &destination, bool onlyPage)
 {
     if (!standalone() || !destination.isLocalFile() || busy())
         return fail("Choose a local destination.");
@@ -277,36 +278,54 @@ bool WritingSheet::saveAs(const QUrl &destination)
     if (inFlight)
         completeSave();
     QString error;
+    QTemporaryDir stage(info.absolutePath() + "/.folio-save-XXXXXX");
+    if (!stage.isValid())
+        return fail(stage.errorString());
+    const auto staged = stage.filePath("document.folio");
     Document::File next;
     Page check;
-    if (filePath().isEmpty() || (pageCount() == 1 && changed)) {
-        if (!Document::create(next, path, sheet(), error))
+    const bool fresh = onlyPage || filePath().isEmpty();
+    if (!fresh && Document::copy(file(), staged, error)) {
+        if (!Document::open(next, staged, error) ||
+            (changed && !Document::save(next, number, sheet(), error)))
+            return fail(error);
+    } else if (fresh || pageCount() == 1) {
+        if (!Document::create(next, staged, sheet(), error))
             return fail(error);
     } else {
-        if (!Document::copy(file(), path, error) || !Document::open(next, path, error))
-            return fail(error + " Your current page is still in memory. Check Drafts for recovery.");
-        if (changed && !Document::save(next, number, sheet(), error))
-            return fail(error);
+        return fail(error + " The other pages are unavailable. You can save this page separately.");
     }
-    if (!Document::load(next, number, check, error))
+    const int index = onlyPage ? 0 : number;
+    if (!Document::load(next, index, check, error))
+        return fail(error);
+    if (Files::exists(info.absolutePath(), info.fileName()) || !QFile::rename(staged, path))
+        return fail("Cannot publish this copy. Choose an unused name in a writable folder.");
+    if (!Document::open(next, path, error))
         return fail(error);
     auto &tab = session();
-    const bool removeDraft = draft() && !readOnly() && !filePath().isEmpty();
+    const bool removeDraft = !onlyPage && draft() && !readOnly() && !filePath().isEmpty();
     const auto previous = filePath();
     const auto oldIdentity = file().identity;
+    if (onlyPage || (!file().pages.isEmpty() && file().pages != next.pages)) {
+        forgetHistory(tab);
+        emit historyChanged();
+    }
+    number = index;
     tab.file = std::move(next);
     tab.draft = false;
-    tab.recovery.clear();
+    tab.recovery = {};
     takeLock(tab);
     changed = false;
     continuous.stop();
     idle.stop();
     saved();
+    if (onlyPage)
+        emit pageRequested(0);
     rememberView();
     emit fileOpened(filePath());
     documentUpdated();
     if (removeDraft) {
-        if (Document::identity(previous) == oldIdentity && !QFile::remove(previous))
+        if (Document::identity(previous) != oldIdentity || !QFile::remove(previous))
             fail("Saved. The old draft could not be removed.");
         emit draftsChanged();
     }
@@ -337,7 +356,7 @@ bool WritingSheet::reload()
     forgetHistory(tab);
     PagePreview::clear();
     tab.file = std::move(fresh);
-    tab.recovery.clear();
+    tab.recovery = {};
     takeLock(tab);
     changed = false;
     number = index;
@@ -369,9 +388,12 @@ void WritingSheet::filesMoved(const QString &from, const QString &to)
 
 void WritingSheet::filesTrashed(const QString &path)
 {
+    // Drop other tabs in this folder first so activation never reads a trashed file.
     for (int i = int(sessions.size()) - 1; i >= 0; --i)
-        if (beneath(sessions[i]->file.path, path))
+        if (i != activeTab && beneath(sessions[i]->file.path, path))
             closeTab(i);
+    if (beneath(filePath(), path))
+        closeTab(activeTab);
     if (beneath(closed, path))
         closed.clear();
 }

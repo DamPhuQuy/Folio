@@ -94,14 +94,14 @@ void Canvas::setWidthMm(qreal mm)
     mm = selected == Highlighter ? std::clamp(mm, 1.0, 12.0) : std::clamp(mm, 0.2, 2.0);
     if (mm == widthMm())
         return;
-    widths[preset()] = mm;
+    presets.widths[preset()] = mm;
     emit widthChangedMm();
 }
 
 QColor Canvas::inkColor() const
 {
-    if (colors[preset()].isValid())
-        return colors[preset()];
+    if (presets.colors[preset()].isValid())
+        return presets.colors[preset()];
     if (!current.background.isNull() && current.background.pixelColor(0, 0).lightness() < 108)
         return Qt::white;
     return QColor(0x17, 0x2f, 0x49);
@@ -112,8 +112,8 @@ void Canvas::setInkColor(QColor color)
     if (selected == Eraser || selected == Select || selected == Laser || !color.isValid())
         return;
     color.setAlpha(255);
-    if (colors[preset()] == color)
+    if (presets.colors[preset()] == color)
         return;
-    colors[preset()] = color;
+    presets.colors[preset()] = color;
     emit inkColorChanged();
 }
