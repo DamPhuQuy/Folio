@@ -390,7 +390,10 @@ Item {
     }
     FolioMenu {
         id: menu
-        component Choice: MenuItem { height: visible ? implicitHeight : 0 }
+        component Choice: MenuItem {
+            enabled: visible
+            height: visible ? implicitHeight : 0
+        }
         Choice { text: "New Document…"; visible: !!root.target.directory; onTriggered: nameDialog.ask("New Document") }
         Choice { text: "New Folder…"; visible: !!root.target.directory; onTriggered: nameDialog.ask("New Folder") }
         Choice {

@@ -198,6 +198,26 @@ private slots:
         QVERIFY(ink->sheet().strokes.isEmpty());
     }
 
+    void explorerMenuSkipsHiddenDraftActions()
+    {
+        QQmlApplicationEngine engine;
+        engine.loadFromModule("Folio", "Main");
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0));
+        QVERIFY(window && QTest::qWaitForWindowActive(window));
+        auto *explorer = window->findChild<QObject *>("explorer");
+        QVERIFY(explorer);
+        QTest::keyClick(window, Qt::Key_B, Qt::ControlModifier);
+        const QVariant draft = QVariantMap{{"path", "draft.folio"}, {"draft", true}};
+        QVERIFY(QMetaObject::invokeMethod(explorer, "actions", Q_ARG(QVariant, draft)));
+        for (auto *label : {"Select for export", "Copy to…"}) {
+            QTest::keyClick(window, Qt::Key_Down);
+            QTRY_VERIFY(window->activeFocusItem());
+            const auto *entry = window->activeFocusItem();
+            QCOMPARE(entry->property("text").toString(), QString::fromUtf8(label));
+            QVERIFY(entry->isVisible() && entry->width() >= entry->implicitWidth() && entry->height() >= 36);
+        }
+    }
+
     void settingsAndPinnedSearchOwnTheirShortcuts()
     {
         QQmlApplicationEngine engine;

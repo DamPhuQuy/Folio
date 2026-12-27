@@ -10,6 +10,7 @@ Menu {
     padding: 6
     margins: 6
     background: Rectangle {
+        implicitWidth: 240
         radius: 8
         color: menu.palette.window
         border.color: menu.palette.mid
