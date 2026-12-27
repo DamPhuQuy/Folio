@@ -656,6 +656,22 @@ private slots:
         QString reason;
         QVERIFY2(Document::paper(ink->file(), 0, paper, reason), qPrintable(reason));
         QCOMPARE(paper, ink->sheet().paper);
+
+        QVERIFY(QMetaObject::invokeMethod(dialog, "choose"));
+        auto *pattern = window->findChild<QObject *>("paperPattern");
+        auto *issue = window->findChild<QQuickItem *>("paperIssue");
+        QVERIFY(pattern && issue);
+        QVERIFY(pattern->setProperty("currentIndex", pattern->property("count").toInt() - 1));
+        QVERIFY(QMetaObject::invokeMethod(button, "click"));
+        QTRY_VERIFY(issue->isVisible());
+        QTemporaryDir pictures;
+        const auto path = pictures.filePath("background.png");
+        QVERIFY(pictures.isValid() && ink->sheet().background.save(path));
+        QVERIFY(dialog->setProperty("photo", QUrl::fromLocalFile(path)));
+        QVERIFY(!issue->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(button, "click"));
+        QTRY_VERIFY(!dialog->property("visible").toBool());
+        QCOMPARE(ink->sheet().paper["template"].toString(), "custom");
     }
 
     void cutAndResizeThroughTheToolbar()

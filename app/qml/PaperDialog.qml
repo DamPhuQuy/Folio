@@ -12,6 +12,7 @@ FolioDialog {
     width: 410
     property color backgroundColor: "white"
     property url photo
+    onPhotoChanged: paperIssue.text = ""
     function choose() {
         const paper = ink.paperSettings()
         sheetSize.currentIndex = Math.max(0, sheetSize.model.indexOf((paper.size || "letter").toUpperCase()))
@@ -45,6 +46,7 @@ FolioDialog {
             id: pattern
             objectName: "paperPattern"
             Accessible.name: "Paper pattern"
+            onActivated: paperIssue.text = ""
             readonly property var keys: ["blank", "ruled", "ruled10", "ruled15", "ruled20", "ruled30", "ruled40",
                 "dotted10", "dotted20", "graph", "isometric", "math", "math10", "math15", "math20", "math30", "math40", "music", "todo", "custom"]
             model: ["Blank", "Ruled", "Ruled 10", "Ruled 15", "Ruled 20", "Ruled 30", "Ruled 40",
@@ -68,6 +70,7 @@ FolioDialog {
         }
         Label {
             id: paperIssue
+            objectName: "paperIssue"
             Layout.fillWidth: true
             visible: text.length > 0
             wrapMode: Text.Wrap
