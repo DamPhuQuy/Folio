@@ -1,7 +1,7 @@
 #include "sheet/writingsheet.h"
 #include "sheet/preview.h"
-#include "page/codec.h"
-#include "page/paper.h"
+#include "page/format/codec.h"
+#include "page/paper/paper.h"
 #include "sharing/export.h"
 
 #include <QClipboard>

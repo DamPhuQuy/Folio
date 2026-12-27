@@ -1,5 +1,5 @@
 #include "playback/replay.h"
-#include "page/paint.h"
+#include "page/objects/paint.h"
 #include "canvas/adaptive.h"
 
 #include <QPainter>

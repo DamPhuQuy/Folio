@@ -2,7 +2,7 @@
 #include "document/document.h"
 #include "document/names.h"
 #include "library/storage.h"
-#include "page/paper.h"
+#include "page/paper/paper.h"
 
 #include <QDirListing>
 #include <QTemporaryDir>

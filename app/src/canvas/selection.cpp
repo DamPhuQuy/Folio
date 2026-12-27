@@ -1,6 +1,6 @@
 #include "canvas/canvas.h"
 #include "canvas/base_layer.h"
-#include "page/selection.h"
+#include "page/editing/selection.h"
 
 #include <algorithm>
 #include <utility>

@@ -1,6 +1,6 @@
-#include "page/codec.h"
-#include "page/objects.h"
-#include "page/selection.h"
+#include "page/format/codec.h"
+#include "page/objects/objects.h"
+#include "page/editing/selection.h"
 
 #include <QBuffer>
 #include <QtTest>

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "page/history.h"
+#include "page/editing/history.h"
 #include "page/page.h"
 
 #include <QCursor>

@@ -1,5 +1,5 @@
 #include "surface.h"
-#include "page/paper.h"
+#include "page/paper/paper.h"
 
 #include <cmath>
 #include <QtTest>

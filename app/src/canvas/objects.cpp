@@ -1,7 +1,7 @@
 #include "canvas/canvas.h"
 #include "page/limits.h"
-#include "page/objects.h"
-#include "page/paper.h"
+#include "page/objects/objects.h"
+#include "page/paper/paper.h"
 
 #include <QBuffer>
 #include <QClipboard>

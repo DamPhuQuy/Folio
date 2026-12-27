@@ -10,9 +10,10 @@ target_include_directories(folio_strokes PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(folio_strokes PUBLIC Qt6::Gui)
 
 add_library(folio_page STATIC
-    page/history.cpp page/objects.cpp page/selection.cpp page/paint.cpp
-    page/paper.cpp page/paper_edit.cpp
-    page/codec.cpp page/metadata.cpp page/png.cpp page/vectors.cpp)
+    page/editing/history.cpp page/editing/selection.cpp
+    page/objects/objects.cpp page/objects/paint.cpp
+    page/paper/paper.cpp page/paper/paper_edit.cpp
+    page/format/codec.cpp page/format/metadata.cpp page/format/png.cpp page/format/vectors.cpp)
 target_link_libraries(folio_page PUBLIC folio_strokes PRIVATE ZLIB::ZLIB)
 
 add_library(folio_document STATIC

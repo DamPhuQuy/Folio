@@ -1,8 +1,8 @@
 #include "sheet/writingsheet.h"
 #include "library/catalog.h"
 #include "library/pages.h"
-#include "page/paper.h"
-#include "page/codec.h"
+#include "page/paper/paper.h"
+#include "page/format/codec.h"
 
 WritingSheet::WritingSheet(QQuickItem *parent) : Canvas(parent)
 {

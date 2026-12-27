@@ -1,7 +1,7 @@
 #include "document/database.h"
-#include "page/objects_p.h"
-#include "page/paper.h"
-#include "page/png.h"
+#include "page/objects/objects_p.h"
+#include "page/paper/paper.h"
+#include "page/format/png.h"
 
 #include <QJsonDocument>
 #include <QPainter>

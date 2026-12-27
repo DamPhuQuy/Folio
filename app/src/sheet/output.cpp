@@ -1,6 +1,6 @@
 #include "sheet/writingsheet.h"
 #include "library/catalog.h"
-#include "page/codec.h"
+#include "page/format/codec.h"
 #include "playback/replay.h"
 #include "replay/recording.h"
 #include "sharing/exchange.h"

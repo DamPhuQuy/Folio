@@ -10,7 +10,7 @@ draft ready for input. The smoke test uses a temporary file.
 The [C++ build](../app/src/CMakeLists.txt) defines seven static libraries.
 They use Qt Core and Gui types and can run independently of Qt Quick.
 Headers live beside their implementations. Local includes start at
-`app/src`, as in `#include "page/codec.h"`.
+`app/src`, as in `#include "page/format/codec.h"`.
 
 | Module | Responsibility | CMake target |
 | --- | --- | --- |

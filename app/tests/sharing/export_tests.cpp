@@ -1,8 +1,8 @@
 #include "sharing/batch.h"
-#include "page/png.h"
+#include "page/format/png.h"
 #include "sharing/export.h"
-#include "page/objects.h"
-#include "page/paper.h"
+#include "page/objects/objects.h"
+#include "page/paper/paper.h"
 
 #include <QBuffer>
 #include <QTemporaryDir>

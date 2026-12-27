@@ -1,7 +1,7 @@
-#include "page/paper.h"
-#include "page/codec.h"
+#include "page/paper/paper.h"
+#include "page/format/codec.h"
 #include "page/limits.h"
-#include "page/png.h"
+#include "page/format/png.h"
 
 #include <utility>
 

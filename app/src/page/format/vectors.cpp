@@ -1,5 +1,5 @@
-#include "page/vectors.h"
-#include "page/objects_p.h"
+#include "page/format/vectors.h"
+#include "page/objects/objects_p.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>

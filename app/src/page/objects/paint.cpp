@@ -1,4 +1,4 @@
-#include "page/paint.h"
+#include "page/objects/paint.h"
 
 void paintObjects(QPainter &painter, const QMap<int, Stroke> &strokes, QRectF clip)
 {

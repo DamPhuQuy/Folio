@@ -103,7 +103,7 @@ qua mọi lần lưu, gồm các bản trung gian.
 | Tổng PNG trung bình (MiB) | 41,87 | 44,37 |
 | RSS đỉnh (MiB) | 578,7 và 540,8 | 568,9 và 578,0 |
 
-CPU trung bình giảm 10,0%. [Điều chỉnh nén PNG](../../app/src/page/codec.cpp)
+CPU trung bình giảm 10,0%. [Điều chỉnh nén PNG](../../app/src/page/format/codec.cpp)
 giữ nguyên chất lượng ảnh và giữ mức nén cũ khi ít dư địa dung lượng.
 Đổi lại, tổng PNG tăng 6,0% ở bài này. Vẫn lưu định kỳ khi viết liên tục
 theo Q19. Hai lượt chưa đủ để kết luận RSS thay đổi ở nhóm này. Không

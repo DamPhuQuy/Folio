@@ -1,6 +1,6 @@
 #include "sheet/exporter.h"
 #include "sheet/writingsheet.h"
-#include "page/paper.h"
+#include "page/paper/paper.h"
 
 #include <QFileDialog>
 #include <QFileSystemModel>

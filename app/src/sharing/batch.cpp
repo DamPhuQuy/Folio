@@ -1,6 +1,6 @@
 #include "sharing/batch.h"
 #include "document/names.h"
-#include "page/paper.h"
+#include "page/paper/paper.h"
 
 #include <QBuffer>
 #include <QDir>

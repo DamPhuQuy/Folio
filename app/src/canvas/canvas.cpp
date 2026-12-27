@@ -1,7 +1,7 @@
 #include "canvas/canvas.h"
 #include "canvas/base_layer.h"
 #include "canvas/laser_trail.h"
-#include "page/paper.h"
+#include "page/paper/paper.h"
 
 #include <QGuiApplication>
 #include <QQuickWindow>

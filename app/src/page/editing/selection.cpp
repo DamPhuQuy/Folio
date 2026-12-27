@@ -1,5 +1,5 @@
-#include "page/selection.h"
-#include "page/objects_p.h"
+#include "page/editing/selection.h"
+#include "page/objects/objects_p.h"
 
 #include <algorithm>
 #include <cmath>

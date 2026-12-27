@@ -1,6 +1,6 @@
 #include "sharing/export.h"
-#include "page/paint.h"
-#include "page/paper.h"
+#include "page/objects/paint.h"
+#include "page/paper/paper.h"
 #include "sharing/save_file.h"
 
 #include <QPainter>

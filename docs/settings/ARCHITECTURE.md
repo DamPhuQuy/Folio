@@ -79,11 +79,11 @@ Ghi theme mới dưới ID mới rồi thay `settings.json` **sau cùng** để 
 
 ## Giấy và khả năng đọc lại · Q08, Q19, Q35
 
-Truyền mặc định khi tạo nháp, tạo tệp từ thư mục và tạo trang thay thế khi tài liệu trống. Giữ thiết lập của nháp chưa viết khi đổi tab. [Thêm trang](../../app/src/sheet/document_pages.cpp) kế thừa giấy trừ khi chọn luôn dùng mặc định hoặc trang nguồn là ảnh nhập. Nhân bản mang theo cả nội dung. Nền ảnh tùy chỉnh dùng ảnh đã nhúng, không ghi đường dẫn nguồn. Giữ [kiểm tra cắt nội dung và khóa nền](../../app/src/page/paper_edit.cpp).
+Truyền mặc định khi tạo nháp, tạo tệp từ thư mục và tạo trang thay thế khi tài liệu trống. Giữ thiết lập của nháp chưa viết khi đổi tab. [Thêm trang](../../app/src/sheet/document_pages.cpp) kế thừa giấy trừ khi chọn luôn dùng mặc định hoặc trang nguồn là ảnh nhập. Nhân bản mang theo cả nội dung. Nền ảnh tùy chỉnh dùng ảnh đã nhúng, không ghi đường dẫn nguồn. Giữ [kiểm tra cắt nội dung và khóa nền](../../app/src/page/paper/paper_edit.cpp).
 
 Nền giấy trắng hoặc kẻ dòng ở độ phân giải đầy đủ dùng bảng bốn màu cho nền, dòng kẻ, lề và giao điểm. Trước khi vẽ trực tiếp lên ảnh, chuyển sang định dạng mà QPainter hỗ trợ. Khi chỉ hiển thị hoặc dùng làm ảnh nguồn thì giữ bảng màu.
 
-Giữ cách đọc giấy cũ có thuộc tính rỗng trong [paper.cpp](../../app/src/page/paper.cpp). Ưu tiên các mẫu khoảng cách sẵn có. Nếu cần khoảng cách khác, lưu giá trị cụ thể và đưa trường đó vào danh sách được giữ khi [chia sẻ bản chỉnh sửa](../../app/src/sharing/batch.cpp). Phải kiểm chứng nền tương thích hoặc cơ chế từ chối sửa ở bộ đọc cũ trước khi cho ghi giá trị mới. Bộ đọc bỏ qua trường lạ có thể dựng sai dòng kẻ. Không nâng lược đồ tài liệu chỉ để lưu Settings.
+Giữ cách đọc giấy cũ có thuộc tính rỗng trong [paper.cpp](../../app/src/page/paper/paper.cpp). Ưu tiên các mẫu khoảng cách sẵn có. Nếu cần khoảng cách khác, lưu giá trị cụ thể và đưa trường đó vào danh sách được giữ khi [chia sẻ bản chỉnh sửa](../../app/src/sharing/batch.cpp). Phải kiểm chứng nền tương thích hoặc cơ chế từ chối sửa ở bộ đọc cũ trước khi cho ghi giá trị mới. Bộ đọc bỏ qua trường lạ có thể dựng sai dòng kẻ. Không nâng lược đồ tài liệu chỉ để lưu Settings.
 
 ## Phiên làm việc và tác vụ nền · Q13, Q28, Q37–Q38, Q47–Q48
 

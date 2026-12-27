@@ -1,7 +1,7 @@
-#include "page/codec.h"
-#include "page/objects.h"
-#include "page/paper.h"
-#include "page/png.h"
+#include "page/format/codec.h"
+#include "page/objects/objects.h"
+#include "page/paper/paper.h"
+#include "page/format/png.h"
 
 #include <QBuffer>
 #include <QPainter>

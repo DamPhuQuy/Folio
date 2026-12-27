@@ -1,6 +1,6 @@
 #include "replay/recording.h"
-#include "page/codec.h"
-#include "page/paint.h"
+#include "page/format/codec.h"
+#include "page/objects/paint.h"
 
 #include <QPainter>
 #include <QtEndian>

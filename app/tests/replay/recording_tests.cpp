@@ -1,5 +1,5 @@
 #include "replay/recording.h"
-#include "page/objects.h"
+#include "page/objects/objects.h"
 
 #include <QtTest>
 

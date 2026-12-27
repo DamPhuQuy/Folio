@@ -5,9 +5,9 @@
 #include "document/names.h"
 #include "library/library.h"
 #include "sharing/exchange.h"
-#include "page/codec.h"
-#include "page/paper.h"
-#include "page/png.h"
+#include "page/format/codec.h"
+#include "page/paper/paper.h"
+#include "page/format/png.h"
 
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>

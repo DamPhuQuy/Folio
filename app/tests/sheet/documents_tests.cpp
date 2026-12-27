@@ -1,5 +1,5 @@
 #include "sheet/writingsheet.h"
-#include "page/paper.h"
+#include "page/paper/paper.h"
 #include "sheet/preview.h"
 #include <QScopeGuard>
 #include <QSettings>

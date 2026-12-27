@@ -1,6 +1,6 @@
 #include "sheet/writingsheet.h"
 #include "sheet/preview.h"
-#include "page/paper.h"
+#include "page/paper/paper.h"
 
 #include <QFileInfo>
 #include <QJsonDocument>

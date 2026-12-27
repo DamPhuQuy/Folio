@@ -1,6 +1,6 @@
 #include "sharing/export.h"
-#include "page/objects.h"
-#include "page/paper.h"
+#include "page/objects/objects.h"
+#include "page/paper/paper.h"
 #include "library/catalog.h"
 #include "library/page_store.h"
 #include "sharing/save_file.h"

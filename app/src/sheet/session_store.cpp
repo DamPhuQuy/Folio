@@ -1,7 +1,7 @@
 #include "sheet/writingsheet.h"
 #include "sheet/preview.h"
-#include "page/paper.h"
-#include "page/png.h"
+#include "page/paper/paper.h"
+#include "page/format/png.h"
 
 #include <QDir>
 #include <QJsonArray>

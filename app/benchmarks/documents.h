@@ -1,6 +1,6 @@
 #pragma once
 
-#include "page/paper.h"
+#include "page/paper/paper.h"
 #include "sharing/batch.h"
 #include "workspace/backup.h"
 

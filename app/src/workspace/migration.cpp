@@ -4,11 +4,11 @@
 #include "library/index.h"
 #include "library/page_store.h"
 #include "library/storage.h"
-#include "page/codec.h"
-#include "page/objects.h"
-#include "page/paper.h"
-#include "page/png.h"
-#include "page/vectors.h"
+#include "page/format/codec.h"
+#include "page/objects/objects.h"
+#include "page/paper/paper.h"
+#include "page/format/png.h"
+#include "page/format/vectors.h"
 #include "sharing/exchange.h"
 
 #include <QDir>
