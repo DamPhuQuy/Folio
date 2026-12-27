@@ -22,52 +22,71 @@
 #include <sys/resource.h>
 #endif
 
+#include "settings.h"
+
 using Clock = std::chrono::steady_clock;
 using Milliseconds = std::chrono::duration<double, std::milli>;
 
-struct Benchmark {
+struct Benchmark : QObject {
     QPointingDevice pen{QStringLiteral("Benchmark pen"), 42, QInputDevice::DeviceType::Stylus,
                         QPointingDevice::PointerType::Pen,
                         QInputDevice::Capability::Position | QInputDevice::Capability::Pressure, 1, 1};
     std::vector<Clock::time_point> received, submitted;
-    size_t synced = 0;
     bool passed = true;
     QQuickWindow *host = nullptr;
     WritingSheet *ui = nullptr;
-    size_t nextPress = 0;
-    bool tracing = false;
-    std::array<Clock::time_point, 5> phases{};
+    bool nextPage = false;
+    using Phases = std::array<Clock::time_point, 5>;
+    struct Frame {
+        size_t end;
+        Phases phases;
+        Clock::time_point update, animated, begin;
+    };
+    Frame rendering{};
+    Clock::time_point updateRequest, afterAnimation;
+    Clock::duration longestDispatch{};
+    std::vector<Frame> trace;
     Clock::time_point dispatched, saved, savedBeforePress;
+
+    bool eventFilter(QObject *, QEvent *event) override
+    {
+        if (event->type() == QEvent::UpdateRequest)
+            updateRequest = Clock::now();
+        return false;
+    }
 
     void attach(QQuickWindow &window)
     {
         host = &window;
         window.setFlag(Qt::WindowDoesNotAcceptFocus);
+        window.installEventFilter(this);
+        QObject::connect(&window, &QQuickWindow::afterAnimating, &window, [this] {
+            afterAnimation = Clock::now();
+        });
+        QObject::connect(&window, &QQuickWindow::beforeFrameBegin, &window, [this] {
+            rendering.begin = Clock::now();
+        }, Qt::DirectConnection);
         // Qt blocks the GUI thread during sync. Later inputs belong to a subsequent frame.
         QObject::connect(&window, &QQuickWindow::beforeSynchronizing, &window, [this] {
-            synced = received.size();
-            if (nextPress && synced >= nextPress) {
-                nextPress = 0;
-                tracing = true;
-                phases[0] = Clock::now();
-            }
+            rendering.phases[0] = Clock::now();
+            rendering.end = received.size();
+            rendering.update = updateRequest;
+            rendering.animated = afterAnimation;
         }, Qt::DirectConnection);
-        if (ui) {
-            size_t i = 1;
-            for (auto signal : {&QQuickWindow::afterSynchronizing, &QQuickWindow::beforeRendering,
-                                &QQuickWindow::beforeRenderPassRecording, &QQuickWindow::afterRendering}) {
-                QObject::connect(&window, signal, &window, [this, i] {
-                    if (tracing)
-                        phases[i] = Clock::now();
-                }, Qt::DirectConnection);
-                ++i;
-            }
+        size_t i = 1;
+        for (auto signal : {&QQuickWindow::afterSynchronizing, &QQuickWindow::beforeRendering,
+                            &QQuickWindow::beforeRenderPassRecording, &QQuickWindow::afterRendering}) {
+            QObject::connect(&window, signal, &window, [this, i] {
+                rendering.phases[i] = Clock::now();
+            }, Qt::DirectConnection);
+            ++i;
         }
         QObject::connect(&window, &QQuickWindow::frameSwapped, &window, [this] {
-            tracing = false;
             // Timestamp on the render thread, then record one latency per input on the GUI thread.
-            QMetaObject::invokeMethod(host, [this, n = synced, at = Clock::now()] {
-                submitted.resize(n, at);
+            QMetaObject::invokeMethod(host, [this, frame = rendering, at = Clock::now()] {
+                if (frame.end > submitted.size())
+                    trace.push_back(frame);
+                submitted.resize(frame.end, at);
             }, Qt::QueuedConnection);
         }, Qt::DirectConnection);
         window.show();
@@ -81,23 +100,24 @@ struct Benchmark {
         const double wave = std::sin(2 * std::numbers::pi * t * waves);
         const double x = 40 + (stroke % columns + 0.9 * t) * 1200 / columns;
         const double row = y + 20 * (stroke / columns) + (columns == 1 ? 60 : 8) * wave;
-        const auto pos = ui ? ui->mapToScene({x * ui->width() / 1280, row * 0.7})
+        const auto offset = nextPage && !index ? ui->height() + 16 / ui->scale() : 0.;
+        const auto pos = ui ? ui->mapToScene({x * ui->width() / 1280, row * 0.7 + offset})
                             : QPointF(x * window.width() / 1280, row * window.height() / 900);
         const auto type = index ? QEvent::TabletMove : QEvent::TabletPress;
         const double pressure = 0.2 + 0.75 * std::sin(std::numbers::pi * t);
         QTabletEvent event(type, &pen, pos, window.mapToGlobal(pos), pressure, 0, 0, 0, 0, 0,
                            Qt::NoModifier, index ? Qt::NoButton : Qt::LeftButton, Qt::LeftButton);
         event.ignore();
-        if (ui && !index) {
-            nextPress = received.size() + 1;
+        if (ui && !index)
             savedBeforePress = saved;
-        }
         received.push_back(Clock::now());
         event.setTimestamp(std::chrono::duration_cast<std::chrono::milliseconds>(
                                received.back().time_since_epoch()).count());
         QCoreApplication::sendEvent(&window, &event);
+        const auto sent = Clock::now();
+        longestDispatch = std::max(longestDispatch, sent - received.back());
         if (ui && !index)
-            dispatched = Clock::now();
+            dispatched = sent;
         if (!event.isAccepted() || index != points - 1)
             return event.isAccepted();
 
@@ -113,13 +133,21 @@ struct Benchmark {
     {
         std::vector<double> latency;
         double maxGap = 0;
+        Clock::duration maxInterval{};
+        size_t worst = first;
         int frames = 0;
         auto previous = received[first];
         for (size_t i = first; i < received.size(); ++i) {
+            if (i != first)
+                maxInterval = std::max(maxInterval, received[i] - received[i - 1]);
             latency.push_back(Milliseconds(submitted[i] - received[i]).count());
             if (submitted[i] != previous) {
                 ++frames;
-                maxGap = std::max(maxGap, Milliseconds(submitted[i] - previous).count());
+                const auto gap = Milliseconds(submitted[i] - previous).count();
+                if (gap > maxGap) {
+                    maxGap = gap;
+                    worst = i;
+                }
                 previous = submitted[i];
             }
         }
@@ -132,8 +160,35 @@ struct Benchmark {
         qInfo("%-12s inputs=%zu frames=%d first_press=%.3f first_move=%.3f p99=%.3f "
               "max=%.3f max_gap=%.3f %s", name, n, frames, press, move, p99,
               latency.back(), maxGap, ok ? "PASS" : "FAIL");
+        qInfo("  sample_span=%.3f max_input_interval=%.3f longest_dispatch=%.3f DPR=%.2f",
+              Milliseconds(received.back() - received[first]).count(), Milliseconds(maxInterval).count(),
+              Milliseconds(longestDispatch).count(), host->devicePixelRatio());
         passed &= ok;
+        const auto stage = [&](size_t sample) {
+            return std::ranges::find_if(trace, [sample](const Frame &frame) { return frame.end > sample; });
+        };
+        const auto contact = stage(first), peak = stage(worst);
+        if (contact == trace.end() || peak == trace.end()) {
+            qCritical("Missing frame trace");
+            passed = false;
+            return;
+        }
+        if (!ok || maxGap > 33.3) {
+            const auto &[sync, ready, render, pass, done] = peak->phases;
+            const auto sinceInput = [&](Clock::time_point time) {
+                return time < received[worst] ? -1. : Milliseconds(time - received[worst]).count();
+            };
+            qInfo("  samples_in_frame=%zu to_update=%.3f to_animated=%.3f to_begin=%.3f",
+                  peak->end - worst, sinceInput(peak->update),
+                  sinceInput(peak->animated), sinceInput(peak->begin));
+            qInfo("  gap_sample=%zu input_interval=%.3f to_sync=%.3f sync=%.3f prepare=%.3f render=%.3f swap=%.3f",
+                  worst - first + 1, worst == first ? 0. : Milliseconds(received[worst] - received[worst - 1]).count(),
+                  Milliseconds(sync - received[worst]).count(), Milliseconds(ready - sync).count(),
+                  Milliseconds(pass - ready).count(), Milliseconds(done - pass).count(),
+                  Milliseconds(submitted[worst] - done).count());
+        }
         if (ui) {
+            const auto &phases = contact->phases;
             const auto &[sync, ready, render, pass, done] = phases;
             if (!std::ranges::is_sorted(phases) || sync < received[first] || done > submitted[first]) {
                 qCritical("Missing render stage for first contact");
@@ -153,6 +208,8 @@ struct Benchmark {
 
     bool write(const char *name, int strokes, int points, int columns, int y, bool seed = false)
     {
+        trace.clear();
+        longestDispatch = {};
         const auto first = received.size();
         const int count = strokes * points;
         received.reserve(first + count);
@@ -280,6 +337,59 @@ struct Benchmark {
         return passed;
     }
 
+    bool dense(const QTemporaryDir &folder)
+    {
+        const auto path = folder.filePath("Dense.folio");
+        {
+            Page page = blankPage();
+            for (int i = 0; i < 5000; ++i) {
+                auto &stroke = page.strokes[(i + 1) * Page::idStride];
+                stroke.samples.reserve(200);
+                for (int j = 0; j < 200; ++j) {
+                    const auto t = j / 199.;
+                    stroke.appendExact({30 + i % 20 * 40 + 33 * t,
+                        140 + i / 20 % 50 * 18 + 5 * std::sin(t * 2 * std::numbers::pi)}, .9, .5);
+                }
+            }
+            Document::File file;
+            QString reason;
+            if (!Document::create(file, path, page, reason) || !Document::insert(file, 1, blankPage(), reason)) {
+                qCritical() << reason;
+                return false;
+            }
+        }
+        auto *view = host->findChild<QQuickItem *>("pageView");
+        if (!ui->openDocument(path) || !view || !view->setProperty("zoom", .5))
+            return false;
+        Measurements::settle(700);
+        if (!checkRenderer())
+            return false;
+        qsizetype nextStrokes = 0;
+        for (const auto tool : {Canvas::Pen, Canvas::Highlighter}) {
+            ui->setTool(tool);
+            qInfo() << "Dense tool" << tool;
+            for (int pause : {65, 1000, 2000, 5000}) {
+                for (bool cross : {false, true}) {
+                    if (!ui->goTo(0) || !write(nullptr, 1, 1, 1, 100))
+                        return false;
+                    Measurements::settle(pause);
+                    const auto label = QByteArray(cross ? "next-" : "same-") + QByteArray::number(pause);
+                    qInfo() << "Before contact, modified" << ui->modified() << "saving" << ui->saving();
+                    nextPage = cross;
+                    const auto before = cross ? nextStrokes : ui->sheet().strokes.size();
+                    if (!write(label.constData(), 1, 100, 1, 100) || ui->pageIndex() != int(cross)
+                        || ui->sheet().strokes.size() != before + 1)
+                        return false;
+                    if (cross)
+                        ++nextStrokes;
+                    nextPage = false;
+                    memory("dense");
+                }
+            }
+        }
+        return ui->save() && passed;
+    }
+
     bool resumeUi(Clock::time_point started)
     {
         QTemporaryDir temp;
@@ -292,9 +402,48 @@ struct Benchmark {
             return false;
         }
         window->setFlag(Qt::WindowTransparentForInput);
-        attach(*window);
         const auto args = QCoreApplication::arguments();
+        if (args.contains("--fixed")) {
+            window->setMinimumSize({1180, 800});
+            window->setMaximumSize({1180, 800});
+            window->resize(1180, 800);
+        }
+        const auto presetIndex = args.indexOf("--preset");
+        if (presetIndex >= 0 && !Measurements::preset(window, args.value(presetIndex + 1)))
+            return false;
+        attach(*window);
         const bool standalone = args.contains("--resume-documents") || args.contains("--documents");
+        if (presetIndex >= 0 && args.value(presetIndex + 1) == "custom-max") {
+            ui->setTool(Canvas::Highlighter);
+            ui->setWidthMm(20.);
+            if (ui->widthMm() != 20.)
+                return false;
+        }
+        if (args.contains("--dense"))
+            return temp.isValid() && dense(temp);
+        if (args.contains("--settings") || args.contains("--settings-baseline")) {
+            QList<double> times;
+            if (!shown("startup", started, 1000, times) || !checkRenderer())
+                return false;
+            for (auto tool : {Canvas::Calligraphy, Canvas::Pen, Canvas::Highlighter}) {
+                ui->setTool(tool);
+                if (!write(nullptr, 1, 50, 1, 360) || !ui->save())
+                    return false;
+                Measurements::settle(250);
+                const auto cpu = Measurements::cpuMs();
+                if (!write("settings-ink", 1, 400, 1, 500))
+                    return false;
+                const auto end = Measurements::cpuMs();
+                if (cpu < 0 || end <= cpu)
+                    return false;
+                qInfo("settings tool=%d cpu_ms=%.3f", int(tool), end - cpu);
+                if (!ui->save())
+                    return false;
+            }
+            const auto before = ui->sheet().strokes.size();
+            return Measurements::dialogs(window, pen, args.contains("--settings-baseline")) &&
+                   before == ui->sheet().strokes.size() && !ui->modified() && passed;
+        }
         BackgroundJobs jobs;
         if (standalone) {
             QList<double> times;
@@ -500,7 +649,7 @@ int main(int argc, char **argv)
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, storage.path());
     Canvas::configureSurface();
     const auto args = app.arguments();
-    const bool ui = args.contains("--resume-ui") || args.contains("--resume-documents") || args.contains("--documents");
+    const bool ui = args.contains("--dense") || args.contains("--settings") || args.contains("--settings-baseline") || args.contains("--resume-ui") || args.contains("--resume-documents") || args.contains("--documents");
     const bool passed = ui ? Benchmark().resumeUi(started) : Benchmark().run();
 #ifdef Q_OS_LINUX
     rusage usage{};
