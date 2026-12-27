@@ -58,7 +58,7 @@ void Canvas::itemChange(ItemChange change, const ItemChangeData &data)
     }
 }
 
-void Canvas::loadPage(Page page)
+void Canvas::loadPage(Page page, bool preserveIds)
 {
     baseLayer->cacheTimer.stop();
     cancel();
@@ -67,7 +67,7 @@ void Canvas::loadPage(Page page)
         setGuide(NoGuide, {});
     delete std::exchange(laser, nullptr);
     history = {};
-    if (page.strokes.size() >= cacheThreshold) {
+    if (!preserveIds && page.strokes.size() >= cacheThreshold) {
         QMap<int, Stroke> spaced;
         int id = 0;
         for (auto &stroke : page.strokes) {
@@ -112,6 +112,7 @@ void Canvas::apply(const PageEdit &edit, bool reverse)
     }
     for (auto it = replacements.cbegin(); it != replacements.cend(); ++it) {
         current.strokes.insert(it.key(), *it);
+        nextId = qMax(nextId, it.key());
         invalidate(it.key());
     }
     update();
@@ -122,34 +123,30 @@ void Canvas::commit(PageEdit edit)
     if (!edit.paper && edit.before.isEmpty() && edit.after.isEmpty())
         return;
     scheduleCache();
-    const auto saved = history.commit(std::move(edit));
-    emit editApplied(saved.before, saved.after);
+    record(edit);
+    emit editApplied(edit.before, edit.after);
+    emit historyChanged();
+    emit edited();
+}
+
+void Canvas::replayEdit(const PageEdit &edit, bool reverse)
+{
+    cancel();
+    clearSelection();
+    apply(edit, reverse);
+    emit editApplied(reverse ? edit.after : edit.before, reverse ? edit.before : edit.after);
     emit historyChanged();
     emit edited();
 }
 
 void Canvas::undo()
 {
-    cancel();
-    clearSelection();
-    if (!canUndo())
-        return;
-    const auto edit = history.undo();
-    apply(edit, true);
-    emit editApplied(edit.after, edit.before);
-    emit historyChanged();
-    emit edited();
+    if (canUndo())
+        replayEdit(history.undo(), true);
 }
 
 void Canvas::redo()
 {
-    cancel();
-    clearSelection();
-    if (!canRedo())
-        return;
-    const auto edit = history.redo();
-    apply(edit, false);
-    emit editApplied(edit.before, edit.after);
-    emit historyChanged();
-    emit edited();
+    if (canRedo())
+        replayEdit(history.redo(), false);
 }

@@ -34,6 +34,8 @@ void Canvas::putObject(int id, Stroke stroke)
 
 QString Canvas::putText(int id, QPointF point, const QJsonObject &style)
 {
+    if (!editable())
+        return "This document is read-only.";
     if (writing() || (id && !current.strokes.value(id).isText()))
         return "This text is no longer available.";
     auto entry = id ? current.strokes.value(id).object : QJsonObject{{"color", inkColor().name()}};
@@ -79,6 +81,8 @@ static QString readPicture(const QUrl &file, QImage &image, QByteArray &format)
 
 QString Canvas::setPaper(const QJsonObject &paper, const QUrl &file)
 {
+    if (!editable())
+        return "This document is read-only.";
     if (writing())
         return "Finish the current stroke before changing the paper.";
     if (paper == current.paper && (paper["template"] != "custom" || file.isEmpty()))
@@ -105,6 +109,8 @@ QString Canvas::setPaper(const QJsonObject &paper, const QUrl &file)
 
 QString Canvas::insertPicture(const QUrl &file, QPointF center)
 {
+    if (!editable())
+        return "This document is read-only.";
     if (writing())
         return "Finish the current stroke before inserting a picture.";
     QImage image;

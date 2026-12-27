@@ -57,13 +57,13 @@ public:
     Q_INVOKABLE QString resizeSelection(qreal factor);
     Q_INVOKABLE void clearSelection();
     Q_INVOKABLE void deleteSelection();
-    bool canUndo() const { return history.canUndo(); }
-    bool canRedo() const { return history.canRedo(); }
-    Q_INVOKABLE void undo();
-    Q_INVOKABLE void redo();
+    virtual bool canUndo() const { return history.canUndo(); }
+    virtual bool canRedo() const { return history.canRedo(); }
+    Q_INVOKABLE virtual void undo();
+    Q_INVOKABLE virtual void redo();
     QSizeF pixelDensity() const;
     const Page &sheet() const { return current; }
-    void loadPage(Page page);
+    void loadPage(Page page, bool preserveIds = false);
 
 signals:
     void pixelDensityChanged();
@@ -85,6 +85,9 @@ protected:
     void setMetadata(QByteArray metadata) { current.metadata = std::move(metadata); emit recordingChanged(); }
     bool writing() const { return active != None; }
     void finishStroke();
+    virtual bool editable() const { return true; }
+    virtual void record(const PageEdit &edit) { history.commit(edit); }
+    void replayEdit(const PageEdit &edit, bool reverse);
     void itemChange(ItemChange change, const ItemChangeData &data) override;
     bool eventFilter(QObject *watched, QEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;

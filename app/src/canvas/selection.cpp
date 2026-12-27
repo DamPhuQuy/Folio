@@ -7,6 +7,8 @@
 
 QString Canvas::resizeSelection(qreal factor)
 {
+    if (!editable())
+        return "This document is read-only.";
     if (!hasSelection() || writing())
         return {};
     PageEdit edit;
@@ -132,6 +134,8 @@ void Canvas::finishSelection(QPointF point)
 
 void Canvas::deleteSelection()
 {
+    if (!editable())
+        return;
     if (!hasSelection() || writing())
         return;
     PageEdit edit;
