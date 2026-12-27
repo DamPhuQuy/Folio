@@ -261,6 +261,7 @@ zero pressure should leave the line where the last contact ended.
 ctest --test-dir out/app -C Release --output-on-failure
 ./out/app/ink-tests
 ./out/app/ink-benchmark
+./out/app/ink-benchmark --resume-ui
 ```
 
 CTest runs offscreen and skips the GPU pixel comparisons. Run `ink-tests` in a
@@ -271,7 +272,17 @@ On Linux the last line reports total CPU time across all benchmark threads
 and peak resident memory (RSS) for the process. Compare Release builds on
 the same machine with the same rendering backend and display scale.
 
-The benchmark uses a temporary native library with autosave and session
+Use `--resume-ui` to measure the full writing window with a temporary library.
+Calligraphy, Pen and Highlighter each repeat the same gesture after pauses of
+1, 2, 2 and 1 seconds. Each pause follows an edit. The test records the time
+since autosave completed (`saved_ago`, or −1 while pending). It checks each
+first press against 33.3 ms separately from the stroke percentile.
+`to_sync` includes dispatch. The remaining columns measure synchronization,
+time to rendering, preparation of the render pass, recording and submission.
+Prefer an active desktop session. Qt's offscreen OpenGL backend can defer
+work across frames, so record its results separately.
+
+The default benchmark uses a temporary native library with autosave and session
 replay capture enabled. It measures
 a long highlighter stroke alongside the pen and resume checks. It sends
 synthetic stylus contacts at a nominal 200 Hz. It sends a

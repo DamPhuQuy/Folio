@@ -3,12 +3,14 @@
 
 #include <QEventLoop>
 #include <QGuiApplication>
+#include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QScreen>
 #include <QTabletEvent>
 #include <QTimer>
 #include <QTemporaryDir>
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <numbers>
@@ -27,20 +29,41 @@ struct Benchmark {
     std::vector<Clock::time_point> received, submitted;
     size_t synced = 0;
     bool passed = true;
-    QQuickWindow window;
+    QQuickWindow *host = nullptr;
+    WritingSheet *ui = nullptr;
+    size_t nextPress = 0;
+    bool tracing = false;
+    std::array<Clock::time_point, 5> phases{};
+    Clock::time_point dispatched, saved, savedBeforePress;
 
-    Benchmark()
+    void attach(QQuickWindow &window)
     {
-        window.resize(1280, 900);
+        host = &window;
         window.setFlag(Qt::WindowDoesNotAcceptFocus);
-        window.setTitle(QStringLiteral("Folio ink benchmark"));
         // Qt blocks the GUI thread during sync. Later inputs belong to a subsequent frame.
         QObject::connect(&window, &QQuickWindow::beforeSynchronizing, &window, [this] {
             synced = received.size();
+            if (nextPress && synced >= nextPress) {
+                nextPress = 0;
+                tracing = true;
+                phases[0] = Clock::now();
+            }
         }, Qt::DirectConnection);
+        if (ui) {
+            size_t i = 1;
+            for (auto signal : {&QQuickWindow::afterSynchronizing, &QQuickWindow::beforeRendering,
+                                &QQuickWindow::beforeRenderPassRecording, &QQuickWindow::afterRendering}) {
+                QObject::connect(&window, signal, &window, [this, i] {
+                    if (tracing)
+                        phases[i] = Clock::now();
+                }, Qt::DirectConnection);
+                ++i;
+            }
+        }
         QObject::connect(&window, &QQuickWindow::frameSwapped, &window, [this] {
+            tracing = false;
             // Timestamp on the render thread, then record one latency per input on the GUI thread.
-            QMetaObject::invokeMethod(&window, [this, n = synced, at = Clock::now()] {
+            QMetaObject::invokeMethod(host, [this, n = synced, at = Clock::now()] {
                 submitted.resize(n, at);
             }, Qt::QueuedConnection);
         }, Qt::DirectConnection);
@@ -49,21 +72,29 @@ struct Benchmark {
 
     bool sample(int stroke, int index, int points, int columns, int y)
     {
+        auto &window = *host;
         const double t = points == 1 ? 0.5 : double(index) / (points - 1);
         const int waves = columns == 1 ? std::max(20, points / 20) : 1;
         const double wave = std::sin(2 * std::numbers::pi * t * waves);
         const double x = 40 + (stroke % columns + 0.9 * t) * 1200 / columns;
         const double row = y + 20 * (stroke / columns) + (columns == 1 ? 60 : 8) * wave;
-        const QPointF pos(x * window.width() / 1280, row * window.height() / 900);
+        const auto pos = ui ? ui->mapToScene({x * ui->width() / 1280, row * 0.7})
+                            : QPointF(x * window.width() / 1280, row * window.height() / 900);
         const auto type = index ? QEvent::TabletMove : QEvent::TabletPress;
         const double pressure = 0.2 + 0.75 * std::sin(std::numbers::pi * t);
         QTabletEvent event(type, &pen, pos, window.mapToGlobal(pos), pressure, 0, 0, 0, 0, 0,
                            Qt::NoModifier, index ? Qt::NoButton : Qt::LeftButton, Qt::LeftButton);
         event.ignore();
+        if (ui && !index) {
+            nextPress = received.size() + 1;
+            savedBeforePress = saved;
+        }
         received.push_back(Clock::now());
         event.setTimestamp(std::chrono::duration_cast<std::chrono::milliseconds>(
                                received.back().time_since_epoch()).count());
         QCoreApplication::sendEvent(&window, &event);
+        if (ui && !index)
+            dispatched = Clock::now();
         if (!event.isAccepted() || index != points - 1)
             return event.isAccepted();
 
@@ -93,11 +124,28 @@ struct Benchmark {
         std::sort(latency.begin(), latency.end());
         const size_t n = latency.size();
         const double p99 = latency[n - n / 100 - 1];
-        const bool ok = frames && p99 <= 33.3 && maxGap <= 50;
+        // A single stalled press can fall outside the percentile of a whole stroke.
+        const bool ok = frames && p99 <= 33.3 && maxGap <= 50 && (!ui || press <= 33.3);
         qInfo("%-12s inputs=%zu frames=%d first_press=%.3f first_move=%.3f p99=%.3f "
               "max=%.3f max_gap=%.3f %s", name, n, frames, press, move, p99,
               latency.back(), maxGap, ok ? "PASS" : "FAIL");
         passed &= ok;
+        if (ui) {
+            const auto &[sync, ready, render, pass, done] = phases;
+            if (!std::ranges::is_sorted(phases) || sync < received[first] || done > submitted[first]) {
+                qCritical("Missing render stage for first contact");
+                passed = false;
+                return;
+            }
+            const double age = savedBeforePress == Clock::time_point{} ? -1
+                               : Milliseconds(received[first] - savedBeforePress).count();
+            qInfo("  saved_ago=%.3f dispatch=%.3f to_sync=%.3f sync=%.3f to_render=%.3f "
+                  "prepare=%.3f render=%.3f swap=%.3f", age,
+                  Milliseconds(dispatched - received[first]).count(), Milliseconds(sync - received[first]).count(),
+                  Milliseconds(ready - sync).count(), Milliseconds(render - ready).count(),
+                  Milliseconds(pass - render).count(), Milliseconds(done - pass).count(),
+                  Milliseconds(submitted[first] - done).count());
+        }
     }
 
     bool write(const char *name, int strokes, int points, int columns, int y, bool seed = false)
@@ -136,22 +184,83 @@ struct Benchmark {
         return true;
     }
 
-    bool run()
+    bool checkRenderer() const
     {
-        {
-            Canvas warmup(window.contentItem());
-            warmup.setSize(window.size());
-            if (!write(nullptr, 1, 100, 1, 400))
-                return false;
-        }
-        const auto api = window.rendererInterface()->graphicsApi();
-        qInfo() << "Qt Quick API" << api << window.size() << "screen Hz" << window.screen()->refreshRate();
+        const auto api = host->rendererInterface()->graphicsApi();
+        qInfo() << QGuiApplication::platformName() << "Qt Quick API" << api << host->size()
+                << "DPR" << host->devicePixelRatio() << "screen Hz" << host->screen()->refreshRate();
         if (!QSGRendererInterface::isApiRhiBased(api) || api == QSGRendererInterface::Null) {
             qCritical("A GPU rendering backend is required");
             return false;
         }
         qInfo("200 Hz nominal, times in ms from dispatch to frameSwapped (queued for presentation). "
               "60 Hz targets: p99 <= 33.3, max gap <= 50.");
+        return true;
+    }
+
+    bool resumeUi()
+    {
+        QTemporaryDir temp;
+        QQmlApplicationEngine engine;
+        engine.setInitialProperties({{"visible", false}});
+        engine.loadFromModule("Folio", "Main");
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0));
+        if (!window || !(ui = window->findChild<WritingSheet *>("ink"))) {
+            qCritical("Cannot find the main writing sheet");
+            return false;
+        }
+        window->setFlag(Qt::WindowTransparentForInput);
+        attach(*window);
+        if (!write(nullptr, 1, 240, 1, 290) || !checkRenderer())
+            return false;
+        if (!temp.isValid() || !ui->createLibrary(QUrl::fromLocalFile(temp.path()), "Benchmark")) {
+            qCritical() << "Cannot create a temporary library" << ui->error();
+            return false;
+        }
+        QObject::connect(ui, &WritingSheet::statusChanged, window, [this] {
+            saved = ui->modified() ? Clock::time_point{} : Clock::now();
+        });
+        qInfo("UI first_press target <= 33.3 ms. saved_ago is ms since autosave completed "
+              "(-1 if pending). to_sync includes dispatch.");
+        for (auto tool : {Canvas::Calligraphy, Canvas::Pen, Canvas::Highlighter}) {
+            ui->setTool(tool);
+            qInfo() << "Tool" << tool;
+            // Every measured pause follows an edit, including the first one for each tool.
+            if (!write(nullptr, 1, 100, 1, 500))
+                return false;
+            for (int ms : {1000, 2000, 2000, 1000}) {
+                QEventLoop pause;
+                QTimer::singleShot(ms, Qt::PreciseTimer, &pause, &QEventLoop::quit);
+                pause.exec();
+                const auto before = ui->sheet().strokes.size();
+                if (!ui->error().isEmpty() || !write(ms == 1000 ? "ui-1s" : "ui-2s", 1, 100, 1, 500)
+                    || ui->sheet().strokes.size() != before + 1) {
+                    qCritical() << "Failed to resume writing" << ui->error();
+                    return false;
+                }
+            }
+        }
+        if (!ui->save()) {
+            qCritical() << ui->error();
+            return false;
+        }
+        return passed;
+    }
+
+    bool run()
+    {
+        QQuickWindow window;
+        window.resize(1280, 900);
+        window.setTitle(QStringLiteral("Folio ink benchmark"));
+        attach(window);
+        {
+            Canvas warmup(window.contentItem());
+            warmup.setSize(window.size());
+            if (!write(nullptr, 1, 100, 1, 400))
+                return false;
+        }
+        if (!checkRenderer())
+            return false;
         enum Scenario { Long, Short, Resume, Highlight, Dense };
         QTemporaryDir temp;
         for (int seed : {0, 1000}) {
@@ -272,7 +381,7 @@ int main(int argc, char **argv)
 {
     QGuiApplication app(argc, argv);
     Canvas::configureSurface();
-    const bool passed = Benchmark().run();
+    const bool passed = app.arguments().contains("--resume-ui") ? Benchmark().resumeUi() : Benchmark().run();
 #ifdef Q_OS_LINUX
     rusage usage{};
     if (getrusage(RUSAGE_SELF, &usage) == 0) {
