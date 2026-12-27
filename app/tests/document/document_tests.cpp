@@ -87,6 +87,37 @@ private slots:
         QCOMPARE(sqlite3_auto_extension(reinterpret_cast<void (*)()>(observe)), SQLITE_OK);
     }
 
+    void portableV1()
+    {
+        // Every desktop reads the same bytes prepared on Linux. Only edit the temporary copy.
+        const auto source = QFINDTESTDATA("portable-v1.folio");
+        QTemporaryDir dir;
+        const auto path = dir.filePath("Tài liệu.folio");
+        QVERIFY(QFile::copy(source, path));
+        File file;
+        QString error;
+        QVERIFY2(Document::open(file, path, error), qPrintable(error));
+        QCOMPARE(file.pages.size(), 2);
+        const auto order = file.pages;
+        Page page;
+        QVERIFY2(load(file, 0, page, error), qPrintable(error));
+        QCOMPARE(page.strokes[40].object["txt"].toString(), "Tiếng Việt");
+        QCOMPARE(page.strokes[66].picture.pixelColor(0, 0), QColor(Qt::red));
+        QCOMPARE(page.strokes[8].samples.at(1).pressure, 0.75);
+        const auto replay = replayData(page.metadata).toByteArray();
+        QVERIFY(replay.startsWith("GIF89a"));
+        QVERIFY(load(file, 1, page, error));
+        QVERIFY(page.strokes.isEmpty());
+        page.strokes[8].appendExact({70, 20}, 2.25, 0.5);
+        QVERIFY2(save(file, 1, page, error), qPrintable(error));
+        QVERIFY(Document::open(file, path, error));
+        QCOMPARE(file.pages, order);
+        QVERIFY(load(file, 1, page, error));
+        QCOMPARE(page.strokes[8].samples.first().radius, 2.25);
+        QVERIFY(load(file, 0, page, error));
+        QCOMPARE(replayData(page.metadata), QByteArrayView(replay));
+    }
+
     void roundTrip()
     {
         QTemporaryDir dir;
