@@ -18,13 +18,17 @@ class Canvas : public QQuickItem {
     Q_OBJECT
     QML_NAMED_ELEMENT(InkCanvas)
     Q_PROPERTY(int tool READ tool WRITE setTool NOTIFY toolChanged)
+    Q_PROPERTY(bool writing READ writing NOTIFY writingChanged)
+    Q_PROPERTY(bool adaptivePaper READ adaptivePaper WRITE setAdaptivePaper NOTIFY adaptivePaperChanged)
+    Q_PROPERTY(QVariantMap writingOptions READ writingOptions WRITE setWritingOptions NOTIFY writingOptionsChanged)
+    Q_PROPERTY(QStringList quickColors READ quickColors NOTIFY quickColorsChanged)
     Q_PROPERTY(QSizeF pixelDensity READ pixelDensity NOTIFY pixelDensityChanged)
     Q_PROPERTY(int guide READ guide NOTIFY guideChanged)
     Q_PROPERTY(qreal widthMm READ widthMm WRITE setWidthMm NOTIFY widthChangedMm)
     Q_PROPERTY(QColor inkColor READ inkColor WRITE setInkColor NOTIFY inkColorChanged)
     Q_PROPERTY(QRectF selectionRect READ selectionRect NOTIFY selectionChanged)
-    Q_PROPERTY(bool lassoMode MEMBER lassoMode NOTIFY lassoModeChanged)
-    Q_PROPERTY(bool segmentEraser MEMBER segmentEraser NOTIFY segmentEraserChanged)
+    Q_PROPERTY(bool lassoMode MEMBER lassoMode WRITE setLassoMode NOTIFY lassoModeChanged)
+    Q_PROPERTY(bool segmentEraser MEMBER segmentEraser WRITE setSegmentEraser NOTIFY segmentEraserChanged)
     Q_PROPERTY(QList<QPointF> lassoPoints READ lassoPoints NOTIFY selectionChanged)
     Q_PROPERTY(bool hasSelection READ hasSelection NOTIFY selectionChanged)
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY historyChanged)
@@ -34,7 +38,7 @@ public:
     enum Tool { Calligraphy, Pen, Eraser, Highlighter, Select, Line, Arrow, Rectangle, Ellipse, Text, Laser };
     Q_ENUM(Tool)
     struct Presets {
-        qreal widths[Select + 1] = {0.6, 0.6, 0.6, 4.0, 0.6};
+        qreal widths[Select + 1] = {0.6, 0.6, 4.0, 4.0, 0.6};
         QColor colors[Select + 1] = {{}, {}, {}, QColor(0xff, 0xe6, 0x00), {}};
     };
     enum Guide { NoGuide, Ruler, Protractor };
@@ -42,6 +46,17 @@ public:
 
     explicit Canvas(QQuickItem *parent = nullptr);
     static void configureSurface();
+    bool writing() const { return active != None; }
+    bool adaptivePaper() const { return adaptive; }
+    void setAdaptivePaper(bool enabled);
+    QVariantMap writingOptions() const { return options; }
+    void setWritingOptions(const QVariantMap &values);
+    QStringList quickColors() const;
+    void setSegmentEraser(bool enabled);
+    void setLassoMode(bool enabled);
+    Q_INVOKABLE void applyTools(const QVariantMap &values);
+    Q_INVOKABLE QVariantMap toolState() const;
+    Q_INVOKABLE void clearTrial();
     int tool() const { return selected; }
     void setTool(int tool);
     int guide() const;
@@ -70,6 +85,11 @@ public:
     void loadPage(Page page, bool storedIds = false);
 
 signals:
+    void writingChanged();
+    void adaptivePaperChanged();
+    void writingOptionsChanged();
+    void quickColorsChanged();
+    void toolsEdited();
     void pixelDensityChanged();
     void toolChanged();
     void guideChanged();
@@ -87,7 +107,6 @@ signals:
 
 protected:
     void setMetadata(QByteArray metadata) { current.metadata = std::move(metadata); emit recordingChanged(); }
-    bool writing() const { return active != None; }
     void finishStroke();
     Presets presets;
     virtual bool editable() const { return true; }
@@ -104,7 +123,6 @@ protected:
     QSGNode *updatePaintNode(QSGNode *old, UpdatePaintNodeData *) override;
 
 private:
-    static constexpr qreal eraserRadius = 8;
     static constexpr int cacheThreshold = 128;
     static constexpr int idStride = Page::idStride;
 
@@ -123,6 +141,10 @@ private:
 
     void rebuildCursors();
     void updateCursor();
+    void changeToolField(QString key, QVariant value);
+    void applyDeferred();
+    static QString toolKey(Tool tool);
+    Tool nextTool() const;
     void setInput(Input source);
     void begin(Input source, QPointF point, qreal pressure, quint64 timestamp, bool eraserTip = false);
     void move(QPointF point, qreal pressure, quint64 timestamp);
@@ -148,8 +170,29 @@ private:
     bool moving = false;
     bool erasing = false, segmentEraser = false;
     Input active = None;
-    QCursor tipCursor, eraserCursor;
+    struct CursorStyle {
+        QString style;
+        QColor color;
+        qreal radius = 0, dpr = 0;
+        int line = 0;
+        bool contrast = false;
+        bool operator==(const CursorStyle &) const = default;
+    };
+    struct ToolCursor {
+        CursorStyle style;
+        QCursor image;
+        bool hover = true, contact = true;
+    };
+    ToolCursor mouseCursor, penCursor, eraserCursor;
+    bool tabletHover = false, eraserHover = false;
+    QVariantMap options, deferredTools;
+    std::optional<QVariantMap> deferredOptions;
+    std::optional<bool> deferredAdaptive;
+    bool deferredEdit = false, adaptive = false, darkPaper = false;
+    PenProfile profiles[Highlighter + 1];
+    qreal highlighterOpacity = 0.24;
     QPointer<const QPointingDevice> stylus;
+    QMetaObject::Connection stylusLost;
     bool hasPressure = false;
     QPointF previous;
     qreal previousPressure = 0;

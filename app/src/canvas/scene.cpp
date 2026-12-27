@@ -1,4 +1,5 @@
 #include "canvas/base_layer.h"
+#include "canvas/adaptive.h"
 #include "canvas/page_node.h"
 #include "canvas/stencil.h"
 
@@ -66,11 +67,32 @@ void Canvas::invalidate(int id)
 
 void Canvas::refreshPaper()
 {
+    darkPaper = Adaptive::darkPaper(current);
     baseLayer->replaced = true;
+    if (adaptive) {
+        replaced = true;
+        update();
+    }
     const auto size = current.documentSize();
     setImplicitSize(size.width() * pageScale, size.height() * pageScale);
     refreshLayer();
     baseLayer->update();
+}
+
+void Canvas::setAdaptivePaper(bool enabled)
+{
+    if (writing()) {
+        deferredAdaptive = enabled;
+        return;
+    }
+    if (adaptive == enabled)
+        return;
+    adaptive = enabled;
+    replaced = baseLayer->replaced = true;
+    rebuildCursors();
+    baseLayer->update();
+    update();
+    emit adaptivePaperChanged();
 }
 
 void Canvas::scheduleCache()
@@ -121,6 +143,7 @@ QSGNode *Canvas::syncPage(QSGNode *old, bool behind)
     }
 
     auto *&paper = root->paper;
+    const bool adapt = adaptive && Adaptive::allowed(current);
     if (behind && !current.background.isNull() &&
         (!paper || paper->texture()->textureSize().width() < baseLayer->paperWidth)) {
         auto image = current.background;
@@ -129,6 +152,8 @@ QSGNode *Canvas::syncPage(QSGNode *old, bool behind)
             if (!preview.isNull())
                 image = preview;
         }
+        if (adapt)
+            image = Adaptive::paper(current, std::move(image));
         auto *texture = window()->createTextureFromImage(image, QQuickWindow::TextureHasMipmaps);
         if (paper) {
             paper->setTexture(texture);
@@ -161,7 +186,10 @@ QSGNode *Canvas::syncPage(QSGNode *old, bool behind)
         const bool live = !behind && id == nextId && writing() && !erasing && !(stencil && stencil->dragging())
                           && (selected == Pen || selected == Calligraphy || selected == Highlighter);
         auto *node = root->stroke(stroke->layer(), id, live && selected != Highlighter);
-        node->sync(*stroke, window(), boundingRect(), live);
+        if (adapt)
+            node->sync(Adaptive::ink(*stroke), window(), boundingRect(), live);
+        else
+            node->sync(*stroke, window(), boundingRect(), live);
     }
     changed.clear();
     if (moving) {

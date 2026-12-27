@@ -1,4 +1,5 @@
 #include "surface.h"
+#include "page/paper.h"
 
 #include <cmath>
 #include <QtTest>
@@ -35,6 +36,37 @@ private slots:
         }
     }
 
+    void automaticInkUsesThePaperUnderTheGrid()
+    {
+        Surface s;
+        s.canvas.setWritingOptions({{"mouseCalligraphyStyle", "dot"}});
+        Page page;
+        page.paper = {{"template", "graph"}, {"bg", "#000000"}};
+        page.background = paperImage(page.paper, {480, 480});
+        QVERIFY(!page.background.isNull());
+        s.canvas.loadPage(page);
+        QCOMPARE(s.canvas.inkColor(), QColor(Qt::white));
+        const auto cursor = s.canvas.cursor().pixmap().toImage();
+        QVERIFY(cursor.pixelColor(cursor.rect().center()).lightness() > 160);
+        s.stroke({20, 40}, {80, 60});
+        QCOMPARE(s.canvas.sheet().strokes.last().color, QColor(Qt::white));
+
+        page.paper["bg"] = "#0000ff";
+        page.background = paperImage(page.paper, {480, 480});
+        s.canvas.loadPage(page);
+        QCOMPARE(s.canvas.inkColor(), QColor(Qt::white));
+        s.canvas.setInkColor(Qt::red);
+        s.canvas.setAdaptivePaper(true);
+        QCOMPARE(s.canvas.inkColor(), QColor(Qt::red));
+
+        // A flattened import may still have metadata for its previous template.
+        page.flattened = true;
+        page.background.fill(Qt::white);
+        s.canvas.loadPage(page);
+        s.canvas.applyTools({{"calligraphyColor", "auto"}});
+        QCOMPARE(s.canvas.inkColor(), QColor("#172f49"));
+    }
+
     void directTabletContactAfterLeavingToolbar()
     {
         Surface s;
@@ -64,6 +96,8 @@ private slots:
             QCoreApplication::sendEvent(&s.window, &press);
             QCOMPARE(s.canvas.sheet().strokes.size(), 1);
         }
+        QVERIFY(!s.canvas.writing());
+        QVERIFY(s.canvas.canUndo());
         s.stroke({80, 60}, {100, 65});
         QCOMPARE(s.canvas.sheet().strokes.size(), 2);
         s.canvas.undo();
@@ -201,7 +235,7 @@ private slots:
         QCOMPARE(s.canvas.sheet().strokes.last().samples.first().radius, penRadius(0.6, true, 0.5));
     }
 
-    void calligraphyRespectsWidthChangedAfterContact()
+    void calligraphyDefersWidthUntilNextContact()
     {
         Surface s;
         s.canvas.setWidthMm(2);
@@ -210,7 +244,10 @@ private slots:
         s.tablet(QEvent::TabletMove, {80, 70}, 1);
         s.tablet(QEvent::TabletRelease, {80, 70}, 0);
         for (const auto &sample : s.canvas.sheet().strokes.last().samples)
-            QCOMPARE(sample.radius, 0.4);
+            QCOMPARE(sample.radius, 4.);
+        s.tablet(QEvent::TabletPress, {80, 90}, 1);
+        s.tablet(QEvent::TabletRelease, {80, 90}, 0);
+        QCOMPARE(s.canvas.sheet().strokes.last().samples.first().radius, 0.4);
     }
 
     void calligraphyChangesWidthOnTheFirstReturnSample()
@@ -234,13 +271,13 @@ private slots:
         Surface s;
         QCOMPARE(s.canvas.tool(), 0);
         s.canvas.setWidthMm(0);
-        QCOMPARE(s.canvas.widthMm(), 0.2);
-        s.canvas.setWidthMm(3);
-        QCOMPARE(s.canvas.widthMm(), 2.0);
+        QCOMPARE(s.canvas.widthMm(), 0.1);
+        s.canvas.setWidthMm(5);
+        QCOMPARE(s.canvas.widthMm(), 4.0);
         s.canvas.setTool(1);
         QCOMPARE(s.canvas.widthMm(), 0.6);
         s.canvas.setTool(0);
-        QCOMPARE(s.canvas.widthMm(), 2.0);
+        QCOMPARE(s.canvas.widthMm(), 4.0);
     }
 
     void toolsRememberColorAndWidth()
@@ -253,8 +290,8 @@ private slots:
         s.canvas.setInkColor(Qt::green);
         s.stroke({20, 50}, {220, 50});
         const auto highlight = s.canvas.sheet().strokes.last();
-        QCOMPARE(highlight.samples.first().radius, 24.);
-        QCOMPARE(highlight.samples.last().radius, 24.);
+        QCOMPARE(highlight.samples.first().radius, 40.);
+        QCOMPARE(highlight.samples.last().radius, 40.);
         QCOMPARE(highlight.color.green(), 255);
         QVERIFY(std::abs(highlight.color.alphaF() - 0.24) < 0.001);
         s.canvas.setTool(Canvas::Pen);
@@ -264,7 +301,119 @@ private slots:
         QCOMPARE(s.canvas.widthMm(), 0.6);
         s.canvas.setTool(Canvas::Highlighter);
         QCOMPARE(s.canvas.inkColor(), QColor(Qt::green));
-        QCOMPARE(s.canvas.widthMm(), 12.);
+        QCOMPARE(s.canvas.widthMm(), 20.);
+    }
+
+    void settingsWaitForReleaseWithoutInterruptingTheStroke()
+    {
+        Surface s;
+        QSignalSpy changed(&s.canvas, &Canvas::writingChanged);
+        QSignalSpy manual(&s.canvas, &Canvas::toolsEdited);
+        s.canvas.applyTools({{"defaultTool", int(Canvas::Pen)}, {"penColor", "#007744"}, {"penWidth", 1.}});
+        QCOMPARE(manual.size(), 0);
+        s.tablet(QEvent::TabletPress, {20, 40}, 0.5, 100);
+        s.canvas.setTool(Canvas::Highlighter);
+        s.canvas.setWidthMm(6);
+        s.canvas.setWritingOptions({{"highlighterOpacity", 80}, {"highlighterQuick2", "#00cccc"}});
+        s.canvas.setAdaptivePaper(true);
+        QVERIFY(s.canvas.writing());
+        QVERIFY(!s.canvas.adaptivePaper());
+        QCOMPARE(s.canvas.tool(), int(Canvas::Pen));
+        s.tablet(QEvent::TabletMove, {80, 40}, 1, 105);
+        s.tablet(QEvent::TabletRelease, {80, 40}, 0);
+        QCOMPARE(changed.size(), 2);
+        QCOMPARE(manual.size(), 1);
+        QVERIFY(s.canvas.adaptivePaper());
+        QCOMPARE(s.canvas.tool(), int(Canvas::Highlighter));
+        QCOMPARE(s.canvas.widthMm(), 6.);
+        QCOMPARE(s.canvas.quickColors().at(1), "#00cccc");
+        QCOMPARE(s.canvas.sheet().strokes.size(), 1);
+        QCOMPARE(s.canvas.sheet().strokes.first().color, QColor("#007744"));
+        QCOMPARE(s.canvas.sheet().strokes.first().samples.last().radius, 2.);
+        s.stroke({20, 60}, {80, 60});
+        QCOMPARE(s.canvas.sheet().strokes.last().color.alpha(), 204);
+        s.canvas.undo();
+        QCOMPARE(s.canvas.sheet().strokes.size(), 1);
+        const auto state = s.canvas.toolState();
+        s.canvas.clearTrial();
+        QVERIFY(s.canvas.sheet().strokes.isEmpty());
+        QVERIFY(!s.canvas.canUndo() && !s.canvas.canRedo());
+        s.canvas.setTool(Canvas::Pen);
+        s.canvas.setInkColor(Qt::blue);
+        s.canvas.applyTools(state);
+        QCOMPARE(s.canvas.toolState(), state);
+    }
+
+    void pressureAndPresetsArePerPen()
+    {
+        Surface s;
+        s.canvas.setTool(Canvas::Pen);
+        s.canvas.setWritingOptions({{"penPreset", "responsive"}, {"penPressure", true}, {"penCurve", "soft"},
+                                    {"highlighterPreset", "smooth"}, {"calligraphyPreset", "custom"},
+                                    {"calligraphySmoothing", 0}});
+        const auto draw = [&] {
+            s.tablet(QEvent::TabletPress, {20, 40}, 0.5, 100);
+            s.tablet(QEvent::TabletMove, {80, 40}, 0.5, 105);
+            const auto tip = s.canvas.sheet().strokes.last().samples.last();
+            s.tablet(QEvent::TabletRelease, {80, 40}, 0);
+            return tip;
+        };
+        const auto tip = draw();
+        QCOMPARE(tip.point.x(), 78.);
+        QCOMPARE(tip.radius, penRadius(0.6, true, 0.75));
+        QCOMPARE(tip.pressure, 0.5);
+        s.canvas.setTool(Canvas::Highlighter);
+        QCOMPARE(draw().point.x(), 74.);
+        s.canvas.setTool(Canvas::Calligraphy);
+        QCOMPARE(draw().point.x(), 80.);
+        s.canvas.setWritingOptions({});
+        QCOMPARE(draw().point.x(), 76.);
+    }
+
+    void customCursorIsIndependentOfErasingArea()
+    {
+        Surface s;
+        s.stroke({30, 100}, {300, 100});
+        s.canvas.setTool(Canvas::Eraser);
+        s.canvas.setWidthMm(1.);
+        s.canvas.setWritingOptions({{"stylusEraserStyle", "ring"}, {"stylusEraserSize", 64},
+                                    {"stylusEraserContact", false}, {"mouseEraserStyle", "hidden"}});
+        s.tablet(QEvent::TabletMove, {90, 110}, 0);
+        const auto hover = s.canvas.cursor();
+        QVERIFY(hover.hotSpot().x() >= 32);
+        s.tablet(QEvent::TabletPress, {90, 110}, 0.5);
+        QCOMPARE(s.canvas.cursor().shape(), Qt::BlankCursor);
+        s.tablet(QEvent::TabletRelease, {90, 110}, 0);
+        QCOMPARE(s.canvas.cursor(), hover);
+        QCOMPARE(s.canvas.sheet().strokes.size(), 1);
+        s.canvas.setWidthMm(30.);
+        s.stroke({90, 110}, {100, 110});
+        QVERIFY(s.canvas.sheet().strokes.isEmpty());
+        s.canvas.undo();
+        QCOMPARE(s.canvas.sheet().strokes.size(), 1);
+    }
+
+    void unrelatedChangesReuseCursorAndColors()
+    {
+        Surface s;
+        QVariantMap options{{"mouseCalligraphyStyle", "dot"}, {"mouseCalligraphyColor", "#ff00ff"}};
+        s.canvas.setWritingOptions(options);
+        const auto dot = s.canvas.cursor().pixmap();
+        const auto image = dot.toImage();
+        QCOMPARE(image.pixelColor(image.rect().center()), QColor("#ff00ff"));
+        QSignalSpy palette(&s.canvas, &Canvas::quickColorsChanged);
+        options["lastTools"] = s.canvas.toolState();
+        s.canvas.setWritingOptions(options);
+        QCOMPARE(s.canvas.cursor().pixmap().cacheKey(), dot.cacheKey());
+        QCOMPARE(palette.size(), 0);
+        options["calligraphyQuick1"] = "#abcabc";
+        s.canvas.setWritingOptions(options);
+        QCOMPARE(palette.size(), 1);
+        QCOMPARE(s.canvas.quickColors().first(), "#abcabc");
+        QCOMPARE(s.canvas.cursor().pixmap().cacheKey(), dot.cacheKey());
+        s.canvas.setWritingOptions({});
+        QCOMPARE(s.canvas.quickColors().first(), "#172f49");
+        QVERIFY(s.canvas.cursor().pixmap().cacheKey() != dot.cacheKey());
     }
 
     void hoverAfterLostReleaseEndsTheStroke()

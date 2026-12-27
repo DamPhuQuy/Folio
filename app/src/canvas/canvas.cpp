@@ -25,6 +25,7 @@ Canvas::Canvas(QQuickItem *parent) : QQuickItem(parent), baseLayer(new BaseLayer
     setAcceptedMouseButtons(Qt::LeftButton);
     setKeepMouseGrab(true);
     connect(this, &Canvas::widthChangedMm, this, &Canvas::rebuildCursors);
+    connect(this, &Canvas::inkColorChanged, this, &Canvas::rebuildCursors);
     connect(this, &QQuickItem::scaleChanged, this, &Canvas::rebuildCursors);
     rebuildCursors();
     connect(this, &QQuickItem::widthChanged, this, &Canvas::refreshLayer);

@@ -2,9 +2,6 @@
 #include "canvas/laser_trail.h"
 #include "canvas/stencil.h"
 
-#include <QPainter>
-#include <QPixmap>
-#include <QQuickWindow>
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -18,9 +15,8 @@ int Canvas::guide() const
 
 void Canvas::setGuide(int kind, QPointF center)
 {
-    if (kind < NoGuide || kind > Protractor)
+    if (kind < NoGuide || kind > Protractor || writing())
         return;
-    cancel();
     delete std::exchange(stencil, nullptr);
     if (kind != NoGuide)
         stencil = new Stencil(this, kind == Ruler, center);
@@ -33,87 +29,142 @@ void Canvas::turnGuide(int degrees)
         stencil->turn(stencil->rotation() + degrees);
 }
 
-void Canvas::rebuildCursors()
+QString Canvas::toolKey(Tool tool)
 {
-    const auto dpr = window() ? window()->effectiveDevicePixelRatio() : 1.0;
-    const auto ring = [dpr](qreal radius, QColor color) {
-        const int hot = qCeil(radius) + 2;
-        const int side = qRound((2 * hot + 1) * dpr);
-        QPixmap image(side, side);
-        image.setDevicePixelRatio(dpr);
-        image.fill(Qt::transparent);
-        QPainter painter(&image);
-        painter.setRenderHint(QPainter::Antialiasing);
-        const QPointF center(hot + 0.5, hot + 0.5);
-        painter.setPen(Qt::white);
-        painter.drawEllipse(center, radius + 1, radius + 1);
-        painter.setPen(color);
-        painter.drawEllipse(center, radius, radius);
-        painter.end();
-        return QCursor(image, hot, hot);
-    };
-    const auto radius = penRadius(widthMm(), false, 1) * scale();
-    tipCursor = ring(std::max(4.0, radius), QColor(0x17, 0x2f, 0x49));
-    eraserCursor = ring(eraserRadius * scale(), QColor(0xb3, 0x35, 0x35));
-    updateCursor();
+    switch (tool) {
+    case Calligraphy: return QStringLiteral("calligraphy");
+    case Eraser: return QStringLiteral("eraser");
+    case Highlighter: return QStringLiteral("highlighter");
+    default: return QStringLiteral("pen");
+    }
 }
 
-void Canvas::updateCursor()
+Canvas::Tool Canvas::nextTool() const
 {
-    if (selected == Eraser || (active == Tablet && erasing))
-        setCursor(eraserCursor);
-    else if (selected == Calligraphy || selected == Pen)
-        setCursor(active == Tablet ? QCursor(Qt::BlankCursor) : tipCursor);
-    else if (selected == Highlighter)
-        setCursor(tipCursor);
-    else if (selected == Text)
-        setCursor(Qt::IBeamCursor);
-    else
-        setCursor(selected == Select ? Qt::ArrowCursor : Qt::CrossCursor);
+    return deferredTools.isEmpty() ? selected : Tool(deferredTools.value("defaultTool", int(selected)).toInt());
 }
 
 void Canvas::setTool(int tool)
 {
-    if (tool < Calligraphy || tool > Laser || tool == selected)
-        return;
-    cancel();
-    clearSelection();
-    if (stencil && tool != Calligraphy && tool != Pen && tool != Highlighter)
-        setGuide(NoGuide, {});
-    delete std::exchange(laser, nullptr);
-    selected = static_cast<Tool>(tool);
-    emit toolChanged();
-    emit inkColorChanged();
-    emit widthChangedMm();
+    if (tool >= Calligraphy && tool <= Laser && tool != nextTool())
+        changeToolField("defaultTool", tool);
 }
 
 void Canvas::setWidthMm(qreal mm)
 {
-    if (!std::isfinite(mm) || selected == Eraser || selected == Select || selected == Laser)
+    const auto tool = nextTool();
+    if (!std::isfinite(mm) || tool == Select || tool == Laser || (!writing() && widthMm() == mm))
         return;
-    mm = selected == Highlighter ? std::clamp(mm, 1.0, 12.0) : std::clamp(mm, 0.2, 2.0);
-    if (mm == widthMm())
-        return;
-    presets.widths[preset()] = mm;
-    emit widthChangedMm();
+    changeToolField(toolKey(tool) + "Width", mm);
 }
 
 QColor Canvas::inkColor() const
 {
     if (presets.colors[preset()].isValid())
         return presets.colors[preset()];
-    if (!current.background.isNull() && current.background.pixelColor(0, 0).lightness() < 108)
+    if (darkPaper)
         return Qt::white;
     return QColor(0x17, 0x2f, 0x49);
 }
 
 void Canvas::setInkColor(QColor color)
 {
-    if (selected == Eraser || selected == Select || selected == Laser || !color.isValid())
+    const auto tool = nextTool();
+    if (tool == Eraser || tool == Select || tool == Laser || !color.isValid())
         return;
-    color.setAlpha(255);
-    if (presets.colors[preset()] == color)
+    if (!writing() && presets.colors[preset()] == color)
         return;
-    presets.colors[preset()] = color;
-    emit inkColorChanged();
+    changeToolField(toolKey(tool) + "Color", color.name());
+}
+
+void Canvas::setSegmentEraser(bool enabled)
+{
+    changeToolField("segmentEraser", enabled);
+}
+
+void Canvas::setLassoMode(bool enabled)
+{
+    changeToolField("lassoMode", enabled);
+}
+
+void Canvas::changeToolField(QString key, QVariant value)
+{
+    applyTools({{key, value}});
+    if (writing())
+        deferredEdit = true;
+    else
+        emit toolsEdited();
+}
+
+QVariantMap Canvas::toolState() const
+{
+    QVariantMap values{{"defaultTool", int(selected)}, {"segmentEraser", segmentEraser}, {"lassoMode", lassoMode}};
+    for (const auto tool : {Calligraphy, Pen, Highlighter, Eraser}) {
+        const auto key = toolKey(tool);
+        values.insert(key + "Width", presets.widths[tool]);
+        if (tool != Eraser) {
+            const auto &color = presets.colors[tool];
+            values.insert(key + "Color", color.isValid() ? color.name() : QStringLiteral("auto"));
+        }
+    }
+    return values;
+}
+
+void Canvas::applyTools(const QVariantMap &values)
+{
+    if (values.isEmpty())
+        return;
+    if (writing()) {
+        deferredTools.insert(values);
+        return;
+    }
+
+    const auto old = selected;
+    const auto oldWidth = widthMm();
+    const auto oldEraser = presets.widths[Eraser];
+    const auto oldColor = inkColor();
+    bool valid = false;
+    const int tool = values.value("defaultTool", int(selected)).toInt(&valid);
+    if (valid && tool >= Calligraphy && tool <= Laser && tool != selected) {
+        clearSelection();
+        if (stencil && tool != Calligraphy && tool != Pen && tool != Highlighter)
+            setGuide(NoGuide, {});
+        delete std::exchange(laser, nullptr);
+        selected = Tool(tool);
+    }
+    for (const auto pen : {Calligraphy, Pen, Highlighter, Eraser}) {
+        const auto key = toolKey(pen);
+        bool ok = false;
+        const auto mm = values.value(key + "Width").toDouble(&ok);
+        if (ok && std::isfinite(mm))
+            presets.widths[pen] = pen == Eraser ? std::clamp(mm, 1., 30.)
+                                 : pen == Highlighter ? std::clamp(mm, 1., 20.) : std::clamp(mm, 0.1, 4.);
+        if (pen == Eraser)
+            continue;
+        const auto name = values.value(key + "Color").toString();
+        if (name == "auto")
+            presets.colors[pen] = QColor{};
+        else if (QColor color(name); color.isValid()) {
+            color.setAlpha(255);
+            presets.colors[pen] = color;
+        }
+    }
+    if (values.value("segmentEraser", segmentEraser).toBool() != segmentEraser) {
+        segmentEraser = !segmentEraser;
+        emit segmentEraserChanged();
+    }
+    if (values.value("lassoMode", lassoMode).toBool() != lassoMode) {
+        lassoMode = !lassoMode;
+        emit lassoModeChanged();
+    }
+    if (selected != old) {
+        emit toolChanged();
+        emit quickColorsChanged();
+    }
+    if (selected != old || oldColor != inkColor())
+        emit inkColorChanged();
+    if (selected != old || oldWidth != widthMm())
+        emit widthChangedMm();
+    else if (oldEraser != presets.widths[Eraser])
+        rebuildCursors();
 }

@@ -136,11 +136,11 @@ void Stencil::drag(QPointF point)
     }
 }
 
-void Stencil::draw(Stroke &stroke, QPointF point, qreal width, bool nib, qreal pressure)
+void Stencil::draw(Stroke &stroke, QPointF point, qreal width, bool nib, qreal pressure, const PenProfile &profile)
 {
     const auto append = [&](QPointF p) {
         const auto exact = mapToItem(parentItem(), boundingRect().center() + p);
-        stroke.follow(exact, exact, width, 0, nib, pressure);
+        stroke.follow(exact, exact, width, 0, nib, pressure, profile);
     };
     const auto pos = local(point);
     if (ruler) {

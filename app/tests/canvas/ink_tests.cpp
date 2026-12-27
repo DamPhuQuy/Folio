@@ -1,4 +1,5 @@
 #include "surface.h"
+#include "canvas/adaptive.h"
 #include "canvas/stroke_node.h"
 
 #include <QQmlApplicationEngine>
@@ -26,6 +27,125 @@ private slots:
     void initTestCase()
     {
         Canvas::configureSurface();
+    }
+
+    void adaptiveDisplayLeavesOriginalContentIntact()
+    {
+        Surface s;
+        Page page;
+        page.background = QImage(80, 80, QImage::Format_RGB32);
+        page.background.fill(Qt::white);
+        page.background.setPixelColor(0, 5, QColor("#99aaff"));
+        auto dark = Adaptive::paper(page);
+        QVERIFY(dark.pixelColor(0, 0).lightness() < 60);
+        QVERIFY(dark.pixelColor(0, 5).lightness() > dark.pixelColor(0, 0).lightness());
+        QCOMPARE(page.background.pixelColor(0, 0), QColor(Qt::white));
+        page.flattened = true;
+        QCOMPARE(Adaptive::paper(page), page.background);
+        page.flattened = false;
+        page.paper["template"] = "custom";
+        QCOMPARE(Adaptive::paper(page), page.background);
+        page.paper = {};
+        s.canvas.loadPage(page);
+        const auto color = s.canvas.inkColor();
+        s.stroke({10, 10}, {20, 20});
+        QSignalSpy edits(&s.canvas, &Canvas::edited);
+        s.canvas.setAdaptivePaper(true);
+        QCOMPARE(s.canvas.inkColor(), color);
+        const auto &ink = s.canvas.sheet().strokes.first();
+        QVERIFY(Adaptive::ink(ink).color.lightness() > 155);
+        QCOMPARE(ink.color, color);
+        Stroke object;
+        object.object["data"] = "image";
+        object.picture = page.background;
+        QCOMPARE(Adaptive::ink(object).picture, page.background);
+        Stroke highlight;
+        highlight.color = QColor(255, 230, 0, 61);
+        QCOMPARE(Adaptive::ink(highlight).color, highlight.color);
+        Stroke text;
+        text.object["txt"] = "ữ";
+        text.color = Qt::blue;
+        text.picture = QImage(4, 4, QImage::Format_ARGB32_Premultiplied);
+        text.picture.fill(Qt::blue);
+        text.picture.setPixelColor(0, 0, Qt::transparent);
+        const auto readable = Adaptive::ink(text);
+        QCOMPARE(readable.picture.pixelColor(0, 0).alpha(), 0);
+        QVERIFY(readable.picture.pixelColor(1, 1).lightness() >= 200);
+        QCOMPARE(text.picture.pixelColor(1, 1), QColor(Qt::blue));
+        s.canvas.setAdaptivePaper(false);
+        QCOMPARE(edits.size(), 0);
+        s.canvas.undo();
+        QVERIFY(s.canvas.sheet().strokes.isEmpty());
+    }
+
+    void adaptiveDisplayChangesLiveAndCachedInkTogether()
+    {
+        Surface s;
+        QVERIFY(showForCapture(s.window));
+        if (s.window.rendererInterface()->graphicsApi() == QSGRendererInterface::Software)
+            QSKIP("GPU ink comparison needs a graphics backend");
+        Page page;
+        page.background = QImage(1024, 1024, QImage::Format_RGB32);
+        page.background.fill(Qt::white);
+        Stroke ink;
+        ink.appendExact({30, 90}, 4.);
+        ink.appendExact({180, 90}, 4.);
+        for (int id = 1; id <= 128; ++id)
+            page.strokes.insert(id, ink);
+        s.canvas.loadPage(page);
+        s.canvas.setTool(Canvas::Pen);
+        s.canvas.setWidthMm(2.);
+        const auto pixel = [&](int y) {
+            const auto image = s.window.grabWindow();
+            return image.pixelColor((QPointF(80, y) * image.devicePixelRatio()).toPoint());
+        };
+        QCOMPARE(pixel(90), ink.color);
+        s.canvas.setAdaptivePaper(true);
+        QVERIFY(pixel(60).lightness() < 60);
+        const auto cached = pixel(90);
+        QVERIFY(cached.lightness() > 155);
+        s.tablet(QEvent::TabletPress, {30, 120}, 0.5);
+        s.tablet(QEvent::TabletMove, {180, 120}, 0.5);
+        QCOMPARE(pixel(120), cached);
+        s.canvas.setAdaptivePaper(false);
+        QCOMPARE(pixel(120), cached);
+        s.tablet(QEvent::TabletRelease, {180, 120}, 0);
+        QCOMPARE(pixel(90), ink.color);
+        QCOMPARE(pixel(120), ink.color);
+        QCOMPARE(pixel(60), QColor(Qt::white));
+    }
+
+    void switchingIndexedPaperPreservesColorAndDropsInk()
+    {
+        Surface s;
+        QVERIFY(showForCapture(s.window));
+        if (s.window.rendererInterface()->graphicsApi() == QSGRendererInterface::Software)
+            QSKIP("GPU ink comparison needs a graphics backend");
+        Page page;
+        page.background = QImage(1024, 1024, QImage::Format_Indexed8);
+        page.background.setColorTable({qRgb(255, 255, 255), qRgb(0, 255, 0)});
+        page.background.fill(0);
+        const auto sample = [&] {
+            const auto image = s.window.grabWindow();
+            const auto density = s.canvas.pixelDensity();
+            return image.pixelColor(qRound(70 * density.width()), qRound(90 * density.height()));
+        };
+        auto marked = page;
+        auto &stroke = marked.strokes[8];
+        stroke.color = Qt::red;
+        stroke.appendExact({30, 90}, 5);
+        stroke.appendExact({120, 90}, 5);
+        s.canvas.loadPage(marked);
+        QCOMPARE(sample(), QColor(Qt::red));
+        page.background = page.background.copy();
+        s.canvas.loadPage(page);
+        QCOMPARE(sample(), QColor(Qt::white));
+        page.background.setColor(0, qRgb(0, 0, 255));
+        s.canvas.loadPage(page);
+        QCOMPARE(sample(), QColor(Qt::blue));
+        page.background.fill(1);
+        s.canvas.loadPage(page);
+        QCOMPARE(sample(), QColor(Qt::green));
     }
 
     void paperDetailFollowsZoom()

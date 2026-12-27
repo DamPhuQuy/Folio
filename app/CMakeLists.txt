@@ -41,6 +41,7 @@ qt_add_qml_module(ink STATIC
     QML_FILES ${qml_files}
     RESOURCES resources/folio.png resources/nunito/Nunito.ttf resources/nunito/OFL.txt
     SOURCES
+        src/canvas/writing.cpp src/canvas/cursor.cpp
         src/canvas/canvas.h src/canvas/canvas.cpp
         src/canvas/input.cpp src/canvas/tools.cpp src/canvas/gesture.cpp
         src/canvas/objects.cpp src/canvas/shapes.cpp src/canvas/selection.cpp

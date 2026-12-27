@@ -16,15 +16,26 @@ bool Canvas::eventFilter(QObject *, QEvent *event)
     }
     if (type == QEvent::WindowDeactivate || type == QEvent::Hide)
         cancel();
-    // A disconnected device can disappear without sending a release.
-    if (active == Tablet && !stylus && (type == QEvent::TabletPress || type == QEvent::MouseButtonPress))
-        finish(previous, previousPressure);
+    if (type == QEvent::MouseMove && !writing() && tabletHover) {
+        const auto *mouse = static_cast<QMouseEvent *>(event);
+        if (mouse->source() == Qt::MouseEventNotSynthesized &&
+            mouse->pointingDevice()->type() == QInputDevice::DeviceType::Mouse) {
+            tabletHover = eraserHover = false;
+            updateCursor();
+        }
+    }
     if (type != QEvent::TabletPress && type != QEvent::TabletMove && type != QEvent::TabletRelease)
         return false;
-    if (type != QEvent::TabletPress && active != Tablet)
-        return false;
-
     auto *e = static_cast<QTabletEvent *>(event);
+    if (type != QEvent::TabletPress && active != Tablet) {
+        const bool tip = e->pointerType() == QPointingDevice::PointerType::Eraser;
+        if (type == QEvent::TabletMove && !writing() && (!tabletHover || eraserHover != tip)) {
+            tabletHover = true;
+            eraserHover = tip;
+            updateCursor();
+        }
+        return false;
+    }
     const QPointF point = mapFromScene(e->position());
     const auto p = e->pressure();
     if (active == Tablet && e->pointingDevice() != stylus)
@@ -50,7 +61,14 @@ bool Canvas::eventFilter(QObject *, QEvent *event)
             hover.setTimestamp(e->timestamp());
             QCoreApplication::sendEvent(host, &hover);
         }
-        stylus = e->pointingDevice();
+        if (stylus != e->pointingDevice()) {
+            disconnect(stylusLost);
+            stylus = e->pointingDevice();
+            stylusLost = connect(stylus, &QObject::destroyed, this, [this] {
+                if (active == Tablet && !stylus)
+                    finish(previous, previousPressure);
+            });
+        }
         begin(Tablet, point, pressure, e->timestamp(), e->pointerType() == QPointingDevice::PointerType::Eraser);
     } else if (active != Tablet) {
         return false;

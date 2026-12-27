@@ -4,6 +4,7 @@
 #include <QQuickPaintedItem>
 
 struct Stroke;
+struct PenProfile;
 
 // The guide texture only changes on zoom or rotation. Its transform also
 // maps tablet and mouse samples, so both inputs follow the painted edge.
@@ -17,7 +18,7 @@ public:
     void turn(qreal degrees);
     void press(QPointF point);
     void drag(QPointF point);
-    void draw(Stroke &stroke, QPointF point, qreal width, bool nib, qreal pressure);
+    void draw(Stroke &stroke, QPointF point, qreal width, bool nib, qreal pressure, const PenProfile &profile);
     void paint(QPainter *p) override;
 
 private:

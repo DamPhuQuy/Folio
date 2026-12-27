@@ -9,14 +9,17 @@
 
 void Canvas::setInput(Input source)
 {
-    const auto before = std::exchange(active, source);
+    if (active == source)
+        return;
+    active = source;
     if (source == None) {
         erasing = false;
         if (stencil)
             stencil->release();
+        applyDeferred();
     }
-    if (source == Tablet || before == Tablet)
-        updateCursor();
+    updateCursor();
+    emit writingChanged();
 }
 
 void Canvas::begin(Input source, QPointF point, qreal pressure, quint64 timestamp, bool eraserTip)
@@ -28,6 +31,8 @@ void Canvas::begin(Input source, QPointF point, qreal pressure, quint64 timestam
         clearSelection();
     previous = point;
     erasing = selected == Eraser || eraserTip;
+    tabletHover = source == Tablet;
+    eraserHover = false;
     setInput(source);
     anchor = point;
     if (selected == Laser && !erasing) {
@@ -59,13 +64,14 @@ void Canvas::begin(Input source, QPointF point, qreal pressure, quint64 timestam
         auto &stroke = current.strokes[nextId];
         stroke.color = inkColor();
         if (selected == Highlighter)
-            stroke.color.setAlphaF(0.24);
+            stroke.color.setAlphaF(highlighterOpacity);
     }
     move(point, pressure, timestamp);
 }
 
 void Canvas::eraseTo(QPointF point)
 {
+    const auto eraserRadius = penRadius(presets.widths[Eraser], false, 1);
     PageEdit step;
     int dest = 0;
     for (auto it = current.strokes.cbegin(); it != current.strokes.cend(); ++it) {
@@ -110,7 +116,7 @@ void Canvas::move(QPointF point, qreal pressure, quint64 timestamp)
     } else if (stencil && stencil->dragging()) {
         stencil->drag(point);
     } else if (stencil && stencil->snapping()) {
-        stencil->draw(current.strokes[nextId], point, widthMm(), selected == Calligraphy, pressure);
+        stencil->draw(current.strokes[nextId], point, widthMm(), selected == Calligraphy, pressure, profiles[selected]);
         dirty.insert(nextId);
     } else if (selected == Select) {
         dragSelection(point);
@@ -120,12 +126,13 @@ void Canvas::move(QPointF point, qreal pressure, quint64 timestamp)
         return;
     } else {
         auto &stroke = current.strokes[nextId];
+        const auto &profile = profiles[selected];
         // Pressure reports and tiny tablet jitter must not pin a corner or restart the settling timer.
-        if (active == Tablet && selected == Calligraphy && !stroke.samples.isEmpty() &&
+        if (active == Tablet && profile.pressure.value_or(selected == Calligraphy) && !stroke.samples.isEmpty() &&
             (point - previous).manhattanLength() < 0.1) {
             if (pressure != previousPressure) {
                 const auto tip = stroke.samples.constLast().point;
-                stroke.follow(tip, tip, widthMm(), 0, true, pressure);
+                stroke.follow(tip, tip, widthMm(), 0, selected == Calligraphy, pressure, profile);
                 previousPressure = pressure;
                 dirty.insert(nextId);
                 update();
@@ -134,10 +141,10 @@ void Canvas::move(QPointF point, qreal pressure, quint64 timestamp)
         }
         // Use a nominal 200 Hz interval for events without distinct timestamps.
         const auto elapsed = timestamp > previousTime ? timestamp - previousTime : 5;
-        stroke.follow(previous, point, widthMm(), elapsed, selected == Calligraphy, pressure);
+        stroke.follow(previous, point, widthMm(), elapsed, selected == Calligraphy, pressure, profile);
         previousPressure = pressure;
         if (stroke.samples.constLast().point != point)
-            settleTimer.start(18);
+            settleTimer.start(profile.settleMs);
         else
             settleTimer.stop();
         dirty.insert(nextId);
@@ -184,8 +191,8 @@ void Canvas::finish(QPointF point, qreal pressure, quint64 timestamp)
         return;
     }
     if (selected == Select && !erasing) {
-        setInput(None);
         finishSelection(point);
+        setInput(None);
         return;
     }
     if (erasing) {
@@ -205,20 +212,25 @@ void Canvas::finish(QPointF point, qreal pressure, quint64 timestamp)
             if (point != previous)
                 move(point, pressure, timestamp);
         } else {
-            if (selected == Calligraphy && point != previous)
+            if ((selected == Calligraphy || profiles[selected].pressure.value_or(false)) && point != previous)
                 move(point, pressure, timestamp);
             settleTimer.stop();
             if (point != previous)
                 settleTip(previous);
             settleTip(point);
         }
+        const auto &profile = profiles[selected];
+        if (profile.taperStart || profile.taperEnd) {
+            current.strokes[nextId].taper(profile);
+            rebuild.insert(nextId);
+        }
         pending.after.insert(nextId, current.strokes.value(nextId));
         // Retire the live pen batch or commit the last translucent tiles on lift.
         dirty.insert(nextId);
         update();
     }
-    setInput(None);
     commit(std::exchange(pending, {}));
+    setInput(None);
 }
 
 void Canvas::finishStroke()
