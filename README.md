@@ -7,6 +7,22 @@ stylus or mouse, add text and pictures, and organize notes into folders
 on your computer. You can move a line of handwriting, erase part of a
 stroke or [replay your edits](docs/NATIVE.md#replay).
 
+## Linux x86-64 download
+
+Download the AppImage and its `.sha256` file from the
+[latest release](https://github.com/DamPhuQuy/Folio/releases/latest).
+Run these commands in the download folder, using the version you downloaded.
+
+```sh
+sha256sum -c Folio-0.1.0-x86_64.AppImage.sha256
+chmod +x Folio-0.1.0-x86_64.AppImage
+./Folio-0.1.0-x86_64.AppImage
+```
+
+Qt is included. If FUSE is unavailable, run the AppImage with
+`--appimage-extract-and-run`. See [packaging and releases](docs/AUTOMATION.md#linux-appimage)
+to build it locally.
+
 ## Build and run
 
 Install these dependencies to build Folio and run its tests.
