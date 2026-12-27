@@ -46,8 +46,48 @@ static qreal nibOpening(QPointF travel)
     return std::lerp(down, down * down, (1 + direction.x()) * 0.5);
 }
 
+qreal PenProfile::response(qreal input) const
+{
+    if (input < 0)
+        return 0.5;
+    if (minimum == 0 && sensitivity == 1 && midpoint == 0.5)
+        return input;
+    const auto p = std::clamp((input - minimum) * sensitivity / (1 - minimum), 0., 1.);
+    return p < 0.5 ? p * 2 * midpoint : std::lerp(midpoint, 1., p * 2 - 1);
+}
+
+void Stroke::taper(const PenProfile &profile)
+{
+    if (samples.size() < 2 || (!profile.taperStart && !profile.taperEnd))
+        return;
+    // Two tapered endpoints still need a full-width body on a sparse or very short mark.
+    if (samples.size() == 2 && profile.taperStart && profile.taperEnd) {
+        const auto a = samples.first(), b = samples.last();
+        samples.insert(1, Sample{(a.point + b.point) / 2, (a.radius + b.radius) / 2,
+                                 a.pressure < 0 || b.pressure < 0 ? -1. : (a.pressure + b.pressure) / 2});
+    }
+    const auto length = std::max(4., 2 * maxRadius);
+    const auto fade = [&](auto it, auto end, qreal amount) {
+        if (!amount)
+            return;
+        qreal distance = 0;
+        auto last = it->point;
+        for (qsizetype i = 0; i < samples.size() / 2 && it != end; ++i, ++it) {
+            const auto delta = it->point - last;
+            distance += std::hypot(delta.x(), delta.y());
+            if (distance >= length)
+                break;
+            it->radius *= std::max(0.1, 1 - amount * (1 - distance / length));
+            last = it->point;
+        }
+    };
+    fade(samples.begin(), samples.end(), profile.taperStart);
+    fade(samples.rbegin(), samples.rend(), profile.taperEnd);
+    maxRadius = std::ranges::max_element(samples, {}, &Sample::radius)->radius;
+}
+
 void Stroke::follow(QPointF previous, QPointF target, qreal widthMm, quint64 elapsedMs,
-                    bool calligraphy, qreal pressure)
+                    bool calligraphy, qreal pressure, const PenProfile &profile)
 {
     if (!samples.isEmpty() && target != previous) {
         const auto last = samples.constLast();
@@ -60,7 +100,8 @@ void Stroke::follow(QPointF previous, QPointF target, qreal widthMm, quint64 ela
 
     if (!(pressure >= 0 && pressure <= 1))
         pressure = -1;
-    auto radius = penRadius(widthMm, calligraphy, pressure < 0 ? 0.5 : pressure);
+    const bool variable = pressure >= 0 && profile.pressure.value_or(calligraphy);
+    auto radius = penRadius(widthMm, variable || calligraphy, variable ? profile.response(pressure) : 0.5);
     if (calligraphy && !samples.isEmpty()) {
         auto travel = target - samples.constLast().point;
         if (travel.isNull() && samples.size() > 1)
@@ -86,8 +127,8 @@ void Stroke::follow(QPointF previous, QPointF target, qreal widthMm, quint64 ela
         return;
     }
 
-    constexpr qreal lagMs = 9, maxTrail = 4;
-    auto trail = (target - samples.constLast().point) * (lagMs / (lagMs + elapsedMs));
+    const auto lagMs = profile.smoothingMs, maxTrail = profile.maxTrail;
+    auto trail = (target - samples.constLast().point) * (lagMs ? lagMs / (lagMs + elapsedMs) : 0);
     const auto distance = std::hypot(trail.x(), trail.y());
     if (distance > maxTrail)
         trail *= maxTrail / distance;

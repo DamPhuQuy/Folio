@@ -9,6 +9,38 @@ class StrokeTests : public QObject {
     Q_OBJECT
 
 private slots:
+    void pressureMappingPreservesRawSamplesAndSingleDots()
+    {
+        PenProfile profile;
+        profile.pressure = true;
+        profile.midpoint = 0.25;
+        profile.minimum = 0.2;
+        profile.sensitivity = 2;
+        QCOMPARE(profile.response(0.1), 0.);
+        QCOMPARE(profile.response(0.4), 0.25);
+        QCOMPARE(profile.response(0.6), 1.);
+        Stroke s;
+        s.follow({}, {}, 1., 0, false, 0.1, profile);
+        profile.taperStart = profile.taperEnd = 1;
+        s.taper(profile);
+        QCOMPARE(s.samples.first().radius, penRadius(1., true, 0));
+        QCOMPARE(s.samples.first().pressure, 0.1);
+        for (int i = 1; i < 11; ++i)
+            s.appendExact({i * 5., 0}, 2.);
+        s.taper(profile);
+        QVERIFY(s.samples.first().radius > 0 && s.samples.first().radius < 0.1);
+        QCOMPARE(s.samples.last().radius, 0.2);
+        QCOMPARE(s.maxRadius, 2.);
+
+        Stroke mouse;
+        mouse.follow({}, {}, 1., 0, false, -1, profile);
+        mouse.follow({}, {20., 0.}, 1., 5, false, -1, profile);
+        mouse.taper(profile);
+        QCOMPARE(mouse.samples.size(), 3);
+        QCOMPARE(mouse.samples.at(1).radius, 2.);
+        QCOMPARE(mouse.samples.at(1).pressure, -1.);
+    }
+
     void pressureLimits()
     {
         QCOMPARE(penRadius(0.6, true, 0), 0.4);

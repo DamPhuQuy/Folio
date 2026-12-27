@@ -9,6 +9,17 @@
 
 class QPainter;
 
+struct PenProfile {
+    qreal smoothingMs = 9;
+    qreal maxTrail = 4;
+    int settleMs = 18;
+    std::optional<bool> pressure;
+    qreal minimum = 0, sensitivity = 1, midpoint = 0.5;
+    qreal taperStart = 0, taperEnd = 0;
+
+    qreal response(qreal input) const;
+};
+
 struct Sample {
     QPointF point;
     qreal radius;
@@ -32,7 +43,8 @@ struct Stroke {
     void appendExact(QPointF point, qreal radius, qreal pressure = -1);
     void paint(QPainter &painter) const;
     void follow(QPointF previous, QPointF target, qreal widthMm, quint64 elapsedMs,
-                bool calligraphy = false, qreal pressure = -1);
+                bool calligraphy = false, qreal pressure = -1, const PenProfile &profile = {});
+    void taper(const PenProfile &profile);
     bool hit(QPointF from, QPointF to, qreal eraserRadius) const;
     std::optional<QList<Stroke>> cut(QPointF from, QPointF to, qreal eraserRadius) const;
 };
