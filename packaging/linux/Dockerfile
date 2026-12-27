@@ -33,11 +33,8 @@ RUN curl -fL --retry 3 https://github.com/linuxdeploy/linuxdeploy/releases/downl
     && echo "f3005e195ff74d8812cc1f182a1c446fab678d70a10e3dada497585befee5416  ICU-LICENSE" | sha256sum -c - \
     && chmod +x /usr/local/bin/linuxdeploy*
 COPY packaging/linux/folio.desktop LICENSE ./
-# linuxdeploy excludes the OpenGL dispatcher, which some desktops lack even with libGL installed.
-RUN mkdir -p /dist /AppDir/usr/lib /AppDir/usr/share/doc/folio \
+RUN mkdir -p /dist /AppDir/usr/share/doc/folio \
     && cp LICENSE ICU-LICENSE "$QT_ROOT"/sbom/*-6.8.3.spdx /usr/share/common-licenses/*GPL-3 /AppDir/usr/share/doc/folio/ \
-    && cp /usr/share/doc/libopengl0/copyright /AppDir/usr/share/doc/folio/OpenGL-LICENSE \
-    && cp /usr/lib/x86_64-linux-gnu/libOpenGL.so.0 /AppDir/usr/lib/ \
     && convert app/resources/folio.png -resize 256x256 folio.png \
     && version=$(/AppDir/usr/bin/folio --version) \
     && APPIMAGE_EXTRACT_AND_RUN=1 EXTRA_QT_MODULES=waylandcompositor QML_SOURCES_PATHS=/src/app/qml \
@@ -46,8 +43,9 @@ RUN mkdir -p /dist /AppDir/usr/lib /AppDir/usr/share/doc/folio \
        linuxdeploy --appdir /AppDir -d folio.desktop -i folio.png --plugin qt --output appimage
 
 FROM ubuntu:22.04 AS verify
+# Use the desktop's OpenGL dispatcher so it matches the installed graphics driver.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    libgl1 libegl1 libfontconfig1 libxkbcommon0 libdbus-1-3 fonts-dejavu-core
+    libgl1 libegl1 libopengl0 libfontconfig1 libxkbcommon0 libdbus-1-3 fonts-dejavu-core
 WORKDIR /dist
 COPY --from=package /dist/ ./
 ENV LANG=C.UTF-8 APPIMAGE_EXTRACT_AND_RUN=1 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software

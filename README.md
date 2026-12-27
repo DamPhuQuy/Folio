@@ -19,7 +19,9 @@ chmod +x Folio-0.1.0-x86_64.AppImage
 ./Folio-0.1.0-x86_64.AppImage
 ```
 
-Qt is included. If FUSE is unavailable, run the AppImage with
+Qt is included. Folio uses your desktop's OpenGL libraries. If Ubuntu
+reports a missing `libOpenGL.so.0`, install `libopengl0`.
+If FUSE is unavailable, run the AppImage with
 `--appimage-extract-and-run`. See [packaging and releases](docs/AUTOMATION.md#linux-appimage)
 to build it locally.
 
