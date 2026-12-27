@@ -1,4 +1,5 @@
 #include "sheet/writingsheet.h"
+#include "sheet/preview.h"
 #include "page/codec.h"
 #include "page/paper.h"
 #include "sharing/export.h"
@@ -16,6 +17,36 @@ private slots:
     void initTestCase()
     {
         Canvas::configureSurface();
+    }
+
+    void savingOnlyInvalidatesTheEditedPage()
+    {
+        QTemporaryDir tmp;
+        Document::File file;
+        QString reason;
+        auto page = blankPage({{"size", "a8"}});
+        QVERIFY(Document::create(file, tmp.filePath("pages.folio"), page, reason));
+        QVERIFY(Document::insert(file, 1, page, reason));
+        WritingSheet ink;
+        QVERIFY(ink.openDocument(file.path));
+        QVERIFY(PagePreview::load(ink.file(), 1, page, reason));
+        const auto decoded = PagePreview::decodedCount();
+        QVERIFY(ink.putText(0, {10, 10}, {{"txt", "saved"}, {"size", 18}}).isEmpty());
+        QVERIFY(ink.goTo(1));
+        QCOMPARE(PagePreview::decodedCount(), decoded);
+        QVERIFY(ink.sheet().strokes.empty());
+        QVERIFY(ink.goTo(0));
+        QCOMPARE(ink.sheet().strokes.size(), 1);
+        QCOMPARE(ink.sheet().strokes.first().object["txt"].toString(), "saved");
+
+        // An external transaction cannot inherit our cached second page.
+        auto other = ink.file();
+        QVERIFY(Document::save(other, 1, ink.sheet(), reason));
+        QVERIFY(!ink.goTo(1));
+        QCOMPARE(ink.pageIndex(), 0);
+        QVERIFY(ink.reload());
+        QVERIFY(ink.goTo(1));
+        QCOMPARE(ink.sheet().strokes.size(), 1);
     }
 
     void mixedPageSurvivesEditingAndExchange()

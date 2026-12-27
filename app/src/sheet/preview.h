@@ -14,6 +14,7 @@ public:
     explicit PagePreview(QQuickItem *parent = nullptr);
     ~PagePreview() override;
     static bool load(const Document::File &file, int index, Page &page, QString &reason);
+    static void pageSaved(const Document::File &before, const Document::File &after, int index);
     static qsizetype cacheBytes();
     static qsizetype cacheCount();
     static qsizetype decodedCount();

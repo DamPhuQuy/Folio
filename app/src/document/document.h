@@ -20,6 +20,7 @@ QByteArray identity(const QString &path);
 bool open(File &file, const QString &path, QString &error);
 bool salvage(File &file, const QString &path, QString &error);
 bool create(File &file, const QString &path, const Page &page, QString &error);
+bool checkVersion(const File &file, QString &error);
 bool load(const File &file, int index, Page &page, QString &error);
 bool paper(const File &file, int index, QJsonObject &settings, QString &error);
 bool save(File &file, int index, const Page &page, QString &error);

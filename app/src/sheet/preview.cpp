@@ -2,8 +2,6 @@
 #include "page/paint.h"
 
 #include <QCache>
-#include <QDateTime>
-#include <QFileInfo>
 #include <QPainter>
 #include <QtConcurrentRun>
 
@@ -12,19 +10,24 @@ QCache<QString, Page> pages(192 * 1024 * 1024);
 QCache<QString, QImage> images(64 * 1024 * 1024);
 std::atomic<qsizetype> decoded = 0;
 
-QString key(const Document::File &file, int index)
+QString revision(const Document::File &file)
 {
     return QString::fromLatin1(file.identity) + '/' + file.id + '/' + QString::number(file.revision)
-        + '/' + QString::number(file.pages.value(index));
+        + '/' + QString::number(file.modified) + '/' + QString::number(file.size) + '/';
 }
 
-void retain(const QString &id, const Page &page)
+QString key(const Document::File &file, int index)
+{
+    return revision(file) + QString::number(file.pages.value(index)) + '/';
+}
+
+qsizetype cost(const Page &page)
 {
     qsizetype bytes = sizeof(Page) + page.background.sizeInBytes() + page.metadata.size() + page.raster.size();
     for (const auto &stroke : page.strokes)
         bytes += sizeof(Stroke) + stroke.picture.sizeInBytes() + stroke.samples.capacity() * sizeof(Sample)
             + stroke.object["data"].toString().size() * 2 + stroke.object["txt"].toString().size() * 2;
-    pages.insert(id, new Page(page), bytes);
+    return bytes;
 }
 
 QImage render(const Page &page, int edge)
@@ -47,21 +50,39 @@ qsizetype PagePreview::cacheCount() { return pages.size() + images.size(); }
 qsizetype PagePreview::decodedCount() { return decoded.load(); }
 void PagePreview::clear() { pages.clear(); images.clear(); }
 
+void PagePreview::pageSaved(const Document::File &before, const Document::File &after, int index)
+{
+    // Only our own successful single-page transaction proves that the other pages survived unchanged.
+    const auto previous = revision(before);
+    const auto next = revision(after);
+    const auto edited = key(before, index);
+    const auto advance = [&](auto &cache, auto bytes) {
+        for (const auto &id : cache.keys()) {
+            if (!id.startsWith(previous))
+                continue;
+            if (id.startsWith(edited))
+                cache.remove(id);
+            else if (auto *value = cache.take(id))
+                cache.insert(next + id.sliced(previous.size()), value, bytes(*value));
+        }
+    };
+    advance(pages, cost);
+    advance(images, [](const QImage &image) { return image.sizeInBytes(); });
+}
+
 bool PagePreview::load(const Document::File &file, int index, Page &page, QString &reason)
 {
     const auto id = key(file, index);
     if (const auto *cached = pages.object(id)) {
-        const QFileInfo info(file.path);
-        if (info.lastModified().toMSecsSinceEpoch() == file.modified && info.size() == file.size &&
-            Document::identity(file.path) == file.identity) {
-            page = *cached;
-            return true;
-        }
+        if (!Document::checkVersion(file, reason))
+            return false;
+        page = *cached;
+        return true;
     }
     if (!Document::load(file, index, page, reason))
         return false;
     ++decoded;
-    retain(id, page);
+    pages.insert(id, new Page(page), cost(page));
     return true;
 }
 
@@ -94,7 +115,7 @@ void PagePreview::request()
     const auto file = source->file();
     const bool live = index == source->pageIndex() && (source->modified() || file.path.isEmpty());
     const auto id = key(file, index);
-    const auto name = id + (thumbnail ? "/small" : "/full");
+    const auto name = id + (thumbnail ? "small" : "full");
     if (auto *cached = images.object(name); cached && !live) {
         image = *cached;
         update();
@@ -129,9 +150,9 @@ void PagePreview::request()
         if (*token || result.image.isNull())
             return;
         image = result.image;
-        if (!live) {
+        if (!live && source && id == key(source->file(), index)) {
             if (!result.page.background.isNull())
-                retain(id, result.page);
+                pages.insert(id, new Page(result.page), cost(result.page));
             images.insert(name, new QImage(image), image.sizeInBytes());
         }
         update();

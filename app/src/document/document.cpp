@@ -241,6 +241,12 @@ bool copy(const File &file, const QString &dest, QString &error)
     });
 }
 
+bool checkVersion(const File &file, QString &error)
+{
+    Database db(error);
+    return db.begin(file, false);
+}
+
 bool load(const File &file, int index, Page &page, QString &error)
 {
     Database db(error);

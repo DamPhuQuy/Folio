@@ -1,4 +1,5 @@
 #include "sheet/writingsheet.h"
+#include "sheet/preview.h"
 
 #include <QFileInfo>
 #include <QSettings>
@@ -93,6 +94,8 @@ bool WritingSheet::completeSave()
         }
         const bool created = filePath().isEmpty();
         const bool resized = file().sizes != result.file.sizes;
+        if (!created)
+            PagePreview::pageSaved(file(), result.file, number);
         session().file = std::move(result.file);
         saved();
         if (created || resized)
