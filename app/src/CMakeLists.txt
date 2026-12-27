@@ -9,6 +9,10 @@ add_library(folio_page STATIC
     page/codec.cpp page/metadata.cpp page/png.cpp page/vectors.cpp)
 target_link_libraries(folio_page PUBLIC folio_strokes PRIVATE ZLIB::ZLIB)
 
+add_library(folio_document STATIC
+    document/document.cpp document/objects.cpp document/names.cpp)
+target_link_libraries(folio_document PUBLIC folio_page PRIVATE SQLite3::SQLite3)
+
 add_library(folio_library STATIC
     library/library.cpp library/index.cpp library/storage.cpp
     library/catalog.cpp library/pages.cpp library/page_store.cpp)
@@ -16,8 +20,11 @@ target_link_libraries(folio_library PUBLIC folio_page)
 
 add_library(folio_sharing STATIC
     sharing/import_note.cpp sharing/export_note.cpp
-    sharing/export.cpp sharing/pdf.cpp)
-target_link_libraries(folio_sharing PUBLIC folio_library PRIVATE libzip::zip)
+    sharing/export.cpp sharing/pdf.cpp sharing/batch.cpp)
+target_link_libraries(folio_sharing PUBLIC folio_library folio_document PRIVATE libzip::zip)
+
+add_library(folio_workspace STATIC workspace/migration.cpp workspace/backup.cpp)
+target_link_libraries(folio_workspace PUBLIC folio_sharing Qt6::Concurrent)
 
 add_library(folio_replay STATIC replay/recording.cpp replay/gif.cpp)
 target_link_libraries(folio_replay PUBLIC folio_page PRIVATE GIF::GIF)

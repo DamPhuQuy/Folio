@@ -3,6 +3,7 @@ project(Folio VERSION 0.1.3 LANGUAGES CXX)
 
 # Qt's dependency probes run in separate CMake projects without our MSVC flag mapping.
 find_package(Qt6 6.12.1 REQUIRED COMPONENTS Quick QuickControls2 QuickDialogs2 Concurrent)
+find_package(SQLite3 3.37 REQUIRED)
 find_package(ZLIB REQUIRED)
 find_package(GIF 5.1 REQUIRED)
 find_package(libzip CONFIG REQUIRED)
@@ -24,6 +25,8 @@ add_subdirectory(src)
 set(qml_files
     qml/Main.qml qml/PageView.qml qml/WritingTools.qml qml/InkColorButton.qml
     qml/LibraryBar.qml qml/PageControls.qml qml/OrganizeDialog.qml
+    qml/Explorer.qml qml/BackupDialog.qml qml/ExportDialog.qml
+    qml/DocumentBar.qml qml/PagesPanel.qml
     qml/ActionButton.qml qml/Glyph.qml qml/FolioDialog.qml qml/FolioMenu.qml
     qml/PaperDialog.qml qml/TextDialog.qml qml/ReplayDialog.qml)
 foreach(file IN LISTS qml_files)
@@ -45,24 +48,32 @@ qt_add_qml_module(ink STATIC
         src/canvas/stencil.cpp src/canvas/laser_trail.cpp
         src/playback/replay.h src/playback/replay.cpp
         src/sheet/writingsheet.h src/sheet/writingsheet.cpp
+        src/sheet/documents.cpp src/sheet/document_history.cpp src/sheet/document_pages.cpp
+        src/sheet/preview.h src/sheet/preview.cpp
+        src/sheet/exporter.h src/sheet/exporter.cpp
+        src/workspace/workspace.h src/workspace/workspace.cpp src/workspace/jobs.cpp
         src/sheet/organization.cpp src/sheet/autosave.cpp src/sheet/output.cpp
 )
 # Qt's generated type registration includes QML element headers by basename.
-target_include_directories(ink PRIVATE src/canvas src/playback src/sheet)
+target_include_directories(ink PRIVATE src/canvas src/playback src/sheet src/workspace)
 target_link_libraries(ink
-    PUBLIC Qt6::Quick folio_library folio_replay
+    PUBLIC Qt6::Quick folio_library folio_replay folio_workspace
     PRIVATE Qt6::QuickControls2 Qt6::QuickDialogs2 Qt6::Concurrent folio_sharing)
 
 qt_add_executable(folio WIN32 MACOSX_BUNDLE src/main.cpp)
 target_compile_definitions(folio PRIVATE FOLIO_VERSION="${PROJECT_VERSION}")
 target_link_libraries(folio PRIVATE inkplugin ink)
 set_target_properties(folio PROPERTIES
+    MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/resources/Info.plist.in"
     MACOSX_BUNDLE_BUNDLE_NAME Folio
     MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
     MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
     MACOSX_BUNDLE_GUI_IDENTIFIER org.writecanvas.native)
 
 install(TARGETS folio BUNDLE DESTINATION . RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+if(UNIX AND NOT APPLE)
+    install(FILES resources/folio.xml DESTINATION ${CMAKE_INSTALL_DATADIR}/mime/packages)
+endif()
 if(MSVC)
     # A portable ZIP must work without running the Visual C++ installer.
     set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION "${CMAKE_INSTALL_BINDIR}")
@@ -80,5 +91,5 @@ if(BUILD_TESTING)
     find_package(Qt6 REQUIRED COMPONENTS Test)
     add_subdirectory(tests)
     qt_add_executable(ink-benchmark benchmarks/ink_benchmark.cpp)
-    target_link_libraries(ink-benchmark PRIVATE inkplugin ink)
+    target_link_libraries(ink-benchmark PRIVATE inkplugin ink folio_sharing)
 endif()
