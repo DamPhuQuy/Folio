@@ -68,7 +68,7 @@ Item {
             horizontalPadding: 6
             path: "M3 4H7V20H3Z M10 4V20 M13 5L17 4 21 19 17 20Z M3 8H7"
             onClicked: libraryMenu.open()
-            Menu {
+            FolioMenu {
                 id: libraryMenu
                 y: parent.height + 5
                 width: 262
@@ -85,9 +85,9 @@ Item {
                 MenuItem { text: "Move note…"; enabled: bar.hasLibrary; onTriggered: organize.showAction("Move note") }
                 MenuSeparator { }
                 MenuItem { text: "Import .wcanvas…"; enabled: bar.hasLibrary; onTriggered: importFile.open() }
-                Menu {
+                FolioMenu {
                     title: "Export"
-                    width: 248
+                    width: 266
                     MenuItem { text: "Page as PNG…"; onTriggered: shareFile.choose("png") }
                     MenuItem { text: "Page as JPEG…"; onTriggered: shareFile.choose("jpg") }
                     MenuItem { text: "Copy page as picture"; onTriggered: bar.check(bar.ink.copyPage()) }
@@ -118,6 +118,7 @@ Item {
                 required property int index
                 required property string modelData
                 width: ListView.view.width
+                Accessible.name: modelData
                 highlighted: notes.highlightedIndex === index
                 contentItem: Label {
                     text: option.modelData
@@ -244,13 +245,11 @@ Item {
                      : format === "jpg" ? ["JPEG image (*.jpg *.jpeg)"] : ["PNG image (*.png)"]
         onAccepted: bar.check(bar.ink.exportFile(selectedFile, format))
     }
-    Dialog {
+    FolioDialog {
         id: nameNote
         width: 360
         parent: bar.ApplicationWindow.contentItem
-        anchors.centerIn: parent
         title: bar.hasLibrary ? "New note" : "Save sheet in a new library"
-        modal: true
         standardButtons: Dialog.Ok | Dialog.Cancel
         onAboutToShow: standardButton(Dialog.Ok).enabled = Qt.binding(() => !!noteName.text.trim())
         onOpened: { noteName.forceActiveFocus(); noteName.selectAll() }

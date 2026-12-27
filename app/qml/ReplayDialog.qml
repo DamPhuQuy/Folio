@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 
-Dialog {
+FolioDialog {
     id: playback
     required property WritingSheet ink
     readonly property alias recording: replay
@@ -11,8 +11,6 @@ Dialog {
     function askRemoval() { confirmReplay.ask(true) }
 
     objectName: "playback"
-    anchors.centerIn: parent
-    modal: true
     title: original ? "Saved recording" : "Replay this session"
     property bool original: false
     function start(saved) {
@@ -23,8 +21,17 @@ Dialog {
     }
     onClosed: replay.stop()
     footer: DialogButtonBox {
-        standardButtons: Dialog.Close
-        Button {
+        alignment: Qt.AlignRight
+        background: null
+        padding: 16
+        topPadding: 0
+        ActionButton {
+            DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
+            text: "Close"
+            horizontalPadding: 20
+            highlighted: true
+        }
+        ActionButton {
             objectName: "storeReplay"
             DialogButtonBox.buttonRole: DialogButtonBox.ActionRole
             enabled: playback.hasLibrary
@@ -36,15 +43,13 @@ Dialog {
     }
     contentItem: Replay { id: replay; objectName: "replay"; source: playback.ink }
 
-    Dialog {
+    FolioDialog {
         id: confirmReplay
         parent: playback.parent
         objectName: "confirmReplay"
         property bool remove: false
         function ask(deleting) { remove = deleting; open() }
-        modal: true
         width: 440
-        anchors.centerIn: parent
         title: remove ? "Remove the saved replay?" : replay.hasRecording ? "Replace the saved replay?" : "Save replay to this page?"
         standardButtons: Dialog.Yes | Dialog.No
         contentItem: Label {

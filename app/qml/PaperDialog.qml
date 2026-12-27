@@ -3,13 +3,11 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtQuick.Dialogs as Files
 
-Dialog {
+FolioDialog {
     id: paperDialog
     required property InkCanvas ink
     required property list<string> pictureFilters
     objectName: "paperDialog"
-    modal: true
-    anchors.centerIn: parent
     title: "Page paper"
     width: 410
     property color backgroundColor: "white"
@@ -26,6 +24,7 @@ Dialog {
         open()
     }
     contentItem: ColumnLayout {
+        spacing: 12
         RowLayout {
             ComboBox {
                 id: sheetSize
@@ -52,18 +51,18 @@ Dialog {
                 "Dots 10", "Dots 20", "Graph", "Isometric", "Math", "Math 10", "Math 15", "Math 20", "Math 30", "Math 40", "Music", "To-do", "Custom picture"]
             Layout.fillWidth: true
         }
-        Button {
+        ActionButton {
             visible: pattern.keys[pattern.currentIndex] === "custom"
             Layout.fillWidth: true
             text: paperDialog.photo.toString() ? "Change picture…" : "Choose picture to fill page…"
             onClicked: paperImage.open()
         }
         RowLayout {
-            Button {
+            ActionButton {
                 text: "Paper color"
                 onClicked: { paperColor.selectedColor = paperDialog.backgroundColor; paperColor.open() }
             }
-            Rectangle { implicitWidth: 26; implicitHeight: 26; radius: 4; border.color: "#cedadc"; color: paperDialog.backgroundColor }
+            Rectangle { implicitWidth: 26; implicitHeight: 26; radius: 4; border.color: paperDialog.palette.mid; color: paperDialog.backgroundColor }
             Item { Layout.fillWidth: true }
             CheckBox { id: paperMargins; text: "Margin lines" }
         }
@@ -72,14 +71,15 @@ Dialog {
             Layout.fillWidth: true
             visible: text.length > 0
             wrapMode: Text.Wrap
-            color: "#a33d32"
+            color: palette.brightText
         }
         RowLayout {
             Item { Layout.fillWidth: true }
-            Button { text: "Cancel"; onClicked: paperDialog.reject() }
-            Button {
+            ActionButton { horizontalPadding: 16; text: "Cancel"; onClicked: paperDialog.reject() }
+            ActionButton {
                 objectName: "applyPaper"
                 text: "Apply"
+                horizontalPadding: 20
                 highlighted: true
                 onClicked: {
                     paperIssue.text = paperDialog.ink.setPaper({size: sheetSize.currentText.toLowerCase(),

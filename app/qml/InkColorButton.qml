@@ -72,7 +72,7 @@ ToolButton {
                     }
                 }
             }
-            Button {
+            ActionButton {
                 width: parent.width
                 text: "Custom color…"
                 onClicked: {

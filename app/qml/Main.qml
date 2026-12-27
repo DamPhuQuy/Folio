@@ -34,7 +34,6 @@ ApplicationWindow {
     palette.midlight: "#e8d6da"
     palette.placeholderText: muted
     palette.disabled.windowText: inactive
-    palette.disabled.buttonText: inactive
     readonly property bool compact: width < 1000
     property bool discard: false
 
@@ -151,14 +150,12 @@ ApplicationWindow {
         }
     }
 
-    Dialog {
+    FolioDialog {
         id: failure
         property string reason
         function show(message) { reason = message; open() }
         width: 420
-        anchors.centerIn: parent
         title: "Folio"
-        modal: true
         standardButtons: Dialog.Ok
         contentItem: Label {
             textFormat: Text.PlainText
@@ -166,13 +163,11 @@ ApplicationWindow {
             text: failure.reason
         }
     }
-    Dialog {
+    FolioDialog {
         id: confirmClose
         width: 410
         objectName: "confirmClose"
-        anchors.centerIn: parent
         title: "Save your writing before closing?"
-        modal: true
         standardButtons: Dialog.Save | Dialog.Discard | Dialog.Cancel
         contentItem: Label {
             textFormat: Text.PlainText

@@ -7,9 +7,10 @@ ToolButton {
     property string hint: text
     property bool showName: !path
     property bool dropdown: false
-    readonly property color tint: !enabled ? palette.disabled.buttonText
+    readonly property color tint: !enabled ? Qt.alpha(palette.buttonText, 0.46)
                                   : highlighted ? palette.highlightedText
                                   : checked ? palette.highlight : palette.buttonText
+    hoverEnabled: true
     padding: 6
     horizontalPadding: 8
     focusPolicy: Qt.StrongFocus
@@ -54,7 +55,8 @@ ToolButton {
         implicitWidth: 36
         implicitHeight: 36
         radius: 5
-        color: action.highlighted && action.enabled ? (action.down ? Qt.darker(action.palette.highlight, 1.3)
+        color: action.highlighted && !action.enabled ? action.palette.button
+               : action.highlighted ? (action.down ? Qt.darker(action.palette.highlight, 1.3)
                 : action.hovered ? Qt.darker(action.palette.highlight, 1.1) : action.palette.highlight)
                : action.down ? action.palette.midlight : action.hovered || action.checked ? action.palette.button
                : "transparent"

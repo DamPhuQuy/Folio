@@ -34,10 +34,11 @@ Column {
     PageButton {
         objectName: "pageActions"
         text: bar.hasLibrary ? (bar.ink.pageIndex + 1) + " / " + bar.ink.pageCount : "1 / 1"
+        font.pixelSize: text.length > 7 ? 11 : 13
         hint: bar.hasLibrary ? "Manage page " + (bar.ink.pageIndex + 1) + " of " + bar.ink.pageCount : "Page paper"
         Accessible.name: hint
         onClicked: bar.hasLibrary ? pageMenu.open() : bar.paperRequested()
-        Menu {
+        FolioMenu {
             id: pageMenu
             width: 210
             y: (parent.height - height) / 2
@@ -98,12 +99,10 @@ Column {
         onClicked: bar.zoomRequested(0.8)
     }
 
-    Dialog {
+    FolioDialog {
         id: removePage
-        modal: true
         width: 410
         parent: bar.ApplicationWindow.contentItem
-        anchors.centerIn: parent
         title: "Remove page " + (bar.ink.pageIndex + 1) + "?"
         standardButtons: Dialog.Yes | Dialog.No
         contentItem: Label { text: "The page will leave this note. This cannot be undone." }

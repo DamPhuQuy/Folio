@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
-Dialog {
+FolioDialog {
     id: textBox
     required property InkCanvas ink
 
@@ -14,8 +14,6 @@ Dialog {
     objectName: "textBox"
     property int itemId
     property point at
-    modal: true
-    anchors.centerIn: parent
     width: 470
     title: itemId ? "Edit text" : "Add text"
     function edit(id, point, style) {
@@ -36,6 +34,7 @@ Dialog {
     }
     onOpened: words.forceActiveFocus()
     contentItem: ColumnLayout {
+        spacing: 12
         RowLayout {
             Label { text: "Size" }
             SpinBox {
@@ -44,9 +43,9 @@ Dialog {
                 Accessible.name: "Text size in document pixels"
             }
             Item { Layout.fillWidth: true }
-            ToolButton { id: bold; text: "B"; font.bold: true; checkable: true; Accessible.name: "Bold" }
-            ToolButton { id: italic; text: "I"; font.italic: true; checkable: true; Accessible.name: "Italic" }
-            ToolButton { id: underline; text: "U"; font.underline: true; checkable: true; Accessible.name: "Underline" }
+            ActionButton { id: bold; text: "B"; font.bold: true; checkable: true; Accessible.name: "Bold" }
+            ActionButton { id: italic; text: "I"; font.italic: true; checkable: true; Accessible.name: "Italic" }
+            ActionButton { id: underline; text: "U"; font.underline: true; checkable: true; Accessible.name: "Underline" }
         }
         ScrollView {
             Layout.fillWidth: true
@@ -54,6 +53,13 @@ Dialog {
             TextArea {
                 id: words
                 objectName: "textInput"
+                padding: 10
+                background: Rectangle {
+                    color: words.palette.base
+                    radius: 5
+                    border.width: words.activeFocus ? 2 : 1
+                    border.color: words.activeFocus ? words.palette.highlight : words.palette.mid
+                }
                 textFormat: TextEdit.PlainText
                 placeholderText: "Enter text"
                 Accessible.name: "Text on page"
@@ -68,15 +74,16 @@ Dialog {
             id: textIssue
             Layout.fillWidth: true
             visible: text.length > 0
-            color: "#a33d32"
+            color: palette.brightText
             wrapMode: Text.Wrap
         }
         RowLayout {
             Item { Layout.fillWidth: true }
-            Button { text: "Cancel"; onClicked: textBox.reject() }
-            Button {
+            ActionButton { horizontalPadding: 16; text: "Cancel"; onClicked: textBox.reject() }
+            ActionButton {
                 objectName: "applyText"
                 text: textBox.itemId ? "Apply" : "Add"
+                horizontalPadding: 20
                 highlighted: true
                 enabled: !!words.text.trim()
                 onClicked: textBox.applyText()

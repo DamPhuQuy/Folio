@@ -2,14 +2,12 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
-Dialog {
+FolioDialog {
     id: organize
     required property WritingSheet ink
     signal finished(bool ok)
     objectName: "organize"
-    anchors.centerIn: parent
     width: 380
-    modal: true
     standardButtons: Dialog.Ok | Dialog.Cancel
     function showAction(action) {
         title = action
