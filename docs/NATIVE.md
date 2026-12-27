@@ -299,6 +299,32 @@ At 60 Hz each run must have a 99th percentile at or below 33.3 ms and no
 update gap above 50 ms. The executable returns failure if a limit is missed,
 an input is rejected or a frame fails to arrive.
 
+### Writing after a pause
+
+The renderer keeps the current pen stroke in a separate Qt Quick batch until
+lift. Within each chunk it updates the last two pieces and any new samples.
+The scratch buffer uses `std::inplace_vector` when available and a reusable
+`std::vector` otherwise. The chunk size does not limit stroke length.
+`successiveStrokesMatchRebuiltInk` checks pressure changes, chunk boundaries
+and a second press before the next frame.
+
+Four Release runs of `--resume-ui` per build compared the v0.1.2 renderer with
+the changes above. Both used C++26, Qt 6.12.1 and OpenGL on a Radeon 780M
+under virtual Wayland at 60 Hz (1180 × 800, DPR 1). Each cell shows the
+median of eight first presses in milliseconds.
+
+| Tool | 1 s pause, old | 1 s pause, new | 2 s pause, old | 2 s pause, new |
+| --- | ---: | ---: | ---: | ---: |
+| Calligraphy | 0.91 | 2.64 | 2.95 | 0.95 |
+| Pen | 0.83 | 0.62 | 1.12 | 1.04 |
+| Highlighter | 3.11 | 3.14 | 3.11 | 3.43 |
+
+The slowest Calligraphy press moved from the second trial to the first in
+all four runs. Most of that delay was between `afterRendering` and
+`frameSwapped`. Compare both pauses when testing changes. The highlighter
+showed no improvement in this sample. Physical pen and display latency
+remain unmeasured.
+
 ### First contact and highlighter checks
 
 Compare `first_press` for `long` on a fresh page and `max_gap` for
