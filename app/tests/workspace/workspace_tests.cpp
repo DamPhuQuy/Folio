@@ -1,0 +1,321 @@
+#include "workspace/workspace.h"
+#include "workspace/migration.h"
+#include "workspace/backup.h"
+#include "document/document.h"
+#include "document/names.h"
+#include "library/library.h"
+#include "sharing/exchange.h"
+#include "page/codec.h"
+#include "page/paper.h"
+#include "page/png.h"
+
+#include <QQmlApplicationEngine>
+#include <QQuickWindow>
+#include <QQuickItem>
+#include <QtTest>
+
+class WorkspaceTests : public QObject {
+    Q_OBJECT
+
+    QTemporaryDir settings;
+    const QDateTime now = QDateTime::fromString("2026-10-10T12:00:00Z", Qt::ISODate);
+    QString error;
+
+    static void write(const QString &path, const QByteArray &data)
+    {
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        QCOMPARE(file.write(data), data.size());
+    }
+
+    static QByteArray read(const QString &path)
+    {
+        QFile file(path);
+        return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray{};
+    }
+
+    static Page sheet()
+    {
+        auto page = blankPage({{"size", "a8"}, {"template", "blank"}});
+        page.strokes[1].appendExact({12, 9}, 0.73);
+        page.metadata += Png::chunk("sINK", "GIF89a");
+        return page;
+    }
+
+private slots:
+    void initTestCase()
+    {
+        QStandardPaths::setTestModeEnabled(true);
+        QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, settings.path());
+    }
+
+    void portableNames()
+    {
+        QTemporaryDir tmp;
+        write(tmp.filePath("Đồ Án.folio"), "original");
+        QCOMPARE(Files::uniquePath(tmp.path(), "đồ án.folio"), tmp.filePath("đồ án (1).folio"));
+        QVERIFY(Files::exists(tmp.path(), QString("Đồ Án.folio").normalized(QString::NormalizationForm_D)));
+        for (const QString name : {"con", "PRN.doc", "COM1", "LPT²", "a/", "b\\", "e:", "x?", "ok.", ".."}) {
+            QVERIFY(!Files::nameError(name).isEmpty());
+            QVERIFY(Files::nameError(Files::safeName(name)).isEmpty());
+        }
+        const auto longName = QString("Việt").repeated(200);
+        QVERIFY(!Files::nameError(longName).isEmpty());
+        QVERIFY(Files::nameError(Files::safeName(longName) + ".folio").isEmpty());
+    }
+
+    void nativeAndArchive()
+    {
+        QTemporaryDir tmp;
+        Library::Book book;
+        QVERIFY(Library::create(tmp.path(), book, error));
+        auto pages = QJsonArray{QJsonObject{{"file", "2-3.png"}, {"blank", true}},
+                                QJsonObject{{"file", "2-1.png"}, {"blank", true}, {"paper", QJsonObject{{"size","a8"}}}}};
+        const QJsonObject note{{"id", 2}, {"parent", 1}, {"type", "note"}, {"name", "Đề / 1"},
+                               {"note", QJsonObject{{"pages", pages}, {"currentPage", 1}}}};
+        book.index["items"] = QJsonArray{book.index["items"].toArray().at(0), note};
+        book.index["nextId"] = 3;
+        QVERIFY(Library::saveIndex(book, error));
+        const auto png = writePage(sheet(), error);
+        QVERIFY(Library::savePng(book, "2-3.png", png, error));
+        QVERIFY(Library::savePng(book, "2-2.png", png, error));
+        auto archive = tmp.filePath("note.wcanvas");
+        QVERIFY2(Exchange::exportNote(book, note, archive, error), qPrintable(error));
+        const auto original = read(archive);
+        QVERIFY(!Migration::convert(book.root, book.root + "/Scribble").error.isEmpty());
+        for (const auto &source : {book.root, archive}) {
+            const auto result = Migration::convert(source, tmp.path());
+            QVERIFY2(result.paths.size() == 1, qPrintable(result.error + result.report.join('\n')));
+            Document::File file;
+            QVERIFY(Document::open(file, result.paths.first(), error));
+            QCOMPARE(file.pages.size(), 2);
+            Page page;
+            QVERIFY(Document::load(file, 0, page, error));
+            QCOMPARE(page.strokes.size(), 1);
+            QCOMPARE(replayData(page.metadata), QByteArrayView("GIF89a"));
+            QVERIFY(Document::load(file, 1, page, error));
+            QVERIFY(page.strokes.isEmpty());
+        }
+        QCOMPARE(read(archive), original);
+        QCOMPARE(read(book.root + "/Scribble/2-3.png"), png);
+        auto broken = original;
+        const auto offset = broken.indexOf(Png::signature);
+        QVERIFY(offset > 0);
+        broken[offset] = '!';
+        write(archive, broken);
+        const auto result = Migration::convert(archive, tmp.path());
+        QVERIFY2(result.report.join(' ').contains("1/2 pages"), qPrintable(result.error + result.report.join(' ')));
+        QCOMPARE(read(archive), broken);
+    }
+
+    void damagedLegacyAndFolio()
+    {
+        QTemporaryDir tmp;
+        const auto root = tmp.filePath("legacy");
+        QVERIFY(QDir().mkpath(root + "/Scribble"));
+        QJsonArray pages;
+        for (int i = 0; i < 100; ++i) {
+            QJsonObject page{{"paper", QJsonObject{{"size", "a8"}, {"number", i + 1}}}};
+            if (i == 51)
+                page["file"] = "missing.png";
+            pages.append(page);
+        }
+        const QJsonObject note{{"id", 3}, {"type", "note"}, {"parent", 2}, {"name", "CON"},
+                               {"note", QJsonObject{{"pages", pages}}}};
+        const QJsonArray items{QJsonObject{{"id", 1}, {"type", "folder"}, {"parent", 0}, {"name", "Book"}},
+                               QJsonObject{{"id", 2}, {"type", "folder"}, {"parent", 1}, {"name", "Ghi chú"}}, note};
+        const auto json = QJsonDocument(QJsonObject{{"version", 1}, {"nextId", 4}, {"items", items}}).toJson();
+        write(root + "/index.json", "{");
+        write(root + "/index.json.bak", json);
+        auto result = Migration::convert(root, tmp.path());
+        QVERIFY2(result.paths.size() == 1, qPrintable(result.error + result.report.join('\n')));
+        QVERIFY(result.paths.first().endsWith("Ghi chú/_CON.folio"));
+        QCOMPARE(read(root + "/index.json.bak"), json);
+        QCOMPARE(read(root + "/index.json"), "{");
+        for (int pass = 0; pass < 2; ++pass) {
+            Document::File file;
+            QVERIFY2(result.report.join('\n').contains("99/100"), qPrintable(result.report.join('\n')));
+            QVERIFY(Document::open(file, result.paths.first(), error));
+            QCOMPARE(file.pages.size(), 100);
+            Page page;
+            QVERIFY(Document::load(file, 51, page, error));
+            QVERIFY(page.paper["recovery"].toString().contains("52"));
+            QVERIFY(Document::load(file, 52, page, error));
+            QCOMPARE(page.paper["number"].toInt(), 53);
+            if (pass == 0) {
+                auto damaged = read(file.path);
+                const auto index = damaged.indexOf("{\"recovery\"");
+                QVERIFY(index > 0);
+                damaged[index] = '!';
+                write(file.path, damaged);
+                result = Migration::convert(file.path, tmp.path());
+                QCOMPARE(read(file.path), damaged);
+            }
+        }
+    }
+
+    void futureVersionAndCancellation()
+    {
+        QTemporaryDir tmp;
+        Document::File file;
+        QVERIFY(Document::create(file, tmp.filePath("future.folio"), sheet(), error));
+        auto data = read(file.path);
+        data[63] = 2; // SQLite user_version, big endian at offset 60.
+        write(file.path, data);
+        QVERIFY(!Document::open(file, file.path, error));
+        std::stop_source canceled;
+        canceled.request_stop();
+        QVERIFY(Migration::convert(file.path, tmp.path(), canceled.get_token()).paths.isEmpty());
+        const auto result = Migration::convert(file.path, tmp.path());
+        QVERIFY2(result.paths.size() == 1, qPrintable(result.error + result.report.join(' ')));
+        QCOMPARE(read(file.path), data);
+        Document::File copy;
+        QVERIFY(Document::open(copy, result.paths.first(), error));
+    }
+
+    void versions()
+    {
+        QTemporaryDir tmp;
+        const auto root = tmp.filePath("History");
+        Document::File file;
+        auto page = sheet();
+        QVERIFY(Document::create(file, tmp.filePath("x.folio"), page, error));
+        const auto budget = 2LL << 30;
+        for (const int offset : {-31*86400, -30*86400, -8*86400, -8*86400+900, -7*86400, -7*86400+900, -899, 0}) {
+            QVERIFY(Document::save(file, 0, page, error));
+            QCOMPARE(Backup::checkpoint(root, file.path, budget, now.addSecs(offset)), QString());
+        }
+        auto versions = Backup::history(root, file.path);
+        QCOMPARE(versions.size(), 5);
+        write(root + "/draft.folio", "pending");
+        QCOMPARE(Backup::prune(root, QFileInfo(versions.first()).size(), now), QString());
+        QCOMPARE(Backup::history(root, file.path), QStringList{versions.first()});
+        QCOMPARE(read(root + "/draft.folio"), "pending");
+    }
+
+    void incrementalBackup()
+    {
+        QTemporaryDir tmp;
+        auto root = tmp.filePath("Book");
+        const auto destination = root + "/USB";
+        QVERIFY(QDir().mkpath(destination));
+        Document::File first, second;
+        auto page = sheet();
+        QVERIFY(Document::create(first, root + "/first.folio", page, error));
+        QVERIFY(Document::create(second, root + "/second.folio", page, error));
+        Backup::Sources sources{{root}, {}, tmp.filePath("History")};
+        QVERIFY(Backup::checkpoint(sources.history, first.path, 1 << 25, now).isEmpty());
+        const Backup::Policy policy{1, 2, 2};
+        for (int days : {-45, -20, -18, -7, 0}) {
+            QVERIFY(Document::save(first, 0, page, error));
+            if (days == 0)
+                QVERIFY(QFile::rename(second.path, root + "/renamed.folio"));
+            QCOMPARE(Backup::save(destination, sources, policy, now.addDays(days)), QString());
+        }
+        auto points = Backup::snapshots(destination);
+        QCOMPARE(points.size(), 3);
+        QCOMPARE(Backup::save(destination, sources, policy, now.addDays(1)), QString());
+        QCOMPARE(Backup::snapshots(destination), points);
+        for (const auto &point : points) {
+            const auto folder = Backup::restore(point, {}, tmp.path(), error);
+            QVERIFY2(!folder.isEmpty(), qPrintable(error));
+            QVERIFY(QFileInfo::exists(folder + "/Book/first.folio"));
+            QVERIFY(QFileInfo::exists(folder + "/Version history"));
+            const auto entry = point == points.first() ? "Book/renamed.folio" : "Book/second.folio";
+            const auto copy = Backup::restore(point, entry, tmp.path(), error);
+            Document::File file;
+            QVERIFY(Document::open(file, copy, error));
+            QVERIFY(Document::load(file, 0, page, error));
+            QCOMPARE(replayData(page.metadata), QByteArrayView("GIF89a"));
+        }
+        const auto store = QFileInfo(points.first()).absolutePath();
+        const auto before = Backup::bytes(store);
+        QVERIFY(!Backup::save(destination + "/offline", sources, policy, now).isEmpty());
+        QVERIFY(Document::save(first, 0, page, error));
+        const auto bad = tmp.filePath("invalid.folio");
+        write(bad, "broken");
+        sources.files << bad;
+        QVERIFY(!Backup::save(destination, sources, policy, now.addDays(1)).isEmpty());
+        QCOMPARE(Backup::bytes(store), before);
+        QCOMPARE(Backup::snapshots(destination), points);
+        const auto fake = store + "/unsafe.json";
+        const auto record = QJsonDocument::fromJson(read(points.first())).object().value("Book/first.folio");
+        write(fake, QJsonDocument(QJsonObject{{"../bad.folio", record}}).toJson());
+        QVERIFY(Backup::restore(fake, {}, tmp.path(), error).isEmpty());
+        QVERIFY(!QFileInfo::exists(tmp.filePath("bad.folio")));
+    }
+
+    void externalMoveBeforeOpeningSidebar()
+    {
+        QTemporaryDir tmp;
+        Workspace workspace;
+        QSignalSpy moved(&workspace, &Workspace::moved);
+        QSignalSpy missing(&workspace, &Workspace::unavailable);
+        const auto path = workspace.create(tmp.path(), "File", false);
+        const auto target = tmp.filePath("Renamed.folio");
+        QVERIFY(workspace.setProperty("current", path));
+        QVERIFY(QFile::rename(path, target));
+        QTRY_COMPARE(moved.size(), 1);
+        QCOMPARE(moved.first().at(1).toString(), target);
+        QVERIFY(workspace.setProperty("current", target));
+        QVERIFY(QFile::remove(target));
+        QTRY_COMPARE(missing.size(), 1);
+    }
+
+    void sidebarAndSettings()
+    {
+        QQmlApplicationEngine engine;
+        engine.loadFromModule("Folio", "Main");
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window && QTest::qWaitForWindowActive(window));
+        auto *explorer = window->findChild<QObject *>("explorer");
+        auto *panel = window->findChild<QQuickItem *>("explorerPanel");
+        auto *settingsDialog = window->findChild<QObject *>("backupDialog");
+        QVERIFY(explorer && panel && settingsDialog);
+        window->resize(750, 480);
+        QTest::keyClick(window, Qt::Key_B, Qt::ControlModifier);
+        QTRY_VERIFY(panel->isVisible());
+        QVERIFY(explorer->property("blockingInput").toBool());
+        QVERIFY(explorer->setProperty("pinned", true));
+        QVERIFY(explorer->property("inset").toReal() >= 264);
+        QVERIFY(!explorer->property("blockingInput").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!panel->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(explorer, "settings"));
+        QTRY_VERIFY(settingsDialog->property("visible").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!settingsDialog->property("visible").toBool());
+    }
+
+    void explorer()
+    {
+        QTemporaryDir tmp;
+        Workspace workspace;
+        const auto root = QFileInfo(tmp.path()).canonicalFilePath();
+        workspace.pin(QUrl::fromLocalFile(root));
+        const auto folder = workspace.create(root, "Việt", true);
+        const auto path = workspace.create(folder, "Đề", false);
+        QVERIFY(!path.isEmpty());
+        QVERIFY(!workspace.nameError(folder, "đề", false).isEmpty());
+        workspace.duplicate(path);
+        QVERIFY(QFileInfo::exists(folder + "/Đề (1).folio"));
+        workspace.recordOpen(path);
+        workspace.browse("việt/");
+        QTRY_COMPARE(workspace.entries().size(), 2);
+        QCOMPARE(workspace.entries().first().toMap()["path"].toString(), path);
+        QSignalSpy moved(&workspace, &Workspace::moved);
+        QVERIFY(QFile::rename(path, folder + "/new.folio"));
+        QTRY_COMPARE(moved.size(), 1);
+        write(folder + "/other.txt", "keep");
+        const auto warning = workspace.confirmTrash(folder);
+        QVERIFY(warning.contains("3 items") && warning.contains("outside Folio"));
+        write(folder + "/other2", "keep");
+        workspace.trash(folder, warning);
+        workspace.unpin(root);
+        QCOMPARE(read(folder + "/other.txt"), "keep");
+    }
+};
+
+QTEST_MAIN(WorkspaceTests)
+#include "workspace_tests.moc"
