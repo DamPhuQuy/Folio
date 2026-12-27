@@ -30,8 +30,10 @@ static Page placeholder(int number)
 
 static bool readLibraryPage(const Book &book, int row, int i, const QJsonObject &entry, Page &page, QString &error)
 {
-    if (loadPage(book, row, i, page, error))
+    if (loadPage(book, row, i, page, error)) {
+        page.spaceStrokeIds();
         return true;
+    }
     // A corrupt private ink chunk need not destroy a readable PNG preview.
     QByteArray bytes;
     if (!readPng(book, entry["file"].toString(), bytes, error))

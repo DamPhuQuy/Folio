@@ -76,7 +76,9 @@ private slots:
         book.index["items"] = QJsonArray{book.index["items"].toArray().at(0), note};
         book.index["nextId"] = 3;
         QVERIFY(Library::saveIndex(book, error));
-        const auto png = writePage(sheet(), error);
+        auto input = sheet();
+        input.strokes[2].appendExact({22, 15}, 0.8);
+        const auto png = writePage(input, error);
         QVERIFY(Library::savePng(book, "2-3.png", png, error));
         QVERIFY(Library::savePng(book, "2-2.png", png, error));
         auto archive = tmp.filePath("note.wcanvas");
@@ -91,7 +93,9 @@ private slots:
             QCOMPARE(file.pages.size(), 2);
             Page page;
             QVERIFY(Document::load(file, 0, page, error));
-            QCOMPARE(page.strokes.size(), 1);
+            QCOMPARE(page.strokes.keys(), QList<int>({Page::idStride, 2 * Page::idStride}));
+            QCOMPARE(page.strokes.first().samples.first().point, QPointF(12, 9));
+            QCOMPARE(page.strokes.last().samples.first().point, QPointF(22, 15));
             QCOMPARE(replayData(page.metadata), QByteArrayView("GIF89a"));
             QVERIFY(Document::load(file, 1, page, error));
             QVERIFY(page.strokes.isEmpty());
