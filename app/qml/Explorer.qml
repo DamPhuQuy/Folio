@@ -11,9 +11,10 @@ Item {
     required property WritingSheet ink
     property bool shown: false
     property bool pinned: false
+    property bool previewing: false
     property bool draftsOnly: false
     readonly property bool blockingInput: shown && !pinned
-    readonly property real inset: shown && pinned ? panel.width : 0
+    readonly property real inset: visible && shown && pinned ? panel.width * scale : 0
     property var target: ({})
     property list<string> selected
     signal openRequested(string path)
@@ -21,13 +22,16 @@ Item {
     signal discardRequested(string path)
     signal exportRequested(list<string> paths)
     signal dismissed()
+    signal settingsRequested()
+    readonly property bool editing: shown && find.activeFocus
 
     anchors.left: parent.left
     anchors.top: parent.top
-    anchors.bottom: parent.bottom
+    transformOrigin: Item.TopLeft
+    height: parent.height / scale
     width: shown ? panel.width : 0
     z: 15
-    onVisibleChanged: if (!visible && shown) dismiss()
+    onVisibleChanged: if (!visible && shown && !previewing) dismiss()
 
     function dismiss() {
         delay.stop()
@@ -48,7 +52,7 @@ Item {
     function toggle() { if (shown) dismiss(); else show(false) }
     function search() { show(false) }
     function reviewDrafts() { show(true) }
-    function settings() { preferences.open() }
+    function settings() { settingsRequested() }
     function recover() { source.archive = false; source.open() }
     function convert() { library.open() }
     function importNote() { source.archive = true; source.open() }
@@ -72,12 +76,12 @@ Item {
 
     Shortcut {
         sequence: "Escape"
-        enabled: root.shown && !menu.visible && !nameDialog.visible && !confirm.visible && !preferences.visible && !summary.visible
+        enabled: root.shown && !root.Overlay.overlay.visible
         onActivated: root.dismiss()
     }
     MouseArea {
         visible: root.blockingInput
-        width: root.parent.width
+        width: root.parent.width / root.scale
         height: root.height
         onPressed: root.dismiss()
     }
@@ -86,7 +90,7 @@ Item {
         objectName: "explorerPanel"
         visible: root.shown
         property real preferred: 310
-        width: Math.min(preferred, Math.max(264, root.parent.width * 0.48))
+        width: Math.min(preferred, Math.max(264, root.parent.width * 0.48 / root.scale))
         height: parent.height
         color: palette.window
         MouseArea { anchors.fill: parent }
@@ -150,8 +154,8 @@ Item {
                     anchors.right: parent.right
                     anchors.rightMargin: 4
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 32
-                    height: 32
+                    width: 36
+                    height: 36
                     padding: 4
                     horizontalPadding: 4
                     visible: find.text.length > 0
@@ -545,11 +549,5 @@ Item {
                 }
             }
         }
-    }
-    BackupDialog {
-        id: preferences
-        parent: Overlay.overlay
-        workspace: root.workspace
-        onOpenRequested: path => root.choose(path)
     }
 }

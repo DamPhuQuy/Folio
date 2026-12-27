@@ -9,6 +9,7 @@ Item {
     id: bar
     required property WritingSheet ink
     signal paperRequested()
+    signal settingsRequested()
     signal closeRequested()
     signal failed(string reason)
 
@@ -78,6 +79,7 @@ Item {
                     onTriggered: { noteName.text = "Untitled"; newFolder.open() }
                 }
                 FolioMenu.Entry { text: "Open native library…"; onTriggered: openFolder.open() }
+                FolioMenu.Entry { text: "Settings…"; onTriggered: bar.settingsRequested() }
                 FolioMenu.Entry { text: "Import older library…"; onTriggered: sourceFolder.open() }
                 MenuSeparator { }
                 FolioMenu.Entry { objectName: "paperAction"; text: "Page paper…"; onTriggered: bar.paperRequested() }

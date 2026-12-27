@@ -5,48 +5,24 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtQuick.Dialogs as Files
 
-FolioDialog {
+Item {
     id: dialog
     required property Workspace workspace
+    required property WritingSheet ink
+    readonly property var prefs: workspace.preferences
+    readonly property string destination: prefs.destination || ""
     property var info: ({})
-    property string destination: ""
-    signal openRequested(string path)
     objectName: "backupDialog"
-    title: "Storage and recovery"
-    width: Math.min(640, parent.width - 48)
-    height: Math.min(670, parent.height - 24)
-    standardButtons: Dialog.Close
 
-    function save() {
-        workspace.configure({
-            destination: destination, enabled: automatic.checked,
-            hours: interval.value, historyMiB: limit.value,
-            daily: daily.value, weekly: weekly.value, monthly: monthly.value
-        })
-        info = workspace.details()
+    onDestinationChanged: if (workspace.backingUp) info = ({})
+    function refresh() {
+        if (!workspace.backingUp) info = workspace.details()
     }
-
-    onAboutToShow: {
-        const prefs = workspace.preferences
-        destination = prefs.destination || ""
-        automatic.checked = !!prefs.enabled
-        interval.value = prefs.hours ?? 24
-        limit.value = prefs.historyMiB ?? 2048
-        daily.value = prefs.daily ?? 7
-        weekly.value = prefs.weekly ?? 4
-        monthly.value = prefs.monthly ?? 3
-        info = workspace.details()
-    }
+    Component.onCompleted: refresh()
     Connections {
         target: dialog.workspace
-        function onStatusChanged() {
-            if (dialog.visible && !dialog.workspace.backingUp) dialog.info = dialog.workspace.details()
-        }
-        function onRestored(path) {
-            dialog.close()
-            if (path.toLowerCase().endsWith(".folio")) dialog.openRequested(path)
-            else Qt.openUrlExternally(dialog.workspace.location(path))
-        }
+        function onStatusChanged() { dialog.refresh() }
+        function onPreferencesChanged() { dialog.refresh() }
     }
 
     component Heading: Label {
@@ -64,9 +40,11 @@ FolioDialog {
         editable: true
         from: 1
         to: 100
-        onValueModified: dialog.save()
+        required property string key
+        onValueModified: dialog.workspace.configure({[key]: value})
     }
-    contentItem: ScrollView {
+    ScrollView {
+        anchors.fill: parent
         id: scroll
         clip: true
         contentWidth: availableWidth
@@ -87,7 +65,7 @@ FolioDialog {
             }
             RowLayout {
                 Label { text: "Space limit (MiB)" }
-                Count { id: limit; to: 1000000; Accessible.name: "Local history limit in MiB" }
+                Count { key: "historyMiB"; value: dialog.prefs.historyMiB ?? 2048; to: 1000000; Accessible.name: "Local history limit in MiB" }
             }
             RowLayout {
                 ComboBox {
@@ -128,9 +106,10 @@ FolioDialog {
                     id: automatic
                     text: "Back up every"
                     enabled: !!dialog.destination
-                    onToggled: dialog.save()
+                    checked: !!dialog.prefs.enabled
+                    onToggled: dialog.workspace.configure({enabled: checked})
                 }
-                Count { id: interval; to: 8760; Accessible.name: "Backup interval in hours" }
+                Count { key: "hours"; value: dialog.prefs.hours ?? 24; to: 8760; Accessible.name: "Backup interval in hours" }
                 Label { text: "hours" }
                 Item { Layout.fillWidth: true }
                 ActionButton {
@@ -145,9 +124,9 @@ FolioDialog {
                 Label { text: "Daily copies" }
                 Label { text: "Weekly copies" }
                 Label { text: "Monthly copies" }
-                Count { id: daily; Accessible.name: "Daily copies" }
-                Count { id: weekly; from: 0; Accessible.name: "Weekly copies" }
-                Count { id: monthly; from: 0; Accessible.name: "Monthly copies" }
+                Count { key: "daily"; value: dialog.prefs.daily ?? 7; Accessible.name: "Daily copies" }
+                Count { key: "weekly"; value: dialog.prefs.weekly ?? 4; from: 0; Accessible.name: "Weekly copies" }
+                Count { key: "monthly"; value: dialog.prefs.monthly ?? 3; from: 0; Accessible.name: "Monthly copies" }
             }
             Note {
                 text: "Last verified " + (dialog.info.last || "Never") + " · " + (dialog.info.size || "0 B") +
@@ -242,10 +221,7 @@ FolioDialog {
     Files.FolderDialog {
         id: backupFolder
         title: "Choose backup location"
-        onAccepted: {
-            dialog.destination = dialog.workspace.localPath(selectedFolder)
-            dialog.save()
-        }
+        onAccepted: dialog.workspace.configure({destination: dialog.workspace.localPath(selectedFolder)})
     }
     Files.FolderDialog {
         id: restore

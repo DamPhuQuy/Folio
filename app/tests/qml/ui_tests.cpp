@@ -1,7 +1,11 @@
 #include "sheet/writingsheet.h"
 #include "page/paper.h"
+#include "settings/settings.h"
 
 #include <QFontMetrics>
+#include <QLockFile>
+#include <QStandardPaths>
+#include <QUuid>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QWheelEvent>
@@ -24,15 +28,20 @@ class UiTests : public QObject {
     static void verifyToolbar(const auto &rect, int width, bool standalone)
     {
         QCOMPARE(rect("secondInk").isValid(), width >= 1080);
-        const int minimum = standalone ? 30 : 32;
+        const bool overflow = width < 820;
+        QCOMPARE(rect("moreTools").isValid(), overflow);
         qreal right = 0;
         for (auto *name : {"libraryButton", standalone ? "documentMenu" : "notes", standalone ? nullptr : "addNote",
                            "calligraphy", "pen", "highlighter", width >= 1080 ? "secondInk" : nullptr,
-                           "colorButton", "penSize", "eraser", "selectInk", "guidesButton", "insertButton",
-                           "undo", "redo", "replayButton", "saveButton", standalone ? "exportButton" : nullptr}) {
+                           "colorButton", "penSize", "eraser", overflow ? nullptr : "selectInk",
+                           overflow ? nullptr : "guidesButton", overflow ? nullptr : "insertButton",
+                           "undo", "redo", overflow ? "moreTools" : "replayButton", "saveButton",
+                           standalone ? "exportButton" : nullptr}) {
             if (!name) continue;
             const auto box = rect(name);
-            QVERIFY2(box.width() >= minimum && box.height() >= minimum && box.left() >= right, name);
+            QVERIFY2(box.width() >= 36 && box.height() >= 36 && box.left() >= right,
+                     qPrintable(QString("%1 %2×%3 starts at %4 after %5")
+                                    .arg(name).arg(box.width()).arg(box.height()).arg(box.left()).arg(right)));
             right = box.right();
         }
         QVERIFY(rect("penSize").width() >= 60);
@@ -66,11 +75,13 @@ private slots:
         auto *ink = window->findChild<Canvas *>("ink");
         QVERIFY(ink);
         QCOMPARE(ink->tool(), Canvas::Calligraphy);
+        QCOMPARE(ink->inkColor(), QColor("#172f49"));
         QCOMPARE(ink->widthMm(), 0.6);
         QCOMPARE(ink->guide(), Canvas::NoGuide);
         const auto point = ink->mapToScene({100, 100}).toPoint();
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, point);
         QVERIFY(ink->canUndo());
+        QCOMPARE(ink->sheet().strokes.first().color, QColor("#172f49"));
         QTest::keyClick(window, Qt::Key_E);
         QCOMPARE(ink->tool(), 2);
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, point);
@@ -184,6 +195,303 @@ private slots:
         QCOMPARE(ink->inkColor(), QColor("#004de6"));
         QCOMPARE(ink->widthMm(), width);
         QVERIFY(ink->sheet().strokes.isEmpty());
+    }
+
+    void settingsAndPinnedSearchOwnTheirShortcuts()
+    {
+        QQmlApplicationEngine engine;
+        engine.loadFromModule("Folio", "Main");
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0));
+        QVERIFY(window && QTest::qWaitForWindowActive(window));
+        QVERIFY(resizeAndPresent(window, {750, 480}));
+        auto *ink = window->findChild<WritingSheet *>("ink");
+        auto *explorer = window->findChild<QObject *>("explorer");
+        auto *search = window->findChild<QQuickItem *>("explorerSearch");
+        QVERIFY(ink && explorer && search);
+        QVERIFY(!window->findChild<QObject *>("settingsDialog"));
+        QTest::keyClick(window, Qt::Key_K, Qt::ControlModifier);
+        QTRY_VERIFY(search->hasActiveFocus());
+        QVERIFY(explorer->setProperty("pinned", true));
+        const auto type = [&] {
+            for (const auto key : {Qt::Key_E, Qt::Key_H, Qt::Key_S, Qt::Key_P, Qt::Key_T, Qt::Key_L, Qt::Key_R, Qt::Key_O})
+                QTest::keyClick(window, key);
+        };
+        type();
+        QCOMPARE(search->property("text").toString().toLower(), "ehsptlro");
+        QCOMPARE(ink->tool(), Canvas::Calligraphy);
+        QTest::keyClick(window, Qt::Key_Comma, Qt::ControlModifier);
+        QTRY_VERIFY(window->findChild<QObject *>("settingsDialog"));
+        auto *dialog = window->findChild<QObject *>("settingsDialog");
+        auto *field = window->findChild<QQuickItem *>("settingsSearch");
+        QVERIFY(field);
+        QTRY_VERIFY(field->hasActiveFocus() && !ink->isEnabled());
+        type();
+        QCOMPARE(field->property("text").toString().toLower(), "ehsptlro");
+        QTest::keyClick(window, Qt::Key_B, Qt::ControlModifier);
+        QTest::keyClick(window, Qt::Key_K, Qt::ControlModifier);
+        QVERIFY(explorer->property("shown").toBool());
+        QCOMPARE(search->property("text").toString().toLower(), "ehsptlro");
+        QVERIFY(QMetaObject::invokeMethod(dialog, "selectSection", Q_ARG(QString, QStringLiteral("Storage & Recovery"))));
+        QTRY_VERIFY(window->findChild<QQuickItem *>("backupDialog"));
+        QVERIFY(QMetaObject::invokeMethod(dialog, "showTrial"));
+        QTRY_VERIFY(window->findChild<Canvas *>("trialCanvas"));
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!window->findChild<QObject *>("settingsDialog"));
+        QVERIFY(!window->findChild<Canvas *>("trialCanvas"));
+        QTRY_VERIFY(search->hasActiveFocus());
+        QCOMPARE(ink->tool(), Canvas::Calligraphy);
+        QVERIFY(!ink->canUndo() && !ink->modified());
+    }
+
+    void settingsSectionsAndTrial()
+    {
+        QQmlApplicationEngine engine;
+        engine.loadFromModule("Folio", "Main");
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0));
+        QVERIFY(window && QTest::qWaitForWindowActive(window));
+        auto *ink = window->findChild<WritingSheet *>("ink");
+        QVERIFY(ink && QMetaObject::invokeMethod(window, "openSettings"));
+        auto *dialog = window->findChild<QObject *>("settingsDialog");
+        auto *field = window->findChild<QQuickItem *>("settingsSearch");
+        auto *results = window->findChild<QQuickItem *>("settingsResults");
+        auto *done = window->findChild<QQuickItem *>("settingsDone");
+        QVERIFY(dialog && field && results && done);
+        auto *settings = window->findChild<Settings *>("settings");
+        QVERIFY(settings);
+        const auto screenshots = qEnvironmentVariable("FOLIO_SCREENSHOTS");
+        for (const QSize size : {QSize(750, 480), QSize(1180, 800)}) {
+            QImage footer;
+            for (const QString section : {"General", "Appearance", "Writing", "Cursor", "Paper", "Storage & Recovery"}) {
+                QVERIFY(QMetaObject::invokeMethod(dialog, "selectSection", Q_ARG(QString, section)));
+                QVERIFY(resizeAndPresent(window, size));
+                QCOMPARE(dialog->property("section").toString(), section);
+                QVERIFY(dialog->property("width").toReal() <= size.width());
+                QVERIFY(dialog->property("height").toReal() <= size.height());
+                if (size.width() == 750 && (section == "General" || section == "Writing")) {
+                    // Offscreen reset glyphs must not paint over Done in a short window.
+                    done->forceActiveFocus(Qt::TabFocusReason);
+                    const auto image = window->grabWindow();
+                    const auto dpr = image.devicePixelRatio();
+                    const auto button = image.copy(QRectF(done->mapToScene({0, 0}) * dpr, done->size() * dpr).toRect());
+                    QVERIFY(!button.isNull());
+                    if (section == "General")
+                        footer = button;
+                    else
+                        QCOMPARE(button, footer);
+                }
+                if (!screenshots.isEmpty()) {
+                    const auto path = QString("%1/settings-%2-%3.png").arg(screenshots).arg(size.width()).arg(section);
+                    QVERIFY(window->grabWindow().save(path));
+                }
+            }
+        }
+        QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+        QTRY_VERIFY(field->hasActiveFocus());
+        for (const QString term : {"do day", "độ dày", "width", "thickness"}) {
+            QVERIFY(field->setProperty("text", term));
+            QTRY_VERIFY(results->isVisible() && results->property("count").toInt() >= 3);
+        }
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_COMPARE(dialog->property("highlightKey").toString(), QStringLiteral("calligraphyWidth"));
+        QVERIFY(QMetaObject::invokeMethod(dialog, "showTrial"));
+        QVERIFY(resizeAndPresent(window, {1180, 800}));
+        auto *sample = window->findChild<Canvas *>("trialCanvas");
+        auto *clear = window->findChild<QQuickItem *>("clearTrial");
+        QVERIFY(sample && clear);
+        const auto click = [&](QQuickItem *item) {
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                              item->mapToScene(item->boundingRect().center()).toPoint());
+        };
+        click(sample);
+        QTRY_COMPARE(sample->sheet().strokes.size(), 1);
+        click(clear);
+        QTRY_VERIFY(sample->sheet().strokes.isEmpty());
+        QVERIFY(!ink->modified() && !ink->canUndo() && ink->sheet().strokes.isEmpty());
+        // Repeater delegates can only be reached through the visual tree.
+        const auto findField = [](const auto &self, QQuickItem *item, const QString &name) -> QQuickItem * {
+            if (item->objectName() == name)
+                return item;
+            for (auto *child : item->childItems())
+                if (auto *match = self(self, child, name))
+                    return match;
+            return nullptr;
+        };
+        const auto option = [&](const QString &key) {
+            return findField(findField, window->contentItem(), "field-" + key);
+        };
+        auto *smooth = option("calligraphySmoothing");
+        auto *trail = option("calligraphyTrail");
+        auto *settle = option("calligraphySettle");
+        auto *midpoint = option("calligraphyMidpoint");
+        QVERIFY(smooth && trail && settle && midpoint);
+        QVERIFY(settings->setValues({{"calligraphyPreset", "responsive"}, {"calligraphyCurve", "soft"}}));
+        QCOMPARE(smooth->property("current").toInt(), 3);
+        QCOMPARE(trail->property("current").toInt(), 2);
+        QCOMPARE(settle->property("current").toInt(), 8);
+        QCOMPARE(midpoint->property("current").toInt(), 75);
+        QVERIFY(QMetaObject::invokeMethod(smooth, "save", Q_ARG(QVariant, QVariant(5))));
+        QCOMPARE(settings->value("calligraphyPreset").toString(), "custom");
+        QCOMPARE(settings->value("calligraphySmoothing").toInt(), 5);
+        QCOMPARE(settings->value("calligraphyTrail").toInt(), 2);
+        QCOMPARE(settings->value("calligraphySettle").toInt(), 8);
+        QVERIFY(settings->setValues({{"calligraphyPreset", "smooth"}, {"calligraphyCurve", "firm"}}));
+        QCOMPARE(smooth->property("current").toInt(), 15);
+        QCOMPARE(trail->property("current").toInt(), 6);
+        QCOMPARE(settle->property("current").toInt(), 25);
+        QCOMPARE(midpoint->property("current").toInt(), 25);
+        QVERIFY(QMetaObject::invokeMethod(dialog, "selectSection", Q_ARG(QString, QStringLiteral("General"))));
+        auto *motion = option("reduceMotion");
+        QVERIFY(motion);
+        QVERIFY(QMetaObject::invokeMethod(motion, "save", Q_ARG(QVariant, QVariant(true))));
+        QCOMPARE(settings->value("reduceMotion").toBool(), true);
+    }
+
+    void deferLayoutAndThemeUntilLift()
+    {
+        QQmlApplicationEngine engine;
+        engine.loadFromModule("Folio", "Main");
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0));
+        QVERIFY(window && QTest::qWaitForWindowActive(window));
+        auto *settings = window->findChild<Settings *>("settings");
+        auto *ink = window->findChild<WritingSheet *>("ink");
+        auto *handle = window->findChild<QQuickItem *>("focusControls");
+        auto *pen = window->findChild<QQuickItem *>("pen");
+        QVERIFY(settings && ink && handle && pen);
+        QVERIFY(!handle->isVisible() && pen->isVisible());
+        QVERIFY(settings->setValue("theme", "Light"));
+        const auto point = ink->mapToScene({70, 85}).toPoint();
+        const auto desk = window->color();
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, point);
+        QVERIFY(ink->writing());
+        QVERIFY(settings->setValues({{"theme", "Dark"}, {"adaptivePaper", true}}));
+        QTest::keyClick(window, Qt::Key_F11);
+        QCOMPARE(window->color(), desk);
+        QVERIFY(!handle->isVisible() && !ink->adaptivePaper());
+        QCOMPARE(ink->mapToScene({70, 85}).toPoint(), point);
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, point);
+        QTRY_VERIFY(window->color() != desk && handle->isVisible() && !pen->isVisible());
+        QVERIFY(ink->adaptivePaper());
+        QCOMPARE(ink->sheet().strokes.size(), 1);
+        const auto center = handle->mapToScene(handle->boundingRect().center()).toPoint();
+        QTest::mouseMove(window, center);
+        QVERIFY(!pen->isVisible());
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, center);
+        QTRY_VERIFY(pen->isVisible());
+        QTRY_VERIFY_WITH_TIMEOUT(!pen->isVisible(), 4200);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!handle->isVisible());
+        QCOMPARE(ink->sheet().strokes.size(), 1);
+        ink->undo();
+        QVERIFY(!ink->canUndo());
+
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, point);
+        QTest::keyClick(window, Qt::Key_Comma, Qt::ControlModifier);
+        QVERIFY(!window->findChild<QObject *>("settingsDialog"));
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, point);
+        QTRY_VERIFY(window->findChild<QObject *>("settingsDialog"));
+        QCOMPARE(ink->sheet().strokes.size(), 1);
+    }
+
+    void previewPreservesLocalFocusAndPinnedSidebar()
+    {
+        QQmlApplicationEngine engine;
+        engine.loadFromModule("Folio", "Main");
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0));
+        QVERIFY(window && QTest::qWaitForWindowActive(window));
+        auto *settings = window->findChild<Settings *>("settings");
+        auto *sidebar = window->findChild<QQuickItem *>("explorer");
+        QVERIFY(settings && sidebar);
+        QTest::keyClick(window, Qt::Key_F11);
+        QTRY_VERIFY(window->property("focusMode").toBool());
+        QVERIFY(settings->preview({{"layout", "Minimal"}}));
+        QVERIFY(!window->property("focusMode").toBool());
+        QCOMPARE(window->property("sessionLayout").toString(), "Focus");
+        settings->revert();
+        QVERIFY(window->property("focusMode").toBool());
+        QVERIFY(settings->setValue("layout", "Minimal"));
+        QVERIFY(window->property("focusMode").toBool());
+        QTest::keyClick(window, Qt::Key_F11);
+        QTRY_VERIFY(!window->property("focusMode").toBool());
+        QTest::keyClick(window, Qt::Key_B, Qt::ControlModifier);
+        QTRY_VERIFY(sidebar->property("shown").toBool());
+        QVERIFY(sidebar->setProperty("pinned", true));
+        const auto inset = sidebar->property("inset").toReal();
+        QVERIFY(inset > 0);
+        QVERIFY(settings->preview({{"layout", "Focus"}}));
+        QVERIFY(!sidebar->isVisible());
+        QCOMPARE(sidebar->property("inset").toReal(), 0.);
+        settings->revert();
+        QVERIFY(sidebar->isVisible());
+        QCOMPARE(sidebar->property("inset").toReal(), inset);
+        QVERIFY(settings->setValue("layout", "Focus"));
+        QVERIFY(!window->property("focusMode").toBool());
+    }
+
+    void layoutPreviewAndReordering()
+    {
+        QQmlApplicationEngine engine;
+        engine.loadFromModule("Folio", "Main");
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0));
+        QVERIFY(window && QTest::qWaitForWindowActive(window));
+        auto *settings = window->findChild<Settings *>("settings");
+        auto *view = window->findChild<QQuickItem *>("pageView");
+        QVERIFY(settings && view);
+        QVERIFY(view->setProperty("zoom", 1.25));
+        const auto rect = [&](const char *name) {
+            const auto *item = window->findChild<QQuickItem *>(name);
+            return item && item->isVisible() ? item->mapRectToScene(item->boundingRect()) : QRectF{};
+        };
+        QVERIFY(resizeAndPresent(window, {750, 480}));
+        QVERIFY(settings->preview({{"scale", 150}, {"layout", "Minimal"}, {"pageSide", "Left"}}));
+        QVERIFY(resizeAndPresent(window, {750, 480}));
+        QTRY_VERIFY(rect("keepLayout").isValid() && rect("revertLayout").isValid());
+        QVERIFY(rect("keepLayout").right() <= 750 && rect("revertLayout").bottom() <= 480);
+        QVERIFY(rect("moreTools").right() <= 750);
+        QVERIFY(rect("pageActions").right() <= rect("pageView").left());
+        QVERIFY(!rect("exportButton").isValid() && rect("pen").isValid());
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, rect("revertLayout").center().toPoint());
+        QTRY_VERIFY(!settings->previewing() && rect("exportButton").isValid());
+        QCOMPARE(settings->value("scale").toInt(), 100);
+        QCOMPARE(view->property("zoom").toReal(), 1.25);
+        QVERIFY(settings->preview({{"toolbarOrder", QStringList{"History", "Writing", "Editing", "Extras"}},
+                                  {"hiddenGroups", QStringList{"Extras"}}, {"density", "Compact"}}));
+        QVERIFY(resizeAndPresent(window, {750, 480}));
+        QTRY_VERIFY(rect("keepLayout").isValid());
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, rect("keepLayout").center().toPoint());
+        QTRY_VERIFY(!settings->previewing());
+        QVERIFY(resizeAndPresent(window, {1180, 800}));
+        QTRY_VERIFY(rect("redo").right() <= rect("calligraphy").left());
+        QVERIFY(rect("calligraphy").width() >= 32 && !rect("replayButton").isValid());
+        QCOMPARE(view->property("zoom").toReal(), 1.25);
+    }
+
+    void scaledToolbarFitsSmallWindow()
+    {
+        QQmlApplicationEngine engine;
+        engine.loadFromModule("Folio", "Main");
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0));
+        QVERIFY(window && QTest::qWaitForWindowActive(window));
+        auto *settings = window->findChild<Settings *>("settings");
+        QVERIFY(settings);
+        for (int scale : {85, 90, 100, 110, 125, 150}) {
+            QVERIFY(settings->setValues({{"scale", scale}, {"iconSize", "Large"}}));
+            QVERIFY(resizeAndPresent(window, {750, 480}));
+            qreal end = 0;
+            for (const auto name : {"calligraphy", "pen", "highlighter", "colorButton", "penSize", "eraser",
+                                    "undo", "redo", "moreTools", "saveButton", "exportButton"}) {
+                const auto *item = window->findChild<QQuickItem *>(name);
+                QVERIFY(item);
+                if (scale > 100 && (qstrcmp(name, "saveButton") == 0 || qstrcmp(name, "exportButton") == 0))
+                    continue;
+                QVERIFY2(item->isVisible(), name);
+                const auto box = item->mapRectToScene(item->boundingRect());
+                QVERIFY2(box.width() >= 36 && box.height() >= 36 && box.left() >= end - 0.01
+                         && box.right() <= window->width(),
+                         qPrintable(QString("%1 at %2%, x=%3 w=%4 after %5")
+                                        .arg(name).arg(scale).arg(box.x()).arg(box.width()).arg(end)));
+                end = box.right();
+            }
+        }
     }
 
     void exportProgressDoesNotSuspendThePen()
@@ -606,6 +914,34 @@ private slots:
         QCOMPARE(moved.color.name(), "#008055");
         QCOMPARE(moved.color.alpha(), 61);
         QVERIFY(QLineF(moved.samples.first().point, {150, 210}).length() < 1);
+    }
+
+    void closingRetriesUnsavedPreferences()
+    {
+        QStandardPaths::setTestModeEnabled(true);
+        QCoreApplication::setApplicationName("folio-test-" + QUuid::createUuid().toString(QUuid::Id128));
+        const auto root = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+        QVERIFY(root.endsWith(QCoreApplication::applicationName()));
+        const auto cleanup = qScopeGuard([&] { QDir(root).removeRecursively(); });
+        Settings::enablePersistence();
+        QQmlApplicationEngine engine;
+        engine.loadFromModule("Folio", "Main");
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0));
+        QVERIFY(window && QTest::qWaitForWindowActive(window));
+        auto *profile = window->findChild<Settings *>("settings");
+        auto *dialog = window->findChild<QObject *>("unsavedSettings");
+        QVERIFY(profile && dialog);
+        QLockFile lock(root + "/Settings/settings.lock");
+        QVERIFY(lock.tryLock());
+        QVERIFY(profile->setValue("reduceMotion", true));
+        QVERIFY(!window->close());
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        QVERIFY(!profile->error().isEmpty());
+        lock.unlock();
+        QVERIFY(QMetaObject::invokeMethod(dialog, "accept"));
+        QTRY_VERIFY(!window->isVisible());
+        Settings reopened(root + "/Settings", false);
+        QVERIFY(reopened.value("reduceMotion").toBool());
     }
 };
 

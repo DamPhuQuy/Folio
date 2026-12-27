@@ -5,12 +5,17 @@ import QtQuick.Controls.Basic
 Column {
     id: bar
     required property WritingSheet ink
+    required property bool leftSide
+    required property real uiScale
+    required property int iconSize
+    required property real availableHeight
+    readonly property bool showArrows: ink.pageCount > 1 && availableHeight >= 266
     signal zoomRequested(real factor)
     signal paperRequested()
     signal pagesRequested()
     signal failed(string reason)
 
-    width: Window.width < 1000 ? 56 : 72
+    width: Math.max(56, Math.round((Window.width < 1000 ? 56 : 72) * uiScale))
     spacing: 2
     Accessible.role: Accessible.ToolBar
     Accessible.name: "Pages and zoom"
@@ -20,15 +25,18 @@ Column {
     }
 
     component PageButton: ActionButton {
-        width: Math.min(parent.width - 4, 68)
+        width: parent.width - 4
+        height: Math.max(36, Math.min(Math.round(36 * bar.uiScale),
+                    Math.floor((bar.availableHeight - 38) / (bar.showArrows ? 7 : 5))))
+        iconSize: Math.min(height - 6, Math.round(bar.iconSize * Math.max(1, bar.uiScale)))
         anchors.horizontalCenter: parent.horizontalCenter
-        font.pixelSize: 13
+        font.pixelSize: Math.round(13 * bar.uiScale)
         palette.buttonText: bar.palette.dark
         horizontalPadding: 2
     }
 
     PageButton {
-        visible: bar.ink.pageCount > 1
+        visible: bar.showArrows
         text: "Previous page"
         path: "M5 15L12 8 19 15"
         enabled: bar.ink.pageIndex > 0
@@ -41,7 +49,7 @@ Column {
             const separator = count < 100 ? " / " : count < 1000 ? "/" : "\n"
             return (bar.ink.pageIndex + 1) + separator + count
         }
-        font.pixelSize: bar.ink.pageCount >= 100 ? 11 : 13
+        font.pixelSize: Math.round((bar.ink.pageCount >= 100 ? 11 : 13) * bar.uiScale)
         font.weight: Font.Bold
         palette.buttonText: bar.palette.windowText
         hint: "Manage page " + (bar.ink.pageIndex + 1) + " of " + bar.ink.pageCount
@@ -52,7 +60,7 @@ Column {
             id: pageMenu
             width: 210
             y: (parent.height - height) / 2
-            x: -width - 6
+            x: bar.leftSide ? parent.width + 6 : -width - 6
             FolioMenu.Entry { text: "Page paper…"; onTriggered: bar.paperRequested() }
             FolioMenu.Entry { text: "Duplicate page"; onTriggered: bar.check(bar.ink.duplicatePage()) }
             FolioMenu.Entry {
@@ -70,7 +78,7 @@ Column {
         }
     }
     PageButton {
-        visible: bar.ink.pageCount > 1
+        visible: bar.showArrows
         text: "Next page"
         path: "M5 9L12 16 19 9"
         enabled: bar.ink.pageIndex + 1 < bar.ink.pageCount
@@ -84,6 +92,7 @@ Column {
         onClicked: bar.check(bar.ink.addPage())
     }
     Item {
+        visible: bar.availableHeight >= 294
         width: parent.width
         height: 21
         Rectangle { width: 24; height: 1; color: bar.palette.mid; anchors.centerIn: parent }

@@ -7,13 +7,13 @@ import QtQuick.Dialogs as Files
 Row {
     id: colors
     required property InkCanvas ink
-    readonly property bool highlight: ink.tool === InkCanvas.Highlighter
-    readonly property bool expanded: Window.width >= 1080
+    property bool expanded: Window.width >= 1080
+    property bool compact: false
 
     component Swatch: ToolButton {
         id: swatch
         required property color sample
-        width: 32
+        width: colors.compact ? 32 : 36
         height: 36
         checked: Qt.colorEqual(colors.ink.inkColor, sample)
         Accessible.name: text
@@ -43,7 +43,7 @@ Row {
                     anchors.margins: 4
                     radius: width / 2
                     color: swatch.sample
-                    border.color: "#30172f49"
+                    border.color: swatch.palette.mid
                 }
             }
         }
@@ -52,21 +52,21 @@ Row {
     Swatch {
         id: first
         visible: colors.expanded
-        text: colors.highlight ? "Yellow" : "Navy"
-        sample: colors.highlight ? "#ffe600" : "#172f49"
+        text: "Ink " + sample
+        sample: colors.ink.quickColors[0]
     }
     Swatch {
         id: second
         objectName: "secondInk"
         visible: colors.expanded
-        text: colors.highlight ? "Cyan" : "Blue"
-        sample: colors.highlight ? "#2ef0ff" : "#004de6"
+        text: "Ink " + sample
+        sample: colors.ink.quickColors[1]
     }
     Swatch {
         id: third
         visible: colors.expanded
-        text: colors.highlight ? "Pink" : "Red"
-        sample: colors.highlight ? "#ff80ff" : "#cc243d"
+        text: "Ink " + sample
+        sample: colors.ink.quickColors[2]
     }
     ToolButton {
         id: colorButton
@@ -85,7 +85,7 @@ Row {
                 anchors.centerIn: parent
                 width: 20; height: 20; radius: 10
                 color: colors.ink.inkColor
-                border.color: "#45172f49"
+                border.color: colorButton.palette.mid
             }
             Glyph {
                 visible: !current.visible
@@ -99,6 +99,7 @@ Row {
         background: Rectangle {
             radius: 5
             color: colorButton.hovered || colorPicker.visible ? colorButton.palette.button : "transparent"
+            border.width: 2
             border.color: colorButton.visualFocus ? colorButton.palette.windowText : "transparent"
         }
     }
@@ -110,7 +111,7 @@ Row {
         dim: false
         focus: true
         padding: 12
-        background: Rectangle { color: "white"; radius: 10; border.color: colorButton.palette.mid }
+        background: Rectangle { color: colorButton.palette.window; radius: 10; border.color: colorButton.palette.mid }
         contentItem: Column {
             spacing: 8
             Grid {

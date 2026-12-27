@@ -4,7 +4,7 @@ import QtQuick.Controls.Basic
 Menu {
     id: menu
     component Entry: MenuItem {
-        implicitHeight: Math.max(32, implicitContentHeight + 6)
+        implicitHeight: Math.max(36, implicitContentHeight + 6)
         opacity: enabled ? 1 : 0.52
     }
     padding: 6

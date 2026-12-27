@@ -12,34 +12,121 @@ ApplicationWindow {
     height: 800
     minimumWidth: 750
     minimumHeight: 480
-    color: "#f0eae9"
+    color: look.desk
     FontLoader { id: nunito; source: "resources/nunito/Nunito.ttf" }
     font.family: nunito.name
     font.pixelSize: 14
     font.weight: Font.Medium
 
-    readonly property color plum: "#382a34"
-    readonly property color muted: "#6e5861"
-    readonly property color inactive: "#97888d"
-    readonly property color blush: "#f4e9eb"
-    palette.window: "#fffcfb"
-    palette.windowText: plum
-    palette.base: "white"
-    palette.text: plum
-    palette.button: blush
-    palette.buttonText: plum
-    palette.brightText: "#a12b27"
-    palette.dark: muted
-    palette.highlight: "#9e304c"
-    palette.highlightedText: "white"
-    palette.light: blush
-    palette.shadow: plum
-    palette.mid: "#d9ced0"
-    palette.midlight: "#e8d6da"
-    palette.placeholderText: muted
-    palette.disabled.windowText: inactive
-    readonly property bool compact: width < 1000
+    FolioSettings {
+        id: profile
+        objectName: "settings"
+        writing: view.sheet.writing
+        onValuesChanged: {
+            if (view.sheet.writing) window.pendingValues = true
+            else window.applySettings(false)
+        }
+    }
+    FolioAppearance {
+        id: look
+        options: profile.values
+    }
+    property bool pendingValues: false
+    property bool pendingSettings: false
+    property bool pendingFocus: false
+    property string sessionLayout: "Standard"
+    property string previewLayout
+    readonly property string displayedLayout: previewLayout || sessionLayout
+    readonly property bool sessionSidebar: sidebar.shown && sidebar.pinned
+    readonly property bool focusMode: displayedLayout === "Focus"
+    readonly property bool minimal: displayedLayout !== "Standard"
+    readonly property real available: width / Math.max(1, look.scale)
+    readonly property bool compact: available < 1000 || look.dense || look.scale < 1
+    readonly property bool showPages: !focusMode
+    readonly property bool pagesOnLeft: look.options.pageSide === "Left"
+    readonly property real pageMargin: showPages ? pages.width : 0
     property bool closingAfterSave: false
+
+    function applySettings(initialize: bool) {
+        const mode = look.options.layout
+        // Detach the map from the live model until the next change at a safe point.
+        const values = Object.assign({}, profile.values)
+        look.options = values
+        const paper = {size: values.paperSize, orientation: values.paperOrientation,
+                       template: values.paperPattern, bg: values.paperColor, borderLines: values.paperMargins}
+        filesModel.setDefaultPaper(paper)
+        view.sheet.setDefaults(paper, values.alwaysDefaultPaper,
+                               values.rememberLastUsed ? Object.assign({}, values, values.lastTools) : values, initialize)
+        if (profile.previewing) {
+            if (mode !== values.layout) previewLayout = values.layout
+        } else if (previewLayout) {
+            // Keep publishes the previewed mode. Revert leaves the window's own mode intact.
+            if (previewLayout === values.layout) {
+                sessionLayout = values.layout
+                if (focusMode && sidebar.shown) sidebar.dismiss()
+            }
+            previewLayout = ""
+        } else if (mode !== values.layout && !focusMode && values.layout !== "Focus") {
+            sessionLayout = values.layout
+        }
+        pendingValues = false
+    }
+    Component.onCompleted: {
+        applySettings(true)
+        sessionLayout = look.options.layout
+    }
+    function restoreLayout(mode: string, pinned: bool) {
+        if (["Focus", "Standard", "Minimal"].includes(mode)) sessionLayout = mode
+        sidebar.pinned = pinned
+        if (pinned && !focusMode) {
+            sidebar.show(false)
+            view.sheet.forceActiveFocus()
+        }
+    }
+    function toggleFocus() {
+        if (view.sheet.writing) {
+            pendingFocus = !pendingFocus
+            return
+        }
+        sessionLayout = focusMode ? (look.options.layout === "Minimal" ? "Minimal" : "Standard") : "Focus"
+    }
+    function openSettings() {
+        if (view.sheet.writing) pendingSettings = true
+        else settingsLayer.open(activeFocusItem)
+    }
+    Shortcut {
+        sequence: "Ctrl+,"
+        enabled: !settingsLayer.active && !window.Overlay.overlay.visible && !documents.blocked
+        onActivated: window.openSettings()
+    }
+    Shortcut {
+        sequence: "F11"
+        enabled: !window.Overlay.overlay.visible && !documents.blocked
+        onActivated: window.toggleFocus()
+    }
+    Shortcut {
+        sequence: "Escape"
+        enabled: window.focusMode && !sidebar.shown && view.sheet.enabled
+                 && view.sheet.guide === InkCanvas.NoGuide && view.sheet.tool < InkCanvas.Select
+        onActivated: window.toggleFocus()
+    }
+
+    palette.window: look.panel
+    palette.windowText: look.text
+    palette.base: look.dark ? "#17161a" : "white"
+    palette.text: look.text
+    palette.button: look.button
+    palette.buttonText: look.text
+    palette.brightText: look.dark ? "#ffabb1" : "#a12b27"
+    palette.dark: look.muted
+    palette.highlight: look.accent
+    palette.highlightedText: look.textOn(look.accent)
+    palette.light: look.button
+    palette.shadow: look.dark ? "black" : look.text
+    palette.mid: look.border
+    palette.midlight: Qt.tint(look.button, Qt.alpha(look.text, 0.09))
+    palette.placeholderText: look.muted
+    palette.disabled.windowText: Qt.alpha(look.text, 0.55)
 
     Workspace {
         id: filesModel
@@ -50,35 +137,76 @@ ApplicationWindow {
         onUnavailable: path => view.sheet.fileUnavailable(path)
         onTrashed: path => view.sheet.filesTrashed(path)
         onFailed: reason => failure.show(reason)
+        onBackgroundError: reason => settingsLayer.report(reason)
+        onRestored: path => {
+            settingsLayer.close()
+            if (path.toLowerCase().endsWith(".folio")) sidebar.choose(path)
+            else Qt.openUrlExternally(location(path))
+        }
     }
     Connections {
         target: view.sheet
+        function onToolsEdited() {
+            if (!profile.safeMode && look.options.rememberLastUsed)
+                profile.setValue("lastTools", view.sheet.toolState())
+        }
         function onFileOpened(path) { filesModel.recordOpen(path) }
         function onFileSaved(path) { filesModel.recordSave(path) }
+    }
+    Connections {
+        target: view.sheet
+        enabled: window.pendingValues || window.pendingFocus || window.pendingSettings
+        function onWritingChanged() {
+            if (view.sheet.writing) return
+            if (window.pendingValues) window.applySettings(false)
+            if (window.pendingFocus) {
+                window.pendingFocus = false
+                window.toggleFocus()
+            }
+            if (window.pendingSettings) {
+                window.pendingSettings = false
+                window.openSettings()
+            }
+        }
     }
 
     onClosing: event => {
         if (exportDialog.running) { event.accepted = false; exportDialog.showProgress(); return }
         if (textBox.visible || view.sheet.busy) { event.accepted = false; return }
+        if (profile.previewing) profile.revert()
         if (!view.sheet.finishSession()) {
             event.accepted = false
             confirmClose.open()
+        } else if (!profile.savePending()) {
+            event.accepted = false
+            unsavedSettings.open()
         }
     }
 
     header: Rectangle {
-        height: 52
-        color: window.palette.window
+        visible: !window.focusMode || handle.expanded
+        height: visible ? Math.round((look.dense ? 46 : 52) * look.scale) : 0
+        color: look.toolbar
+        palette.window: look.toolbar
+        palette.windowText: look.textOn(look.toolbar)
+        palette.buttonText: look.textOn(look.toolbar)
+        palette.dark: look.secondaryOn(look.toolbar)
+        palette.button: look.buttonOn(look.toolbar)
+        palette.highlight: look.accentOn(look.toolbar)
+        palette.highlightedText: look.textOn(look.accentOn(look.toolbar))
+        TapHandler { onPressedChanged: handle.interact() }
         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: window.palette.mid }
         RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: window.compact ? 4 : 12
-            anchors.rightMargin: window.compact ? 6 : 14
+            x: window.compact ? 4 : 12
+            width: window.available - x - (window.compact ? 6 : 14)
+            height: parent.height / scale
+            scale: Math.max(1, look.scale)
+            transformOrigin: Item.TopLeft
             spacing: window.compact ? 4 : 10
             DocumentBar {
                 id: documents
-                visible: view.sheet.standalone
-                Layout.preferredWidth: Math.min(210, 114 + (window.width - 750) / 4)
+                visible: view.sheet.standalone && !window.minimal && window.available >= 725
+                Layout.preferredWidth: Math.min(210, 114 + (window.available - 750) / 4)
                 Layout.minimumWidth: Layout.preferredWidth
                 Layout.maximumWidth: Layout.preferredWidth
                 Layout.fillHeight: true
@@ -95,20 +223,30 @@ ApplicationWindow {
                 onFailed: reason => failure.show(reason)
             }
             LibraryBar {
-                visible: hasLibrary
+                visible: hasLibrary && !window.minimal && window.available >= 725
                 id: library
-                Layout.preferredWidth: Math.min(300, 146 + Math.max(0, window.width - 1000) / 3
-                                                + (library.hasLibrary && window.width >= 1150 ? 26 : 0))
+                Layout.preferredWidth: Math.min(300, 146 + Math.max(0, window.available - 1000) / 3
+                                                + (library.hasLibrary && window.available >= 1150 ? 26 : 0))
                 Layout.minimumWidth: Layout.preferredWidth
                 Layout.maximumWidth: Layout.preferredWidth
                 Layout.fillHeight: true
                 ink: view.sheet
                 onPaperRequested: paperDialog.choose()
                 onCloseRequested: window.close()
+                onSettingsRequested: window.openSettings()
                 onFailed: reason => failure.show(reason)
             }
             WritingTools {
-                Layout.leftMargin: Math.max(0, (window.width - 1180) / 2)
+                Layout.leftMargin: Math.max(0, (window.available - 1180) / 2)
+                shortcutsEnabled: !sidebar.editing && !sidebar.blockingInput
+                sidebarOpen: sidebar.shown
+                appearance: look
+                viewport: window.available
+                minimal: window.minimal
+                onSettingsRequested: window.openSettings()
+                onSaveRequested: library.hasLibrary ? library.saveSheet() : documents.save()
+                onExportRequested: exportDialog.choose()
+                onLibraryRequested: sidebar.toggle()
                 Layout.fillHeight: true
                 Layout.fillWidth: true
                 ink: view.sheet
@@ -122,17 +260,18 @@ ApplicationWindow {
             }
             ActionButton {
                 objectName: "saveButton"
+                visible: !window.minimal && window.available >= 725
                 text: view.sheet.readOnly && !window.compact ? "Save As" : "Save"
                 hint: view.sheet.draft ? "Choose a name and folder" : "Save document"
                 highlighted: view.sheet.modified || view.sheet.readOnly
-                palette.buttonText: window.palette.highlight
+                palette.buttonText: look.accentOn(look.toolbar)
                 horizontalPadding: window.compact ? 8 : 14
                 font.weight: Font.DemiBold
                 onClicked: library.hasLibrary ? library.saveSheet() : documents.save()
             }
             ActionButton {
                 objectName: "exportButton"
-                visible: view.sheet.standalone
+                visible: view.sheet.standalone && !window.minimal && window.available >= 725
                 text: "Export"
                 path: "M12 15V3 M6 9L12 3L18 9 M4 14V21H20V14"
                 onClicked: exportDialog.choose()
@@ -143,7 +282,17 @@ ApplicationWindow {
     Explorer {
         id: sidebar
         objectName: "explorer"
-        visible: view.sheet.standalone
+        previewing: profile.previewing
+        visible: view.sheet.standalone && (!window.focusMode || handle.expanded)
+        scale: Math.max(1, Math.min(look.scale, window.width * 0.48 / 264))
+        onShownChanged: if (shown && window.focusMode) handle.expanded = true
+        palette.window: look.sidebar
+        palette.windowText: look.textOn(look.sidebar)
+        palette.buttonText: look.textOn(look.sidebar)
+        palette.button: look.buttonOn(look.sidebar)
+        palette.dark: look.secondaryOn(look.sidebar)
+        palette.highlight: look.accentOn(look.sidebar)
+        palette.highlightedText: look.textOn(look.accentOn(look.sidebar))
         ink: view.sheet
         workspace: filesModel
         onOpenRequested: path => documents.check(ink.openDocument(path))
@@ -151,6 +300,7 @@ ApplicationWindow {
         onDiscardRequested: path => documents.check(ink.discardDraft(path))
         onExportRequested: paths => exportDialog.choose([], paths)
         onDismissed: ink.forceActiveFocus()
+        onSettingsRequested: window.openSettings()
     }
 
     ListView {
@@ -159,8 +309,9 @@ ApplicationWindow {
         anchors.left: parent.left
         anchors.leftMargin: sidebar.inset
         anchors.right: parent.right
-        height: visible ? 36 : 0
-        visible: view.sheet.standalone && count > 1
+        height: visible ? Math.max(look.dense ? 32 : 36, Math.round(36 * look.scale)) : 0
+        visible: view.sheet.standalone && !window.focusMode && look.options.tabBar !== "Hidden"
+                 && (count > 1 || look.options.tabBar === "Always")
         clip: true
         orientation: ListView.Horizontal
         currentIndex: view.sheet.tabIndex
@@ -188,12 +339,12 @@ ApplicationWindow {
                     verticalAlignment: Text.AlignVCenter
                     elide: Text.ElideRight
                     font.weight: tab.active ? Font.Bold : Font.Medium
-                    color: tab.active ? window.palette.highlight : window.palette.dark
+                    color: tab.active ? look.accentOn(look.panel) : look.secondaryOn(look.desk)
                 }
                 background: Rectangle {
                     color: tabButton.hovered ? window.palette.button : "transparent"
                     border.width: tabButton.visualFocus ? 2 : 0
-                    border.color: window.plum
+                    border.color: look.text
                 }
                 ToolTip.text: view.sheet.tabPaths[tab.index] || "Draft"
                 ToolTip.visible: hovered
@@ -254,8 +405,13 @@ ApplicationWindow {
         id: view
         anchors.fill: parent
         anchors.topMargin: tabs.height + warning.height + (window.compact ? 8 : 12)
-        anchors.rightMargin: pages.width
-        anchors.leftMargin: Math.max(sidebar.inset, Math.min(pages.width, Math.max(0, window.width - pages.width - sheet.implicitWidth - 24)))
+        anchors.rightMargin: window.pagesOnLeft ? balancedMargin : window.pageMargin
+        anchors.leftMargin: window.pagesOnLeft ? sidebar.inset + window.pageMargin : Math.max(sidebar.inset, balancedMargin)
+        anchors.bottomMargin: window.focusMode ? handle.height : 0
+        readonly property real balancedMargin: Math.min(window.pageMargin,
+            Math.max(0, window.width - window.pageMargin - sheet.implicitWidth - 24))
+        sheet.writingOptions: look.options
+        sheet.adaptivePaper: look.dark && look.options.adaptivePaper
         headerHeight: window.header.height
         sheet.inputExclusion: exportDialog.progressItem
         blocked: sidebar.blockingInput || documents.blocked
@@ -264,7 +420,15 @@ ApplicationWindow {
 
     PageControls {
         id: pages
-        anchors.right: parent.right
+        visible: window.showPages
+        x: window.pagesOnLeft ? sidebar.inset : parent.width - width
+        leftSide: window.pagesOnLeft
+        uiScale: look.scale
+        iconSize: look.iconSize
+        availableHeight: parent.height - warning.height - tabs.height
+        palette.windowText: look.textOn(look.desk)
+        palette.dark: look.secondaryOn(look.desk)
+        palette.button: look.buttonOn(look.desk)
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: (warning.height + tabs.height) / 2
         ink: view.sheet
@@ -272,6 +436,25 @@ ApplicationWindow {
         onZoomRequested: factor => view.zoomBy(factor)
         onPagesRequested: thumbnails.open()
         onFailed: reason => failure.show(reason)
+    }
+
+    FocusControls {
+        id: handle
+        visible: window.focusMode
+        position: look.options.focusPosition
+        writing: visible && view.sheet.writing
+        sidebarOpen: sidebar.shown
+        palette.buttonText: look.textOn(look.desk)
+        onExitRequested: window.toggleFocus()
+    }
+    SettingsOverlay {
+        id: settingsLayer
+        anchors.fill: parent
+        anchors.topMargin: warning.height + tabs.height
+        z: 20
+        model: profile
+        files: filesModel
+        sheet: view.sheet
     }
 
     PagesPanel {
@@ -341,6 +524,24 @@ ApplicationWindow {
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             text: failure.reason
+        }
+    }
+    FolioDialog {
+        id: unsavedSettings
+        objectName: "unsavedSettings"
+        width: 480
+        title: "Settings are still unsaved"
+        standardButtons: Dialog.Retry | Dialog.Cancel | Dialog.Discard
+        onOpened: standardButton(Dialog.Discard).text = "Exit without saving settings"
+        contentItem: Label {
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            text: profile.error
+        }
+        onAccepted: Qt.callLater(() => window.close())
+        onDiscarded: {
+            profile.discardPending()
+            Qt.callLater(() => window.close())
         }
     }
     FolioDialog {

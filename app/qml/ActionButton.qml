@@ -4,6 +4,7 @@ import QtQuick.Controls.Basic
 ToolButton {
     id: action
     property string path
+    property int iconSize: 24
     property string hint: text
     property bool showName: !path
     property bool dropdown: false
@@ -30,6 +31,7 @@ ToolButton {
             Glyph {
                 visible: action.path !== ""
                 path: action.path
+                scale: action.iconSize / 24
                 tint: action.tint
                 anchors.verticalCenter: parent.verticalCenter
             }

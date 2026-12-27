@@ -321,10 +321,10 @@ private slots:
         QVERIFY(window && QTest::qWaitForWindowActive(window));
         auto *explorer = window->findChild<QObject *>("explorer");
         auto *panel = window->findChild<QQuickItem *>("explorerPanel");
-        auto *settingsDialog = window->findChild<QObject *>("backupDialog");
+        QVERIFY(!window->findChild<QObject *>("settingsDialog"));
         auto *workspace = window->findChild<Workspace *>("workspace");
         auto *search = window->findChild<QQuickItem *>("explorerSearch");
-        QVERIFY(explorer && panel && settingsDialog && workspace && search);
+        QVERIFY(explorer && panel && workspace && search);
         window->resize(750, 480);
         QTest::keyClick(window, Qt::Key_B, Qt::ControlModifier);
         QTRY_VERIFY(panel->isVisible());
@@ -349,9 +349,11 @@ private slots:
         QSignalSpy changes(workspace, &Workspace::entriesChanged);
         QVERIFY(!changes.wait(250)); // Esc was pressed before the 120 ms search delay.
         QVERIFY(QMetaObject::invokeMethod(explorer, "settings"));
-        QTRY_VERIFY(settingsDialog->property("visible").toBool());
+        QTRY_VERIFY(window->findChild<QObject *>("settingsDialog"));
+        QPointer<QObject> settingsDialog = window->findChild<QObject *>("settingsDialog");
+        QTRY_VERIFY(settingsDialog && settingsDialog->property("visible").toBool());
         QTest::keyClick(window, Qt::Key_Escape);
-        QTRY_VERIFY(!settingsDialog->property("visible").toBool());
+        QTRY_VERIFY(!settingsDialog);
     }
 
     void stopSearchKeepsCurrentFileWatch()

@@ -23,6 +23,9 @@ endif()
 add_subdirectory(src)
 
 set(qml_files
+    qml/FocusControls.qml qml/FolioAppearance.qml qml/SettingsOverlay.qml
+    qml/settings/SettingsDialog.qml qml/settings/SettingsCatalog.qml qml/settings/SettingField.qml
+    qml/settings/WritingTrial.qml qml/settings/ThemeTools.qml
     qml/Main.qml qml/PageView.qml qml/WritingTools.qml qml/InkColorButton.qml
     qml/LibraryBar.qml qml/PageControls.qml qml/OrganizeDialog.qml
     qml/Explorer.qml qml/BackupDialog.qml qml/ExportDialog.qml
@@ -41,14 +44,13 @@ qt_add_qml_module(ink STATIC
     QML_FILES ${qml_files}
     RESOURCES resources/folio.png resources/nunito/Nunito.ttf resources/nunito/OFL.txt
     SOURCES
-        src/canvas/writing.cpp src/canvas/cursor.cpp
+        src/settingsqml.h src/canvas/writing.cpp src/canvas/cursor.cpp src/sheet/session_store.cpp
         src/canvas/canvas.h src/canvas/canvas.cpp
         src/canvas/input.cpp src/canvas/tools.cpp src/canvas/gesture.cpp
         src/canvas/objects.cpp src/canvas/shapes.cpp src/canvas/selection.cpp
         src/canvas/scene.cpp src/canvas/stroke_node.cpp
         src/canvas/stencil.cpp src/canvas/laser_trail.cpp
         src/playback/replay.h src/playback/replay.cpp
-        src/sheet/session_store.cpp
         src/sheet/writingsheet.h src/sheet/writingsheet.cpp
         src/sheet/documents.cpp src/sheet/document_history.cpp src/sheet/document_pages.cpp
         src/sheet/preview.h src/sheet/preview.cpp
@@ -57,9 +59,9 @@ qt_add_qml_module(ink STATIC
         src/sheet/organization.cpp src/sheet/autosave.cpp src/sheet/output.cpp
 )
 # Qt's generated type registration includes QML element headers by basename.
-target_include_directories(ink PRIVATE src/canvas src/playback src/sheet src/workspace)
+target_include_directories(ink PRIVATE src src/canvas src/playback src/sheet src/workspace)
 target_link_libraries(ink
-    PUBLIC Qt6::Quick folio_library folio_replay folio_workspace
+    PUBLIC Qt6::Quick folio_settings folio_library folio_replay folio_workspace
     PRIVATE Qt6::QuickControls2 Qt6::QuickDialogs2 Qt6::Concurrent folio_sharing)
 
 qt_add_executable(folio WIN32 MACOSX_BUNDLE src/main.cpp)

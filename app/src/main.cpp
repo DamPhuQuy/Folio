@@ -1,4 +1,6 @@
 #include "sheet/writingsheet.h"
+#include "settings/settings.h"
+#include <QStandardPaths>
 #include <QFileOpenEvent>
 #include <QGuiApplication>
 #include <QTemporaryDir>
@@ -7,7 +9,6 @@
 #include <QImageReader>
 #include <QImageWriter>
 #include <QQmlApplicationEngine>
-#include <QSettings>
 #include <cstdio>
 #include <cstring>
 
@@ -42,6 +43,13 @@ int main(int argc, char **argv)
     app.setApplicationVersion(FOLIO_VERSION);
     app.setApplicationDisplayName("Folio");
     app.setWindowIcon(QIcon(":/qt/qml/Folio/folio.png"));
+    const auto smoke = app.arguments().contains("--smoke-test");
+    if (smoke) {
+        app.setApplicationName("folio-smoke-" + QString::number(app.applicationPid()));
+        QStandardPaths::setTestModeEnabled(true);
+    } else {
+        Settings::enablePersistence();
+    }
     QQmlApplicationEngine engine;
     engine.loadFromModule("Folio", "Main");
     if (engine.rootObjects().isEmpty())
@@ -50,7 +58,7 @@ int main(int argc, char **argv)
     if (!sheet)
         return EXIT_FAILURE;
     // Verify the installed QML and image plugins without opening the last library.
-    if (app.arguments().contains("--smoke-test")) {
+    if (smoke) {
         if (app.windowIcon().pixmap(32).isNull()) {
             qCritical("Cannot load the Folio icon.");
             return EXIT_FAILURE;
@@ -74,14 +82,22 @@ int main(int argc, char **argv)
         }
         return EXIT_SUCCESS;
     }
+    auto *window = engine.rootObjects().first();
+    auto *settings = window->findChild<Settings *>("settings");
+    if (!settings)
+        return EXIT_FAILURE;
     app.sheet = sheet;
     for (const auto &arg : app.arguments().sliced(1))
         if (arg.endsWith(".folio", Qt::CaseInsensitive))
             app.requested << arg;
-    if (app.requested.isEmpty()) {
-        const auto last = QSettings().value("lastDocument").toString();
-        if (!last.isEmpty() && QFileInfo::exists(last))
-            app.requested << last;
+    if (app.requested.isEmpty() && !settings->safeMode()) {
+        const auto folder = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+        if (!folder.isEmpty())
+            sheet->beginSession(folder + "/Settings/session.json", settings->value("startup").toString(), window);
+        QObject::connect(&app, &QCoreApplication::aboutToQuit, sheet, [=] {
+            if (!sheet->storeSession(window))
+                qWarning() << sheet->error();
+        });
     }
     for (const auto &path : std::as_const(app.requested))
         sheet->openDocument(path);

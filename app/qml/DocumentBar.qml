@@ -14,15 +14,16 @@ RowLayout {
     signal failed(string reason)
     signal saved()
     signal canceled()
-    readonly property bool blocked: saveFile.visible || openFile.visible
-    readonly property bool shortcuts: visible && ink.enabled
+    readonly property bool blocked: saveFile.visible || openFile.visible || locate.visible
+    readonly property bool shortcuts: ink.standalone && ink.enabled && !explorer.editing
+    readonly property bool sidebarKeys: ink.standalone && !blocked && !ink.writing && !Overlay.overlay.visible
     readonly property string status: ink.error || (ink.readOnly ? "Read-only · Save As to edit"
         : copied.running ? "Page copied" : ink.saving ? "Saving…" : ink.modified ? "Unsaved"
         : ink.draft ? (ink.filePath ? "Saved locally" : "") : ink.flattened ? "Original locked" : "Saved")
     spacing: 2
 
     function check(ok) {
-        if (!ok) failed(ink.error)
+        if (!ok && !missing.visible) failed(ink.error)
     }
     function save(asCopy = false, pageOnly = false) {
         saveFile.pageOnly = pageOnly
@@ -35,6 +36,11 @@ RowLayout {
     Timer { id: copied; interval: 1800 }
     Connections {
         target: bar.ink
+        function onMissingTab(index, path) {
+            missing.index = index
+            missing.path = path
+            missing.open()
+        }
         function onOutputFinished(error, copy) {
             if (copy) copied.restart()
         }
@@ -44,8 +50,8 @@ RowLayout {
     Shortcut { sequences: [StandardKey.Open]; enabled: bar.shortcuts; onActivated: openFile.open() }
     Shortcut { sequences: [StandardKey.New]; enabled: bar.shortcuts; onActivated: bar.check(bar.ink.newDocument()) }
     Shortcut { sequence: "Ctrl+E"; enabled: bar.shortcuts; onActivated: bar.exports.choose() }
-    Shortcut { sequence: "Ctrl+B"; enabled: bar.visible && !bar.blocked; onActivated: bar.explorer.toggle() }
-    Shortcut { sequence: "Ctrl+K"; enabled: bar.visible && !bar.blocked; onActivated: bar.explorer.search() }
+    Shortcut { sequence: "Ctrl+B"; enabled: bar.sidebarKeys; onActivated: bar.explorer.toggle() }
+    Shortcut { sequence: "Ctrl+K"; enabled: bar.sidebarKeys; onActivated: bar.explorer.search() }
     Shortcut { sequence: "Ctrl+W"; enabled: bar.shortcuts; onActivated: bar.check(bar.ink.closeTab(bar.ink.tabIndex)) }
     Shortcut { sequence: "Ctrl+Shift+T"; enabled: bar.shortcuts; onActivated: bar.check(bar.ink.reopenTab()) }
     Shortcut {
@@ -70,7 +76,7 @@ RowLayout {
     ToolButton {
         id: titleButton
         Layout.fillWidth: true
-        Layout.minimumWidth: 32
+        Layout.minimumWidth: 36
         Layout.maximumWidth: Math.max(64, title.implicitWidth, statusLabel.implicitWidth) + 32
         Layout.preferredHeight: 42
         objectName: "documentMenu"
@@ -128,12 +134,52 @@ RowLayout {
             FolioMenu.Entry { text: "Import .wcanvas…"; onTriggered: bar.explorer.importNote() }
             FolioMenu.Entry { text: "Convert old library…"; onTriggered: bar.explorer.convert() }
             FolioMenu.Entry { text: "Recover file…"; onTriggered: bar.explorer.recover() }
-            FolioMenu.Entry { text: "Settings and backups…"; onTriggered: bar.explorer.settings() }
+            FolioMenu.Entry { text: "Settings…"; onTriggered: bar.explorer.settings() }
             MenuSeparator {}
             FolioMenu.Entry { text: "Close tab"; onTriggered: bar.check(bar.ink.closeTab(bar.ink.tabIndex)) }
         }
     }
     Item { Layout.fillWidth: true; Layout.preferredWidth: 0 }
+    FolioDialog {
+        id: missing
+        parent: Overlay.overlay
+        objectName: "missingTab"
+        property int index
+        property string path
+        implicitWidth: 550
+        title: "Document not found"
+        contentItem: ColumnLayout {
+            Label {
+                text: missing.path
+                textFormat: Text.PlainText
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                maximumLineCount: 3
+                elide: Text.ElideMiddle
+            }
+            RowLayout {
+                ActionButton {
+                    text: "Remove from session"
+                    onClicked: { missing.close(); bar.check(bar.ink.closeTab(missing.index)) }
+                }
+                Item { Layout.fillWidth: true }
+                ActionButton { text: "Cancel"; onClicked: missing.close() }
+                ActionButton {
+                    text: "Locate…"
+                    highlighted: true
+                    onClicked: { missing.close(); locate.open() }
+                }
+            }
+        }
+    }
+    Files.FileDialog {
+        id: locate
+        objectName: "locateTab"
+        title: "Locate document"
+        nameFilters: ["Folio (*.folio *.FOLIO)"]
+        onAccepted: bar.check(bar.ink.locateTab(missing.index, selectedFile))
+    }
+
     Files.FileDialog {
         id: openFile
         title: "Open document"
