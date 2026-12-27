@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 4.3)
-project(Folio VERSION 0.1.2 LANGUAGES CXX)
+project(Folio VERSION 0.1.3 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 26)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
