@@ -35,6 +35,8 @@ signals:
 
 private:
     void reset();
+    void refreshPaper();
+    bool adaptive = false;
     void refreshRecording();
     void capture(const QMap<int, Stroke> &before, const QMap<int, Stroke> &after);
     void advance();

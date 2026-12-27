@@ -1,5 +1,6 @@
 #include "sheet/preview.h"
 #include "page/paint.h"
+#include "canvas/adaptive.h"
 
 #include <QCache>
 #include <QPainter>
@@ -32,17 +33,23 @@ qsizetype cost(const Page &page)
     return bytes;
 }
 
-QImage render(const Page &page, int edge)
+QImage render(const Page &page, int edge, bool adaptive)
 {
     const auto size = page.documentSize().scaled(edge, edge, Qt::KeepAspectRatio);
-    QImage image(size, QImage::Format_RGB32);
+    adaptive = adaptive && Adaptive::allowed(page);
+    auto image = adaptive ? Adaptive::paper(page, page.background.scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation))
+                          : QImage(size, QImage::Format_RGB32);
     QPainter painter(&image);
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
-    painter.drawImage(image.rect(), page.background);
+    if (!adaptive)
+        painter.drawImage(image.rect(), page.background);
     painter.setRenderHint(QPainter::Antialiasing);
     painter.scale(size.width() / (page.documentSize().width() * pageScale),
                   size.height() / (page.documentSize().height() * pageScale));
-    paintObjects(painter, page.strokes);
+    if (adaptive)
+        Adaptive::paint(painter, page.strokes);
+    else
+        paintObjects(painter, page.strokes);
     return image;
 }
 }
@@ -100,8 +107,11 @@ PagePreview::PagePreview(QQuickItem *parent) : QQuickPaintedItem(parent)
     delay.setSingleShot(true);
     connect(this, &PagePreview::requestChanged, this, [this] {
         disconnect(changed);
-        if (source)
+        disconnect(paletteChanged);
+        if (source) {
             changed = connect(source, &WritingSheet::documentChanged, this, &PagePreview::requestChanged);
+            paletteChanged = connect(source, &Canvas::adaptivePaperChanged, this, &PagePreview::requestChanged);
+        }
         if (pending)
             *pending = true;
         image = {};
@@ -124,7 +134,8 @@ void PagePreview::request()
     const auto file = source->file();
     const bool live = index == source->pageIndex() && (source->modified() || file.path.isEmpty());
     const auto id = key(file, index);
-    const auto name = id + (thumbnail ? "small" : "full");
+    const bool adaptive = source->adaptivePaper();
+    const auto name = id + (thumbnail ? "small" : "full") + (adaptive ? "-adaptive" : "");
     if (auto *cached = images.object(name); cached && !live) {
         image = *cached;
         update();
@@ -139,7 +150,7 @@ void PagePreview::request()
     if (!live)
         if (auto *cached = pages.object(id))
             initial = *cached;
-    QtConcurrent::run(&pool, [file, number = index, token = pending, initial, small = thumbnail]() mutable {
+    QtConcurrent::run(&pool, [file, number = index, token = pending, initial, adaptive, small = thumbnail]() mutable {
         Result result;
         QString reason;
         if (*token)
@@ -150,7 +161,7 @@ void PagePreview::request()
             ++decoded;
         }
         if (!*token) {
-            result.image = render(initial, small ? 300 : 1600);
+            result.image = render(initial, small ? 300 : 1600, adaptive);
             if (!small)
                 result.page = std::move(initial);
         }

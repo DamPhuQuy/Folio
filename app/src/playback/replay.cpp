@@ -1,5 +1,6 @@
 #include "playback/replay.h"
 #include "page/paint.h"
+#include "canvas/adaptive.h"
 
 #include <QPainter>
 #include <algorithm>
@@ -18,6 +19,7 @@ void Replay::setSource(Canvas *source)
         disconnect(canvas, nullptr, this, nullptr);
     canvas = source;
     if (canvas) {
+        connect(canvas, &Canvas::adaptivePaperChanged, this, &Replay::refreshPaper);
         connect(canvas, &Canvas::editApplied, this, &Replay::capture);
         connect(canvas, &Canvas::pageLoaded, this, &Replay::reset);
         connect(canvas, &Canvas::recordingChanged, this, &Replay::refreshRecording);
@@ -58,14 +60,24 @@ void Replay::capture(const QMap<int, Stroke> &before, const QMap<int, Stroke> &a
         emit availableChanged();
 }
 
+void Replay::refreshPaper()
+{
+    if (!canvas || index < 0 || reader)
+        return;
+    const auto &sheet = canvas->sheet();
+    adaptive = canvas->adaptivePaper() && Adaptive::allowed(sheet);
+    paper = adaptive ? Adaptive::paper(sheet) : sheet.background;
+    update();
+}
+
 void Replay::play()
 {
     stop();
     if (!available())
         return;
-    paper = canvas->sheet().background;
     reduction = canvas->sheet().reduction;
     index = 0;
+    refreshPaper();
     if (session.begin(shown))
         timer.start(session.frames.constFirst().delay);
     else
@@ -138,7 +150,10 @@ void Replay::paint(QPainter *painter)
         painter->translate(page.topLeft());
         const auto scale = fitted.width() / (paper.width() * reduction * pageScale);
         painter->scale(scale, scale);
-        paintObjects(*painter, shown);
+        if (adaptive)
+            Adaptive::paint(*painter, shown);
+        else
+            paintObjects(*painter, shown);
     }
     painter->restore();
 }

@@ -67,7 +67,11 @@ private slots:
         QCOMPARE(reader.read().pixelColor(100, 100), QColor(Qt::blue));
         QCOMPARE(reader.read().pixelColor(100, 100), QColor(Qt::white));
         QVERIFY(!reader.canRead());
+        canvas.setAdaptivePaper(true);
         replay.play();
+        QVERIFY(pixel(replay).lightness() < 108);
+        QCOMPARE(canvas.sheet().background.pixelColor(100, 100), QColor(Qt::white));
+        canvas.setAdaptivePaper(false);
         QCOMPARE(pixel(replay), QColor(Qt::white));
         QTRY_COMPARE(pixel(replay), QColor(Qt::blue));
         QTRY_COMPARE(pixel(replay), QColor(Qt::white));
@@ -107,7 +111,11 @@ private slots:
         const auto recording = replay.recording();
         QCOMPARE(recording.frames.size(), 2);
         QVERIFY(recording.frames.first().changed.first().picture.isNull());
+        canvas.setAdaptivePaper(true);
         replay.play();
+        QVERIFY(pixel(replay).lightness() < 108);
+        QCOMPARE(canvas.sheet().background.pixelColor(100, 100), QColor(Qt::white));
+        canvas.setAdaptivePaper(false);
         QCOMPARE(pixel(replay), QColor(Qt::white));
         QTRY_COMPARE(pixel(replay), QColor(Qt::blue));
         QTRY_COMPARE(pixel(replay), QColor(Qt::white));

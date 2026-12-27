@@ -25,7 +25,7 @@ signals:
     void requestChanged();
 private:
     void request();
-    QMetaObject::Connection changed;
+    QMetaObject::Connection changed, paletteChanged;
     QPointer<WritingSheet> source;
     int index = -1;
     bool thumbnail = false;
