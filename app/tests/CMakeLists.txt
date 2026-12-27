@@ -5,6 +5,12 @@ function(folio_test domain name)
     target_link_libraries(${name}-tests PRIVATE Qt6::Test ${ARGN})
     add_test(NAME ${name} COMMAND ${name}-tests)
     set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+    if(WIN32)
+        # Qt's offscreen plugin uses FreeType instead of the Windows font database.
+        file(TO_CMAKE_PATH "$ENV{SystemRoot}/Fonts" font_dir)
+        set_property(TEST ${name} APPEND PROPERTY ENVIRONMENT
+            "QT_QPA_FONTDIR=${font_dir}" "QT_FORCE_STDERR_LOGGING=1")
+    endif()
 endfunction()
 
 folio_test(ink stroke folio_strokes)
