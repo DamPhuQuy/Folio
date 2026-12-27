@@ -7,8 +7,7 @@ cmake --install out/app --config Release --prefix "$PWD/out/stage"
 version=$(sed -n 's/^CMAKE_PROJECT_VERSION:STATIC=//p' out/app/CMakeCache.txt | tr -d '\r')
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 name="Folio-$version-$PLATFORM"
-mkdir -p out/dist out/check
-mkdir -p out/stage/licenses
+mkdir -p out/dist out/check out/stage/licenses
 cp LICENSE out/stage/licenses/
 for port in libzip giflib zlib; do
     cp "$vcpkg_root/installed/$TRIPLET/share/$port/copyright" "out/stage/licenses/$port-LICENSE"
@@ -32,7 +31,12 @@ else
     file="$name.dmg"
     codesign --force --deep --sign - out/stage/folio.app
     ln -s /Applications out/stage/Applications
-    hdiutil create -fs HFS+ -volname Folio -srcfolder out/stage "out/dist/$file"
+    # DiskImages can briefly return "Resource busy" on hosted macOS runners.
+    for attempt in 1 2 3; do
+        hdiutil create -ov -fs HFS+ -volname Folio -srcfolder out/stage "out/dist/$file" && break
+        if [[ $attempt == 3 ]]; then exit 1; fi
+        sleep 5
+    done
     hdiutil attach -readonly -nobrowse -mountpoint "$PWD/out/check" "out/dist/$file"
     trap 'hdiutil detach "$PWD/out/check"' EXIT
     lipo out/check/folio.app/Contents/MacOS/folio -verify_arch "${PLATFORM#macOS-}"
