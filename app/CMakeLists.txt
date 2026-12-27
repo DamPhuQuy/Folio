@@ -64,18 +64,12 @@ target_link_libraries(ink
     PUBLIC Qt6::Quick folio_settings folio_library folio_replay folio_workspace
     PRIVATE Qt6::QuickControls2 Qt6::QuickDialogs2 Qt6::Concurrent folio_sharing)
 
-qt_add_executable(folio WIN32 MACOSX_BUNDLE src/main.cpp)
+qt_add_executable(folio WIN32 src/main.cpp)
 target_compile_definitions(folio PRIVATE FOLIO_VERSION="${PROJECT_VERSION}")
 target_link_libraries(folio PRIVATE inkplugin ink)
-set_target_properties(folio PROPERTIES
-    MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/resources/Info.plist.in"
-    MACOSX_BUNDLE_BUNDLE_NAME Folio
-    MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
-    MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
-    MACOSX_BUNDLE_GUI_IDENTIFIER org.writecanvas.native)
 
-install(TARGETS folio BUNDLE DESTINATION . RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-if(UNIX AND NOT APPLE)
+install(TARGETS folio RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+if(LINUX)
     install(FILES resources/folio.xml DESTINATION ${CMAKE_INSTALL_DATADIR}/mime/packages)
 endif()
 if(MSVC)
@@ -84,9 +78,8 @@ if(MSVC)
     include(InstallRequiredSystemLibraries)
 endif()
 # Use the distribution's Qt on Linux. Its input plugins may lack relocatable RPATHs.
-if(WIN32 OR APPLE)
-    qt_generate_deploy_qml_app_script(TARGET folio OUTPUT_SCRIPT deploy_script
-        NO_UNSUPPORTED_PLATFORM_ERROR)
+if(WIN32)
+    qt_generate_deploy_qml_app_script(TARGET folio OUTPUT_SCRIPT deploy_script)
     install(SCRIPT ${deploy_script})
 endif()
 

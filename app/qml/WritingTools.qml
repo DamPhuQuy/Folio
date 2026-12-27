@@ -25,7 +25,6 @@ GridLayout {
     signal libraryRequested()
     required property Replay replay
     readonly property bool compact: viewport < 1140 || appearance.dense || appearance.scale < 1
-    readonly property bool mac: Qt.platform.os === "osx"
     property int lastPen: InkCanvas.Calligraphy
 
     signal guideRequested(int kind)
@@ -55,7 +54,7 @@ GridLayout {
         onActivated: tools.ink.undo()
     }
     Shortcut {
-        sequences: tools.mac ? ["Ctrl+Shift+Z"] : ["Ctrl+Y", "Ctrl+Shift+Z"]
+        sequences: ["Ctrl+Y", "Ctrl+Shift+Z"]
         enabled: tools.canUseKeys && tools.ink.canRedo
         onActivated: tools.ink.redo()
     }
@@ -395,7 +394,7 @@ GridLayout {
         Tool {
             objectName: "undo"
             text: "Undo"
-            hint: tools.mac ? "Undo (⌘Z)" : "Undo (Ctrl+Z)"
+            hint: "Undo (Ctrl+Z)"
             enabled: tools.ink.canUndo
             path: "M8.5 5.5 L3 11 L8.5 16.5 M3 11 H13 Q21 11 21 19"
             onClicked: tools.ink.undo()
@@ -403,7 +402,7 @@ GridLayout {
         Tool {
             objectName: "redo"
             text: "Redo"
-            hint: tools.mac ? "Redo (⇧⌘Z)" : "Redo (Ctrl+Y)"
+            hint: "Redo (Ctrl+Y)"
             enabled: tools.ink.canRedo
             path: "M15.5 5.5 L21 11 L15.5 16.5 M21 11 H11 Q3 11 3 19"
             onClicked: tools.ink.redo()

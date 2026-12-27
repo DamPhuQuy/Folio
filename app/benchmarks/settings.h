@@ -12,8 +12,6 @@
 #elif defined(Q_OS_WIN)
 #include <qt_windows.h>
 #include <psapi.h>
-#elif defined(Q_OS_MACOS)
-#include <mach/mach.h>
 #endif
 
 namespace Measurements {
@@ -54,12 +52,6 @@ inline bool memory(const char *phase, int cycle)
     if (!GetProcessMemoryInfo(GetCurrentProcess(), &counters, sizeof(counters)))
         return false;
     const auto bytes = counters.WorkingSetSize;
-#elif defined(Q_OS_MACOS)
-    mach_task_basic_info_data_t info{};
-    mach_msg_type_number_t count = MACH_TASK_BASIC_INFO_COUNT;
-    if (task_info(mach_task_self(), MACH_TASK_BASIC_INFO, reinterpret_cast<task_info_t>(&info), &count) != KERN_SUCCESS)
-        return false;
-    const auto bytes = info.resident_size;
 #else
     const qint64 bytes = 0;
 #endif
