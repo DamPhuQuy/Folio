@@ -601,7 +601,11 @@ private slots:
         QTRY_VERIFY(!dialog->property("visible").toBool());
         QCOMPARE(ink->sheet().paper["template"].toString(), "music");
         QCOMPARE(ink->sheet().background.size(), QSize(857, 602));
-        QVERIFY(ink->modified());
+        QTRY_VERIFY(!ink->modified());
+        QJsonObject paper;
+        QString reason;
+        QVERIFY2(Document::paper(ink->file(), 0, paper, reason), qPrintable(reason));
+        QCOMPARE(paper, ink->sheet().paper);
     }
 
     void cutAndResizeThroughTheToolbar()
@@ -848,12 +852,15 @@ private slots:
                 QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, ink->mapToScene({100, qreal(y)}).toPoint());
             };
             tap(100);
-            QVERIFY(ink->modified());
+            // The first draft can finish while mouseClick processes events.
+            QVERIFY(ink->saving() || !ink->filePath().isEmpty());
             QVERIFY(!ink->openLibrary(QUrl::fromLocalFile(tmp.path())));
             QCOMPARE(ink->sheet().strokes.size(), 1);
-            QVERIFY(!ink->filePath().isEmpty());
-            QVERIFY(QFileInfo::exists(ink->filePath()));
             QVERIFY(ink->draft());
+            Page restored;
+            QString reason;
+            QVERIFY2(Document::load(ink->file(), 0, restored, reason), qPrintable(reason));
+            QCOMPARE(restored.strokes.size(), 1);
             QVERIFY2(ink->createLibrary(QUrl::fromLocalFile(tmp.path()), "Tập viết"), qPrintable(ink->error()));
             root = QUrl::fromLocalFile(ink->folder());
             QVERIFY(!ink->modified());
