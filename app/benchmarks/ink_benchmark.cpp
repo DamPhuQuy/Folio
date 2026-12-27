@@ -1,3 +1,5 @@
+#include "documents.h"
+#include "sheet/preview.h"
 #include "sheet/writingsheet.h"
 #include "playback/replay.h"
 
@@ -6,6 +8,7 @@
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QScreen>
+#include <QStandardPaths>
 #include <QTabletEvent>
 #include <QTimer>
 #include <QTemporaryDir>
@@ -198,7 +201,86 @@ struct Benchmark {
         return true;
     }
 
-    bool resumeUi()
+    bool shown(const char *action, Clock::time_point start, int limit, QList<double> &samples)
+    {
+        // Use the same sync fence as pen events. A frame already in flight cannot complete this sample.
+        received.push_back(start);
+        QEventLoop wait;
+        QObject::connect(host, &QQuickWindow::frameSwapped, &wait, [&] {
+            if (submitted.size() == received.size())
+                wait.quit();
+        }, Qt::QueuedConnection);
+        QTimer::singleShot(5000, &wait, [&] { wait.exit(1); });
+        host->update();
+        if (wait.exec() || ui->readOnly() || !ui->isEnabled() || ui->sheet().background.isNull() ||
+            !host->contentItem()->contains(ui->mapToScene({ui->width() / 2, 50}))) {
+            qCritical() << "Missing writable frame" << action << ui->error();
+            return false;
+        }
+        const double ms = Milliseconds(submitted.back() - start).count();
+        samples.append(ms);
+        qInfo("%s tab=%d page=%d %.3f ms %s", action, ui->tabIndex() + 1, ui->pageIndex() + 1, ms,
+              ms <= limit ? "PASS" : "FAIL");
+        passed &= ms <= limit;
+        return true;
+    }
+
+    void memory(const char *phase)
+    {
+        const auto cache = PagePreview::cacheBytes(), history = ui->historyBytes();
+        constexpr qsizetype limit = 256 * 1024 * 1024;
+        const bool ok = cache <= limit && history <= limit;
+        qInfo("%s decoded=%lld cached=%lld cache_bytes=%lld undo_bytes=%lld active_background_bytes=%lld %s",
+              phase, qint64(PagePreview::decodedCount()), qint64(PagePreview::cacheCount()), qint64(cache),
+              qint64(history), qint64(ui->sheet().background.sizeInBytes()), ok ? "PASS" : "FAIL");
+        passed &= ok;
+    }
+
+    bool navigation(const QStringList &paths)
+    {
+        QList<double> opens, switches;
+        for (const auto &path : paths) {
+            const auto start = Clock::now();
+            if (!ui->openDocument(path) || ui->pageCount() != 1000 || ui->pageIndex() != 500 ||
+                ui->sheet().strokes.size() != 1 || !shown("open", start, 1000, opens)) {
+                qCritical() << "Failed to open the middle page" << ui->error();
+                return false;
+            }
+        }
+        memory("opened");
+        if (ui->tabs().size() != 10 || !write(nullptr, 1, 50, 1, 290) || !ui->save())
+            return false;
+        for (int i = 501; i < 521; ++i) {
+            if (!ui->goTo(i))
+                return false;
+            QCoreApplication::processEvents();
+        }
+        if (!ui->goTo(500))
+            return false;
+        memory("navigated");
+        for (int n = 0; n < 30; ++n) {
+            const auto index = n % paths.size();
+            const auto start = Clock::now();
+            if (!ui->activateTab(index) || ui->filePath() != paths.at(index) || ui->pageIndex() != 500 ||
+                !shown("switch", start, 100, switches))
+                return false;
+        }
+        const auto summarize = [](const char *name, QList<double> &times) {
+            std::ranges::sort(times);
+            const int mid = times.size() / 2;
+            qInfo("%s median=%.3f max=%.3f ms", name, (times[mid - 1] + times[mid]) / 2, times.last());
+        };
+        summarize("open", opens);
+        summarize("switch", switches);
+        memory("switched");
+        for (int i = paths.size() - 1; i >= 0; --i)
+            if (!ui->closeTab(i))
+                return false;
+        memory("closed");
+        return passed;
+    }
+
+    bool resumeUi(Clock::time_point started)
     {
         QTemporaryDir temp;
         QQmlApplicationEngine engine;
@@ -211,11 +293,28 @@ struct Benchmark {
         }
         window->setFlag(Qt::WindowTransparentForInput);
         attach(*window);
-        if (!write(nullptr, 1, 240, 1, 290) || !checkRenderer())
-            return false;
-        if (!temp.isValid() || !ui->createLibrary(QUrl::fromLocalFile(temp.path()), "Benchmark")) {
-            qCritical() << "Cannot create a temporary library" << ui->error();
-            return false;
+        const auto args = QCoreApplication::arguments();
+        const bool standalone = args.contains("--resume-documents") || args.contains("--documents");
+        BackgroundJobs jobs;
+        if (standalone) {
+            QList<double> times;
+            if (!temp.isValid() || !shown("startup", started, 1000, times) || !checkRenderer())
+                return false;
+            const auto paths = documents(temp, args.contains("--documents") || args.contains("--backup") ? 10 : 1);
+            if (paths.isEmpty())
+                return false;
+            if (args.contains("--documents"))
+                return navigation(paths);
+            if (!ui->openDocument(paths.first()) || ui->pageIndex() != 500)
+                return false;
+            jobs.start(paths, temp.path());
+        } else {
+            if (!write(nullptr, 1, 240, 1, 290) || !checkRenderer())
+                return false;
+            if (!temp.isValid() || !ui->createLibrary(QUrl::fromLocalFile(temp.path()), "Benchmark")) {
+                qCritical() << "Cannot create a temporary library" << ui->error();
+                return false;
+            }
         }
         QObject::connect(ui, &WritingSheet::statusChanged, window, [this] {
             saved = ui->modified() ? Clock::time_point{} : Clock::now();
@@ -228,23 +327,29 @@ struct Benchmark {
             // Every measured pause follows an edit, including the first one for each tool.
             if (!write(nullptr, 1, 100, 1, 500))
                 return false;
-            for (int ms : {1000, 2000, 2000, 1000}) {
+            const auto pauses = standalone ? QList{1000, 2000, 5000, 5000, 2000, 1000}
+                                           : QList{1000, 2000, 2000, 1000};
+            for (int ms : pauses) {
                 QEventLoop pause;
                 QTimer::singleShot(ms, Qt::PreciseTimer, &pause, &QEventLoop::quit);
                 pause.exec();
                 const auto before = ui->sheet().strokes.size();
-                if (!ui->error().isEmpty() || !write(ms == 1000 ? "ui-1s" : "ui-2s", 1, 100, 1, 500)
+                const auto label = QByteArray("ui-") + QByteArray::number(ms / 1000) + 's';
+                if (!jobs.ok || !ui->error().isEmpty() || !write(label.constData(), 1, 100, 1, 500)
                     || ui->sheet().strokes.size() != before + 1) {
                     qCritical() << "Failed to resume writing" << ui->error();
                     return false;
                 }
             }
         }
+        jobs.finish();
         if (!ui->save()) {
             qCritical() << ui->error();
             return false;
         }
-        return passed;
+        if (standalone)
+            memory("resume");
+        return passed && jobs.ok;
     }
 
     bool run()
@@ -379,9 +484,24 @@ struct Benchmark {
 
 int main(int argc, char **argv)
 {
+    const auto started = Clock::now();
+    QTemporaryDir storage;
+    if (!storage.isValid())
+        return EXIT_FAILURE;
+#ifdef Q_OS_LINUX
+    qputenv("XDG_DATA_HOME", storage.path().toUtf8());
+    qputenv("XDG_CONFIG_HOME", storage.path().toUtf8());
+#else
+    QStandardPaths::setTestModeEnabled(true);
+#endif
     QGuiApplication app(argc, argv);
+    app.setOrganizationName("Folio Benchmarks");
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, storage.path());
     Canvas::configureSurface();
-    const bool passed = app.arguments().contains("--resume-ui") ? Benchmark().resumeUi() : Benchmark().run();
+    const auto args = app.arguments();
+    const bool ui = args.contains("--resume-ui") || args.contains("--resume-documents") || args.contains("--documents");
+    const bool passed = ui ? Benchmark().resumeUi(started) : Benchmark().run();
 #ifdef Q_OS_LINUX
     rusage usage{};
     if (getrusage(RUSAGE_SELF, &usage) == 0) {
