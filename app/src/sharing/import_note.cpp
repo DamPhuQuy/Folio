@@ -1,6 +1,7 @@
 #include "sharing/exchange.h"
 #include "page/codec.h"
 #include "page/paper.h"
+#include "page/png.h"
 #include "sharing/archive.h"
 
 #include <QDateTime>
@@ -16,13 +17,22 @@
 #include <utility>
 
 namespace Exchange {
-static bool readEntry(zip_t *zip, const QString &name, qint64 &remaining, QByteArray &bytes)
+static bool readEntry(zip_t *zip, const QString &name, qint64 &remaining, QByteArray &bytes,
+                      bool *unreadable = nullptr)
 {
     zip_stat_t stat;
-    if (zip_stat(zip, name.toUtf8(), 0, &stat) < 0 || stat.size == 0 ||
-        stat.size > quint64(std::min(remaining, maxEntry)) || stat.comp_size > maxEntry ||
+    if (zip_stat(zip, name.toUtf8(), 0, &stat) < 0 || stat.size == 0) {
+        if (unreadable)
+            *unreadable = true;
+        return false;
+    }
+    if (stat.size > quint64(std::min(remaining, maxEntry)) || stat.comp_size > maxEntry ||
         (stat.comp_method != ZIP_CM_STORE && stat.comp_method != ZIP_CM_DEFLATE))
         return false;
+    // Count damaged entries against the archive budget even if recovery continues.
+    remaining -= stat.size;
+    if (unreadable)
+        *unreadable = true;
     auto *file = zip_fopen_index(zip, stat.index, 0);
     if (!file)
         return false;
@@ -32,7 +42,6 @@ static bool readEntry(zip_t *zip, const QString &name, qint64 &remaining, QByteA
     if (zip_fclose(file) != 0 || count != qint64(stat.size))
         return false;
     bytes.chop(1);
-    remaining -= count;
     return true;
 }
 
@@ -88,21 +97,22 @@ bool importNote(Library::Book &book, const QString &source, QString &error, QStr
             return fail(error, "Invalid page or its destination already exists.");
         if (name.isUndefined() || name.isNull()) {
             // Import opens the first page immediately after committing the index.
-            if (pages.isEmpty() && blankPage(paper.toObject()).background.isNull())
+            if (!damaged && pages.isEmpty() && blankPage(paper.toObject()).background.isNull())
                 return fail(error, "Unsupported paper on the first blank page.");
             page["blank"] = true;
         } else {
+            bool unreadable = false;
             if (!name.isString() || name.toString().size() > 128 || name.toString().contains(QChar::Null) ||
-                !readEntry(zip.get(), name.toString(), remaining, bytes))
-                return fail(error, QString("Missing, corrupt or oversized page %1.").arg(pages.size() + 1));
-            Page decoded;
-            if (!readPage(bytes, paper.toObject(), decoded, error)) {
-                if (!damaged)
-                    return false;
-                damaged->append(QString("Page %1 — %2").arg(pages.size() + 1).arg(error));
-                error.clear();
+                !readEntry(zip.get(), name.toString(), remaining, bytes, &unreadable)) {
+                if (!damaged || !unreadable)
+                    return fail(error, QString("Missing, corrupt or oversized page %1.").arg(pages.size() + 1));
+                damaged->append(QString("Missing or corrupt page %1.").arg(pages.size() + 1));
+            } else if (damaged && !bytes.startsWith(Png::signature)) {
+                damaged->append(QString("Invalid page image %1.").arg(pages.size() + 1));
             } else {
-                if (!Library::savePng(book, file, bytes, error, true))
+                Page decoded;
+                if ((!damaged && !readPage(bytes, paper.toObject(), decoded, error)) ||
+                    !Library::savePng(book, file, bytes, error, true))
                     return false;
                 created.append(path);
             }

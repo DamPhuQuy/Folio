@@ -7,6 +7,7 @@
 #include "page/codec.h"
 #include "page/objects.h"
 #include "page/paper.h"
+#include "page/png.h"
 #include "page/vectors.h"
 #include "sharing/exchange.h"
 
@@ -25,6 +26,23 @@ static Page placeholder(int number)
     if (makeObject(label, {{"txt", text}, {"x", 150}, {"y", 200}, {"size", 64}, {"color", "#a12b27"}}))
         page.strokes.insert(1, label);
     return page;
+}
+
+static bool readLibraryPage(const Book &book, int row, int i, const QJsonObject &entry, Page &page, QString &error)
+{
+    if (loadPage(book, row, i, page, error))
+        return true;
+    // A corrupt private ink chunk need not destroy a readable PNG preview.
+    QByteArray bytes;
+    if (!readPng(book, entry["file"].toString(), bytes, error))
+        return false;
+    page.background = Png::decode(bytes);
+    if (page.background.isNull())
+        return false;
+    page.paper = entry["paper"].toObject();
+    page.flattened = true;
+    page.raster = std::move(bytes);
+    return true;
 }
 
 static bool convertNote(const QString &source, const QString &dest, int count, QJsonObject metadata,
@@ -173,9 +191,11 @@ Result convert(const QString &source, const QString &parent, std::stop_token sto
             const auto note = item.take("note").toObject();
             item["currentPage"] = note["currentPage"];
             const auto path = Files::uniquePath(paths[parentId], Files::safeName(name) + ".folio");
-            convertNote(archive ? source : titles[parentId] + '/' + name, path, note["pages"].toArray().size(),
-                        item, [&](int i, Page &page, QString &error) { return loadPage(book, row, i, page, error); },
-                        out, stop);
+            const auto pages = note["pages"].toArray();
+            convertNote(archive ? source : titles[parentId] + '/' + name, path, pages.size(), item,
+                        [&](int i, Page &page, QString &error) {
+                            return readLibraryPage(book, row, i, pages.at(i).toObject(), page, error);
+                        }, out, stop);
         }
     }
     if (stop.stop_requested())
