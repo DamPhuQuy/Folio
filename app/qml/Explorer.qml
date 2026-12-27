@@ -164,7 +164,7 @@ Item {
                     height: heading ? 36 : details ? 50 : 36
                     enabled: !heading || entry.heading === "Drafts"
                     opacity: 1
-                    leftPadding: heading ? 6 : Math.min(width / 3, 6 + entry.depth * 15)
+                    leftPadding: heading ? 6 : Math.min(files.width / 3, 6 + entry.depth * 15)
                     rightPadding: 8
                     hoverEnabled: true
                     highlighted: !heading && (root.workspace.current === entry.path || root.selected.includes(entry.path))

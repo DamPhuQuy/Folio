@@ -164,7 +164,9 @@ private slots:
         };
         for (int width : {1700, 1180, 1150, 1120, 1080, 1000, 900, 750}) {
             window->resize(width, 480);
-            QTRY_VERIFY(rect("saveButton").right() <= width && rect("saveButton").right() > width - 32);
+            QTRY_VERIFY2(rect("saveButton").right() <= width && rect("saveButton").right() > width - 32,
+                         qPrintable(QString("Requested %1, got %2. Save ends at %3")
+                                        .arg(width).arg(window->width()).arg(rect("saveButton").right())));
             qreal right = 0;
             for (auto *name : {"libraryButton", "notes", "addNote", "calligraphy", "pen",
                                "highlighter", "eraser", "selectInk", "guidesButton", "insertButton",

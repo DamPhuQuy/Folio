@@ -2,6 +2,7 @@
 #include "library/catalog.h"
 #include "library/pages.h"
 #include "page/paper.h"
+#include "page/codec.h"
 
 WritingSheet::WritingSheet(QQuickItem *parent) : Canvas(parent)
 {
@@ -68,7 +69,9 @@ bool WritingSheet::activate(Library::Book candidate, const QString &newTitle)
             return fail(reason);
     }
     if (keepSheet) {
-        changed = true;
+        // An untouched legacy page is already represented by the blank index entry.
+        changed = !sheet().strokes.isEmpty() || !sheet().paper.isEmpty() ||
+                  !sheet().raster.isEmpty() || !replayData(sheet().metadata).isEmpty();
         for (const auto &entry : session().past)
             if (entry.before.isEmpty() && entry.page == file().pages.value(number))
                 Canvas::record(entry.edit);
