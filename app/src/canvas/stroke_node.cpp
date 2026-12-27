@@ -9,25 +9,31 @@
 #include <QSGTransformNode>
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstring>
 #include <numbers>
 #include <utility>
 #include <vector>
+#include <version>
+#ifdef __cpp_lib_inplace_vector
+#include <inplace_vector>
+#endif
 
 namespace {
 using Vertex = QSGGeometry::Point2D;
-using Mesh = std::vector<Vertex>;
+constexpr int chunk = 96;
+constexpr int capSides = 20;
 
-void vertex(Mesh &mesh, QPointF p)
+void vertex(auto &mesh, QPointF p)
 {
     mesh.push_back({float(p.x()), float(p.y())});
 }
 
-void cap(Mesh &mesh, Sample s)
+void cap(auto &mesh, Sample s)
 {
     static const auto circle = [] {
-        std::array<QPointF, 20> ring;
+        std::array<QPointF, capSides> ring;
         for (size_t i = 0; i < ring.size(); ++i) {
             const auto angle = i * 2 * std::numbers::pi / ring.size();
             ring[i] = {std::cos(angle), std::sin(angle)};
@@ -43,7 +49,7 @@ void cap(Mesh &mesh, Sample s)
     }
 }
 
-void strip(Mesh &mesh, Sample a, QPointF na, Sample b, QPointF nb)
+void strip(auto &mesh, Sample a, QPointF na, Sample b, QPointF nb)
 {
     const auto x = a.radius * Ink::normal(na), y = b.radius * Ink::normal(nb);
     vertex(mesh, a.point + x);
@@ -57,6 +63,7 @@ void strip(Mesh &mesh, Sample a, QPointF na, Sample b, QPointF nb)
 class InkGeometry : public QSGGeometryNode {
     QSGGeometry vertices{QSGGeometry::defaultAttributes_Point2D(), 0};
     QSGFlatColorMaterial ink;
+    int capacity = 0;
 
 public:
     explicit InkGeometry(QColor color)
@@ -67,10 +74,21 @@ public:
         setMaterial(&ink);
     }
 
-    void fill(const Mesh &mesh)
+    void fill(auto &mesh, int keep = 0, bool growing = false)
     {
-        vertices.allocate(int(mesh.size()));
-        std::copy(mesh.begin(), mesh.end(), vertices.vertexDataAsPoint2D());
+        const int count = keep + int(mesh.size());
+        if (count > capacity || (!growing && count < capacity)) {
+            // allocate() discards the previous vertices. Preserve the stable prefix on resize.
+            if (keep) {
+                const auto *data = vertices.vertexDataAsPoint2D();
+                mesh.insert(mesh.begin(), data, data + keep);
+                keep = 0;
+            }
+            capacity = growing ? int(std::bit_ceil(unsigned(count))) : count;
+            vertices.allocate(capacity);
+        }
+        vertices.setVertexCount(count);
+        std::ranges::copy(mesh, vertices.vertexDataAsPoint2D() + keep);
         markDirty(DirtyGeometry);
     }
 };
@@ -210,7 +228,7 @@ void StrokeNode::sync(const Stroke &stroke, QQuickWindow *window, const QRectF &
         return;
     }
     if (!stroke.object.isEmpty()) {
-        Mesh mesh;
+        std::vector<Vertex> mesh;
         for (qsizetype i = 0; i < stroke.samples.size(); ++i) {
             const auto &point = stroke.samples[i];
             if (i) {
@@ -231,30 +249,40 @@ void StrokeNode::sync(const Stroke &stroke, QQuickWindow *window, const QRectF &
         static_cast<Highlight *>(firstChild())->sync(stroke, window, pageRect, writing);
         return;
     }
-    // Only the last chunk changes. Keep its neighbours fixed across frame boundaries.
-    constexpr int chunk = 96;
     const auto size = stroke.samples.size();
     auto *tail = static_cast<InkGeometry *>(lastChild());
-    // Scratch space is bounded by one chunk and reused on the render thread.
-    thread_local Mesh mesh;
+#ifdef __cpp_lib_inplace_vector
+    // walkPiece emits at most a cap and two strips, or six strips without a cap.
+    constexpr int maxVertices = std::max(capSides * 3 + 2 * 6, 6 * 6);
+    thread_local std::inplace_vector<Vertex, (chunk + 1) * maxVertices> mesh;
+#else
+    thread_local std::vector<Vertex> mesh;
+#endif
     while (settled < size) {
         if (!tail) {
             tail = new InkGeometry(stroke.color);
             appendChildNode(tail);
         }
         mesh.clear();
-        const auto end = size <= settled + chunk + 1 ? size : settled + chunk;
+        const auto boundary = (settled / chunk + 1) * chunk;
+        const auto end = size <= boundary + 1 ? size : boundary;
+        const bool growing = writing && end == size;
+        // A change in tip position or pressure can affect the two most recent pieces.
+        const auto stable = growing ? std::max(settled, end - 2) : end;
+        const int keep = std::exchange(settledVertices, 0);
         for (auto i = settled; i < end; ++i) {
+            if (i == stable)
+                settledVertices = keep + int(mesh.size());
             const bool hasCap = Ink::walkPiece(stroke.samples, i, [&](Sample a, QPointF u, Sample b, QPointF v) {
                 strip(mesh, a, u, b, v);
             });
             if (hasCap)
                 cap(mesh, stroke.samples[i]);
         }
-        tail->fill(mesh);
+        tail->fill(mesh, keep, growing);
+        settled = stable;
         if (end == size)
             break;
-        settled = end;
         tail = nullptr;
     }
 }

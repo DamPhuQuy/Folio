@@ -12,4 +12,5 @@ public:
 
 private:
     qsizetype settled = 0;
+    int settledVertices = 0;
 };
