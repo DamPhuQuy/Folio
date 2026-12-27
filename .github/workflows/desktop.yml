@@ -21,21 +21,9 @@ jobs:
             runner: ubuntu-24.04
           - platform: Windows-x86_64
             runner: windows-2025
-            qt: win64_msvc2022_64
-            # aqt 3.3.0 looks in the pre-6.11 Windows repository and gets a 404.
-            aqt: git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4
-            triplet: x64-windows-static-md
-          - platform: macOS-arm64
-            runner: macos-15
-            qt: clang_64
-            triplet: arm64-osx
-          - platform: macOS-x86_64
-            runner: macos-15-intel
-            qt: clang_64
-            triplet: x64-osx
     runs-on: ${{ matrix.runner }}
     env:
-      TRIPLET: ${{ matrix.triplet }}
+      TRIPLET: x64-windows-static-md
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,39 +31,35 @@ jobs:
       - name: Build, test and package the AppImage
         if: runner.os == 'Linux'
         run: docker build -f packaging/linux/Dockerfile --output type=local,dest=out/dist .
-      - name: Select Xcode 26.3 for std::stop_token
-        if: runner.os == 'macOS'
-        run: echo 'DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer' >> "$GITHUB_ENV"
       - name: Install Qt
-        if: runner.os != 'Linux'
+        if: runner.os == 'Windows'
         uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
           version: '6.12.1'
-          aqtsource: ${{ matrix.aqt }}
-          arch: ${{ matrix.qt }}
+          # aqt 3.3.0 uses the pre-6.11 Windows repository.
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4
+          arch: win64_msvc2022_64
           archives: qtbase qtdeclarative qtsvg qttools
           cache: true
       - name: Install native libraries
-        if: runner.os != 'Linux'
+        if: runner.os == 'Windows'
         shell: bash
         run: vcpkg install --triplet "$TRIPLET" 'libzip[core]' giflib zlib sqlite3
       - name: Build the desktop app
-        if: runner.os != 'Linux'
+        if: runner.os == 'Windows'
         shell: bash
         run: |
           cmake -S app -B out/app -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_TOOLCHAIN_FILE="${VCPKG_INSTALLATION_ROOT:-/usr/local/share/vcpkg}/scripts/buildsystems/vcpkg.cmake" \
+            -DCMAKE_TOOLCHAIN_FILE="$VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" \
             -DVCPKG_TARGET_TRIPLET="$TRIPLET" -DCMAKE_INSTALL_BINDIR=.
           cmake --build out/app --config Release --parallel 4
       - name: Run the desktop tests
-        if: runner.os != 'Linux'
+        if: runner.os == 'Windows'
         run: ctest --test-dir out/app -C Release --output-on-failure --no-tests=error --timeout 120
       - name: Package and smoke-test the desktop app
-        if: runner.os != 'Linux'
+        if: runner.os == 'Windows'
         shell: bash
-        env:
-          PLATFORM: ${{ matrix.platform }}
-        run: bash packaging/desktop.sh
+        run: bash packaging/windows.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Folio-${{ matrix.platform }}
@@ -102,7 +86,7 @@ jobs:
           version=${GITHUB_REF_NAME#v}
           [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           assets=()
-          for suffix in x86_64.AppImage Windows-x86_64.zip macOS-arm64.dmg macOS-x86_64.dmg; do
+          for suffix in x86_64.AppImage Windows-x86_64.zip; do
             file="Folio-$version-$suffix"
             test -s "$file"
             sha256sum --check "$file.sha256"
@@ -113,9 +97,8 @@ jobs:
             --notes "Download the package for your desktop and its SHA-256 checksum. Qt is included.
 
           - Windows x64 — Extract the ZIP before running folio.exe.
-          - macOS — Choose arm64 for Apple Silicon or x86_64 for Intel. Open the DMG and drag Folio into Applications.
           - Linux x86-64 — Make the AppImage executable with chmod +x and run it.
 
-          Windows packages are unsigned. macOS packages are ad-hoc signed and not notarized.
+          Windows packages are unsigned.
 
           [Getting started](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md)"
