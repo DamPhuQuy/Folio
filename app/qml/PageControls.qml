@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 
@@ -9,7 +10,7 @@ Column {
     signal pagesRequested()
     signal failed(string reason)
 
-    width: Window.width < 1020 ? 60 : 96
+    width: Window.width < 1000 ? 56 : 72
     spacing: 2
     Accessible.role: Accessible.ToolBar
     Accessible.name: "Pages and zoom"
@@ -22,10 +23,12 @@ Column {
         width: Math.min(parent.width - 4, 68)
         anchors.horizontalCenter: parent.horizontalCenter
         font.pixelSize: 13
+        palette.buttonText: bar.palette.dark
         horizontalPadding: 2
     }
 
     PageButton {
+        visible: bar.ink.pageCount > 1
         text: "Previous page"
         path: "M5 15L12 8 19 15"
         enabled: bar.ink.pageIndex > 0
@@ -33,8 +36,14 @@ Column {
     }
     PageButton {
         objectName: "pageActions"
-        text: (bar.ink.pageIndex + 1) + " / " + bar.ink.pageCount
-        font.pixelSize: text.length > 7 ? 11 : 13
+        text: {
+            const count = bar.ink.pageCount
+            const separator = count < 100 ? " / " : count < 1000 ? "/" : "\n"
+            return (bar.ink.pageIndex + 1) + separator + count
+        }
+        font.pixelSize: bar.ink.pageCount >= 100 ? 11 : 13
+        font.weight: Font.Bold
+        palette.buttonText: bar.palette.windowText
         hint: "Manage page " + (bar.ink.pageIndex + 1) + " of " + bar.ink.pageCount
         Accessible.name: hint
         down: pressed || pageMenu.visible
@@ -61,6 +70,7 @@ Column {
         }
     }
     PageButton {
+        visible: bar.ink.pageCount > 1
         text: "Next page"
         path: "M5 9L12 16 19 9"
         enabled: bar.ink.pageIndex + 1 < bar.ink.pageCount
@@ -75,8 +85,8 @@ Column {
     }
     Item {
         width: parent.width
-        height: 29
-        Rectangle { width: 30; height: 1; color: bar.palette.mid; anchors.centerIn: parent }
+        height: 21
+        Rectangle { width: 24; height: 1; color: bar.palette.mid; anchors.centerIn: parent }
     }
     PageButton {
         objectName: "zoomIn"

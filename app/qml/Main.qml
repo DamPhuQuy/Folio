@@ -165,27 +165,49 @@ ApplicationWindow {
         clip: true
         orientation: ListView.Horizontal
         currentIndex: view.sheet.tabIndex
+        onWidthChanged: if (visible) positionViewAtIndex(currentIndex, ListView.Contain)
         model: view.sheet.tabs
         delegate: Rectangle {
             required property int index
             required property string modelData
-            width: 168
-            height: 36
-            color: ListView.isCurrentItem ? window.palette.window : "transparent"
+            id: tab
+            readonly property bool active: index === view.sheet.tabIndex
+            width: Math.min(window.compact ? 156 : 192, Math.max(128, Math.floor(tabs.width / tabs.count)))
+            height: tabs.height
+            color: active ? window.palette.window : "transparent"
             ToolButton {
                 anchors.fill: parent
                 anchors.rightMargin: 36
-                text: parent.modelData
-                ToolTip.text: view.sheet.tabPaths[parent.index] || "Draft"
+                id: tabButton
+                leftPadding: 12
+                text: tab.modelData
+                Accessible.role: Accessible.PageTab
+                Accessible.selected: tab.active
+                contentItem: Label {
+                    text: tabButton.text
+                    textFormat: Text.PlainText
+                    verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
+                    font.weight: tab.active ? Font.Bold : Font.Medium
+                    color: tab.active ? window.palette.highlight : window.palette.dark
+                }
+                background: Rectangle {
+                    color: tabButton.hovered ? window.palette.button : "transparent"
+                    border.width: tabButton.visualFocus ? 2 : 0
+                    border.color: window.plum
+                }
+                ToolTip.text: view.sheet.tabPaths[tab.index] || "Draft"
                 ToolTip.visible: hovered
                 ToolTip.delay: 400
-                onClicked: documents.check(view.sheet.activateTab(parent.index))
+                onClicked: documents.check(view.sheet.activateTab(tab.index))
             }
             ActionButton {
                 anchors.right: parent.right
-                path: "M6 6L18 18M18 6L6 18"
+                width: 36
+                path: "M7 7L17 17M17 7L7 17"
                 text: "Close tab"
-                onClicked: documents.check(view.sheet.closeTab(parent.index))
+                Accessible.name: "Close " + tab.modelData
+                onClicked: documents.check(view.sheet.closeTab(tab.index))
             }
         }
     }
@@ -197,11 +219,14 @@ ApplicationWindow {
         anchors.right: parent.right
         anchors.top: tabs.bottom
         visible: view.sheet.standalone && !!view.sheet.error
-        height: visible ? 44 : 0
+        height: visible ? message.implicitHeight + 8 : 0
         color: window.palette.light
-        RowLayout {
+        GridLayout {
+            id: message
             anchors.fill: parent
-            anchors.leftMargin: 10
+            anchors.margins: 4
+            columns: width < 640 ? 1 : 2
+            rowSpacing: 0
             Label {
                 Layout.fillWidth: true
                 text: view.sheet.error
@@ -210,23 +235,26 @@ ApplicationWindow {
                 color: palette.brightText
                 TapHandler { onTapped: failure.show(view.sheet.error) }
             }
-            ActionButton { visible: view.sheet.modified; text: "Retry"; onClicked: documents.check(view.sheet.save()) }
-            ActionButton { text: "Save As…"; onClicked: documents.save(true) }
-            ActionButton { text: "Save page…"; visible: view.sheet.pageCount > 1; onClicked: documents.save(true, true) }
-            ActionButton {
-                visible: !!view.sheet.filePath
-                text: "Reload"
-                enabled: !view.sheet.modified || !!view.sheet.recovery
-                onClicked: documents.check(view.sheet.reload())
+            RowLayout {
+                spacing: message.columns === 1 ? 0 : 4
+                ActionButton { visible: view.sheet.modified; text: "Retry"; onClicked: documents.check(view.sheet.save()) }
+                ActionButton { text: "Save As…"; onClicked: documents.save(true) }
+                ActionButton { text: "Save page…"; visible: view.sheet.pageCount > 1; onClicked: documents.save(true, true) }
+                ActionButton {
+                    visible: !!view.sheet.filePath
+                    text: "Reload"
+                    enabled: !view.sheet.modified || !!view.sheet.recovery
+                    onClicked: documents.check(view.sheet.reload())
+                }
+                ActionButton { visible: !!view.sheet.recovery; text: "Drafts"; onClicked: sidebar.reviewDrafts() }
             }
-            ActionButton { visible: !!view.sheet.recovery; text: "Drafts"; onClicked: sidebar.reviewDrafts() }
         }
     }
 
     PageView {
         id: view
         anchors.fill: parent
-        anchors.topMargin: tabs.height + warning.height + (window.compact ? 10 : 16)
+        anchors.topMargin: tabs.height + warning.height + (window.compact ? 8 : 12)
         anchors.rightMargin: pages.width
         anchors.leftMargin: Math.max(sidebar.inset, Math.min(pages.width, Math.max(0, window.width - pages.width - sheet.implicitWidth - 24)))
         headerHeight: window.header.height
@@ -239,6 +267,7 @@ ApplicationWindow {
         id: pages
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenterOffset: (warning.height + tabs.height) / 2
         ink: view.sheet
         onPaperRequested: paperDialog.choose()
         onZoomRequested: factor => view.zoomBy(factor)

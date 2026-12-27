@@ -18,7 +18,7 @@ RowLayout {
     readonly property bool shortcuts: visible && ink.enabled
     readonly property string status: ink.error || (ink.readOnly ? "Read-only · Save As to edit"
         : copied.running ? "Page copied" : ink.saving ? "Saving…" : ink.modified ? "Unsaved"
-        : ink.draft ? (ink.filePath ? "Saved locally" : bar.width < 132 ? "" : "Draft") : ink.flattened ? "Original locked" : "Saved")
+        : ink.draft ? (ink.filePath ? "Saved locally" : "") : ink.flattened ? "Original locked" : "Saved")
     spacing: 2
 
     function check(ok) {
@@ -62,42 +62,54 @@ RowLayout {
     ActionButton {
         objectName: bar.visible ? "libraryButton" : ""
         text: "Files and drafts"
-        hint: "Files and drafts · Ctrl+B"
+        hint: bar.explorer.shown ? "" : "Files and drafts · Ctrl+B"
         path: "M3 4H21V20H3Z M9 4V20"
+        checked: bar.explorer.shown
         onClicked: bar.explorer.toggle()
     }
     ToolButton {
+        id: titleButton
         Layout.fillWidth: true
         Layout.minimumWidth: 32
-        Layout.preferredHeight: 46
+        Layout.maximumWidth: Math.max(64, title.implicitWidth, statusLabel.implicitWidth) + 32
+        Layout.preferredHeight: 42
         objectName: "documentMenu"
         text: bar.ink.noteTitle
         Accessible.description: bar.status
-        ToolTip.text: bar.ink.filePath + "\n" + bar.status
-        ToolTip.visible: hovered && !down
+        ToolTip.text: (bar.ink.filePath || bar.ink.noteTitle) + (bar.status ? "\n" + bar.status : "")
+        background: Rectangle {
+            radius: 5
+            color: titleButton.down || menu.visible ? bar.palette.midlight
+                 : titleButton.hovered ? bar.palette.button : "transparent"
+            border.width: titleButton.visualFocus ? 2 : 0
+            border.color: bar.palette.windowText
+        }
+        ToolTip.visible: hovered && !down && !menu.visible
         ToolTip.delay: 500
-        contentItem: RowLayout {
-            spacing: 4
-            Column {
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
+        contentItem: ColumnLayout {
+            spacing: 0
+            RowLayout {
+                spacing: 4
                 Label {
-                    width: parent.width
+                    id: title
+                    Layout.fillWidth: true
                     text: bar.ink.draft && bar.width < 132 ? "Draft" : bar.ink.noteTitle
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
                     font.weight: Font.DemiBold
                 }
-                Label {
-                    width: parent.width
-                    text: bar.status
-                    textFormat: Text.PlainText
-                    elide: Text.ElideRight
-                    color: bar.ink.error ? palette.brightText : palette.dark
-                    font.pixelSize: 11
-                }
+                Glyph { path: "M2 4L6 8L10 4"; Layout.preferredWidth: 12; Layout.preferredHeight: 12; tint: bar.palette.dark }
             }
-            Glyph { path: "M2 4L6 8L10 4"; Layout.preferredWidth: 12; Layout.preferredHeight: 12; tint: bar.palette.dark }
+            Label {
+                id: statusLabel
+                Layout.fillWidth: true
+                visible: bar.status !== ""
+                text: bar.status
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                color: bar.ink.error ? palette.brightText : palette.dark
+                font.pixelSize: 12
+            }
         }
         onClicked: menu.open()
         FolioMenu {
@@ -106,6 +118,7 @@ RowLayout {
             y: parent.height
             FolioMenu.Entry { text: "New draft"; onTriggered: bar.check(bar.ink.newDocument()) }
             FolioMenu.Entry { text: "Open document…"; onTriggered: openFile.open() }
+            MenuSeparator {}
             FolioMenu.Entry { text: "Save As…"; onTriggered: bar.save(true) }
             FolioMenu.Entry { text: "Export…"; onTriggered: bar.exports.choose() }
             FolioMenu.Entry { text: "Share editable copy…"; onTriggered: bar.exports.shareCopy() }
@@ -116,9 +129,11 @@ RowLayout {
             FolioMenu.Entry { text: "Convert old library…"; onTriggered: bar.explorer.convert() }
             FolioMenu.Entry { text: "Recover file…"; onTriggered: bar.explorer.recover() }
             FolioMenu.Entry { text: "Settings and backups…"; onTriggered: bar.explorer.settings() }
+            MenuSeparator {}
             FolioMenu.Entry { text: "Close tab"; onTriggered: bar.check(bar.ink.closeTab(bar.ink.tabIndex)) }
         }
     }
+    Item { Layout.fillWidth: true; Layout.preferredWidth: 0 }
     Files.FileDialog {
         id: openFile
         title: "Open document"
