@@ -17,7 +17,8 @@ add_subdirectory(src)
 
 set(qml_files
     qml/Main.qml qml/PageView.qml qml/WritingTools.qml qml/InkColorButton.qml
-    qml/LibraryBar.qml qml/FileAction.qml qml/OrganizeDialog.qml
+    qml/LibraryBar.qml qml/PageControls.qml qml/OrganizeDialog.qml
+    qml/ActionButton.qml qml/Glyph.qml
     qml/PaperDialog.qml qml/TextDialog.qml qml/ReplayDialog.qml)
 foreach(file IN LISTS qml_files)
     get_filename_component(name "${file}" NAME)

@@ -76,7 +76,7 @@ Flickable {
             ShapePath {
                 strokeColor: view.palette.highlight
                 strokeWidth: 1.5 / ink.scale
-                fillColor: "#16086f70"
+                fillColor: Qt.alpha(view.palette.highlight, 0.09)
                 fillRule: ShapePath.OddEvenFill
                 startX: loop.start.x
                 startY: loop.start.y
@@ -90,7 +90,7 @@ Flickable {
             width: ink.selectionRect.width
             height: ink.selectionRect.height
             visible: width > 0 && height > 0
-            color: "#16086f70"
+            color: Qt.alpha(view.palette.highlight, 0.09)
             border.color: view.palette.highlight
             border.width: Math.max(1, 1 / ink.scale)
         }

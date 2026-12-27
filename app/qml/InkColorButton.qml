@@ -12,7 +12,7 @@ ToolButton {
     ToolTip.visible: hovered
     ToolTip.text: "Choose ink color"
     ToolTip.delay: 600
-    padding: 8
+    padding: 7
     onClicked: colorPicker.open()
     contentItem: Row {
         spacing: 6
@@ -21,11 +21,18 @@ ToolButton {
             color: colorButton.ink.inkColor
             border.color: "#45172f49"
         }
-        Label { text: "▾"; color: colorButton.palette.windowText; anchors.verticalCenter: parent.verticalCenter }
+        Glyph {
+            visible: Window.width >= 1000
+            width: 12
+            height: 12
+            path: "M2 4 L6 8 L10 4"
+            tint: colorButton.palette.windowText
+            anchors.verticalCenter: parent.verticalCenter
+        }
     }
     background: Rectangle {
         radius: 7
-        color: colorButton.hovered || colorPicker.visible ? "#edf3f4" : "transparent"
+        color: colorButton.hovered || colorPicker.visible ? colorButton.palette.button : "transparent"
         border.color: colorButton.visualFocus ? colorButton.palette.windowText : "transparent"
     }
     Popup {
@@ -35,7 +42,7 @@ ToolButton {
         modal: true
         focus: true
         padding: 12
-        background: Rectangle { color: "white"; radius: 10; border.color: "#cedadc" }
+        background: Rectangle { color: "white"; radius: 10; border.color: colorButton.palette.mid }
         contentItem: Column {
             spacing: 8
             Grid {
@@ -53,7 +60,7 @@ ToolButton {
                             radius: 19
                             border.width: swatch.visualFocus || Qt.colorEqual(colorButton.ink.inkColor, swatch.modelData) ? 2 : 0
                             border.color: colorButton.palette.highlight
-                            color: swatch.hovered ? "#dbe6e8" : "transparent"
+                            color: swatch.hovered ? swatch.palette.button : "transparent"
                             Rectangle {
                                 anchors.fill: parent
                                 anchors.margins: 6

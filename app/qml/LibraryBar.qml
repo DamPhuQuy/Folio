@@ -1,14 +1,14 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtQuick.Dialogs as Files
 
-Rectangle {
+Item {
     id: bar
     required property WritingSheet ink
-    required property int gutter
     signal paperRequested()
-    signal zoomRequested(real factor)
     signal closeRequested()
     signal failed(string reason)
 
@@ -46,25 +46,31 @@ Rectangle {
         onActivated: { noteName.clear(); nameNote.open() }
     }
 
-    height: 56
-    color: "white"
-    Rectangle { width: parent.width; height: 1; color: "#d4dde0" }
+    readonly property string titleFont: Qt.platform.os === "linux" ? "serif" : "Georgia"
+    readonly property string status: ink.error || (copyNotice.running ? "Page copied to clipboard"
+        : !hasLibrary ? "" : (ink.flattened ? "Original locked · " : "")
+        + (ink.saving ? "Saving…" : ink.modified ? "Unsaved" : "Saved"))
+
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: bar.gutter
-        anchors.rightMargin: bar.gutter
-        spacing: bar.width < 840 ? 3 : 8
-        FileAction {
+        spacing: 0
+        ActionButton {
             id: libraryButton
             objectName: "libraryButton"
-            text: "Library  ▴"
-            font.weight: Font.DemiBold
+            showName: !bar.hasLibrary
+            dropdown: showName
+            text: bar.hasLibrary ? "Library" : bar.ink.error ? "Error" : copyNotice.running ? "Copied"
+                : bar.width < 192 ? "Sheet" : "Temporary sheet"
+            hint: bar.hasLibrary ? "Library · " + bar.ink.folder : bar.status || "Library · Save to keep your writing"
+            Accessible.name: "Library"
+            font.family: bar.titleFont
+            font.pixelSize: 18
+            horizontalPadding: 6
+            path: "M3 4H7V20H3Z M10 4V20 M13 5L17 4 21 19 17 20Z M3 8H7"
             onClicked: libraryMenu.open()
-            ToolTip.text: bar.ink.folder
-            ToolTip.visible: hovered && bar.hasLibrary
             Menu {
                 id: libraryMenu
-                y: -height
+                y: parent.height + 5
                 width: 262
                 MenuItem {
                     text: "New library…"
@@ -95,133 +101,88 @@ Rectangle {
             objectName: "notes"
             visible: bar.hasLibrary
             Layout.fillWidth: true
-            Layout.minimumWidth: 110
-            Layout.maximumWidth: 380
+            Layout.minimumWidth: 0
             model: bar.ink.titles
             currentIndex: bar.ink.noteIndex
             Accessible.name: "Current note"
+            Accessible.description: bar.status
+            ToolTip.visible: hovered
+            ToolTip.delay: 600
+            ToolTip.text: currentText + "\n" + bar.status
+            popup.width: Math.max(295, width)
+            popup.y: height + 5
+            rightPadding: 20
+            leftPadding: 4
+            delegate: ItemDelegate {
+                id: option
+                required property int index
+                required property string modelData
+                width: ListView.view.width
+                highlighted: notes.highlightedIndex === index
+                contentItem: Label {
+                    text: option.modelData
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    color: option.highlighted ? bar.palette.highlight : bar.palette.text
+                    font.weight: notes.currentIndex === option.index ? Font.DemiBold : Font.Normal
+                }
+                background: Rectangle {
+                    implicitHeight: 40
+                    color: option.highlighted ? bar.palette.button : bar.palette.window
+                }
+            }
+            indicator: Glyph {
+                x: notes.width - width - 6
+                y: (notes.height - height) / 2
+                width: 12
+                height: 12
+                path: "M2 4 L6 8 L10 4"
+                tint: bar.palette.windowText
+            }
+            contentItem: Item {
+                Column {
+                    width: parent.width
+                    anchors.verticalCenter: parent.verticalCenter
+                    Label {
+                        width: parent.width
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                        text: notes.currentText
+                        font.family: bar.titleFont
+                        font.pixelSize: bar.width < 185 ? 14 : 18
+                    }
+                    Label {
+                        width: parent.width
+                        elide: Text.ElideRight
+                        visible: text.length > 0
+                        color: bar.ink.error ? bar.palette.brightText : bar.palette.dark
+                        font.pixelSize: 12
+                        textFormat: Text.PlainText
+                        text: bar.status
+                    }
+                }
+            }
             background: Rectangle {
-                implicitWidth: 156
-                implicitHeight: 36
-                radius: 7
-                color: "#f6f9fa"
-                border.color: notes.visualFocus ? bar.palette.highlight : "#d4dde0"
+                implicitHeight: 44
+                radius: 5
+                color: notes.hovered || notes.down ? bar.palette.button : "transparent"
+                border.color: notes.visualFocus ? bar.palette.highlight : "transparent"
+                border.width: 2
             }
             onActivated: index => {
                 bar.check(bar.ink.select(index))
                 currentIndex = Qt.binding(() => bar.ink.noteIndex)
             }
         }
-        FileAction {
+        ActionButton {
             visible: bar.hasLibrary
-            text: "+ Note"
+            objectName: "addNote"
+            text: "New note"
+            horizontalPadding: 6
+            path: "M18 10V4H5V20H11 M8 4V20 M17 13V21 M13 17H21"
             onClicked: { noteName.clear(); nameNote.open() }
         }
-        Label {
-            Layout.fillWidth: true
-            Layout.minimumWidth: 50
-            elide: Text.ElideRight
-            color: bar.ink.error ? "#a33d32" : "#526677"
-            font.pixelSize: 13
-            textFormat: Text.PlainText
-            text: bar.ink.error || (copyNotice.running ? "Page copied to clipboard"
-                  : !bar.hasLibrary ? "Temporary sheet · Save to keep your writing"
-                  : (bar.ink.flattened ? "Original locked · " : "")
-                  + (bar.ink.saving ? "Saving…" : bar.ink.modified ? "Unsaved" : "Saved"))
-        }
-        RowLayout {
-            spacing: 0
-            FileAction {
-                objectName: "zoomOut"
-                text: "−"
-                font.pixelSize: 20
-                enabled: bar.ink.scale > 0.25
-                Accessible.name: "Zoom out"
-                onClicked: bar.zoomRequested(0.8)
-            }
-            FileAction {
-                objectName: "resetZoom"
-                text: Math.round(bar.ink.scale * 100) + "%"
-                Accessible.name: "Reset zoom"
-                ToolTip.visible: hovered
-                ToolTip.text: "Reset zoom"
-                onClicked: bar.zoomRequested(0)
-            }
-            FileAction {
-                objectName: "zoomIn"
-                text: "+"
-                font.pixelSize: 20
-                enabled: bar.ink.scale < 4
-                Accessible.name: "Zoom in"
-                onClicked: bar.zoomRequested(1.25)
-            }
-        }
-        RowLayout {
-            visible: bar.hasLibrary
-            spacing: 2
-            FileAction {
-                text: "‹"
-                font.pixelSize: 22
-                enabled: bar.ink.pageIndex > 0
-                Accessible.name: "Previous page"
-                onClicked: bar.check(bar.ink.select(bar.ink.noteIndex, bar.ink.pageIndex - 1))
-            }
-            FileAction {
-                objectName: "pageActions"
-                text: (bar.ink.pageIndex + 1) + " / " + bar.ink.pageCount + " ▴"
-                Accessible.name: "Manage page " + (bar.ink.pageIndex + 1) + " of " + bar.ink.pageCount
-                onClicked: pageMenu.open()
-                Menu {
-                    id: pageMenu
-                    width: 210
-                    y: -height
-                    x: parent.width - width
-                    MenuItem { text: "Page paper…"; onTriggered: bar.paperRequested() }
-                    MenuItem { text: "Duplicate page"; onTriggered: bar.check(bar.ink.duplicatePage()) }
-                    MenuItem {
-                        text: "Move page earlier"
-                        enabled: bar.ink.pageIndex > 0
-                        onTriggered: bar.check(bar.ink.movePage(bar.ink.pageIndex - 1))
-                    }
-                    MenuItem {
-                        text: "Move page later"
-                        enabled: bar.ink.pageIndex + 1 < bar.ink.pageCount
-                        onTriggered: bar.check(bar.ink.movePage(bar.ink.pageIndex + 1))
-                    }
-                    MenuSeparator {}
-                    MenuItem { text: "Remove page…"; enabled: bar.ink.pageCount > 1; onTriggered: removePage.open() }
-                }
-            }
-            FileAction {
-                text: "›"
-                font.pixelSize: 22
-                enabled: bar.ink.pageIndex + 1 < bar.ink.pageCount
-                Accessible.name: "Next page"
-                onClicked: bar.check(bar.ink.select(bar.ink.noteIndex, bar.ink.pageIndex + 1))
-            }
-            FileAction { text: "+ Page"; onClicked: bar.check(bar.ink.addPage()) }
-        }
-        FileAction {
-            objectName: "saveButton"
-            text: bar.hasLibrary ? "Save" : "Save sheet…"
-            highlighted: true
-            palette.buttonText: "white"
-            palette.highlight: "white"
-            horizontalPadding: bar.width < 840 ? 10 : 20
-            onClicked: bar.saveSheet()
-        }
-    }
-
-    Dialog {
-        id: removePage
-        modal: true
-        width: 410
-        parent: bar.ApplicationWindow.contentItem
-        anchors.centerIn: parent
-        title: "Remove page " + (bar.ink.pageIndex + 1) + "?"
-        standardButtons: Dialog.Yes | Dialog.No
-        contentItem: Label { text: "The page will leave this note. This cannot be undone." }
-        onAccepted: bar.check(bar.ink.removePage())
+        Item { visible: !bar.hasLibrary; Layout.fillWidth: true }
     }
 
     OrganizeDialog {

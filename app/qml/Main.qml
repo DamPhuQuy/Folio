@@ -11,24 +11,31 @@ ApplicationWindow {
     height: 800
     minimumWidth: 750
     minimumHeight: 480
-    color: "#edf2f3"
+    color: "#f0eae9"
     font.pixelSize: 14
 
-    readonly property color navy: "#172f49"
-    readonly property color teal: "#086f70"
-    palette.window: "white"
-    palette.windowText: navy
+    readonly property color plum: "#382a34"
+    readonly property color muted: "#6e5861"
+    readonly property color inactive: "#97888d"
+    readonly property color blush: "#f4e9eb"
+    palette.window: "#fffcfb"
+    palette.windowText: plum
     palette.base: "white"
-    palette.text: navy
-    palette.button: "#edf3f4"
-    palette.buttonText: navy
-    palette.brightText: "white"
-    palette.dark: teal
-    palette.highlight: teal
+    palette.text: plum
+    palette.button: blush
+    palette.buttonText: plum
+    palette.brightText: "#a12b27"
+    palette.dark: muted
+    palette.highlight: "#9e304c"
     palette.highlightedText: "white"
-    palette.mid: "#cedadc"
-    palette.disabled.buttonText: "#8699a2"
-    readonly property int gutter: width < 900 ? 14 : 24
+    palette.light: blush
+    palette.shadow: plum
+    palette.mid: "#d9ced0"
+    palette.midlight: "#e8d6da"
+    palette.placeholderText: muted
+    palette.disabled.windowText: inactive
+    palette.disabled.buttonText: inactive
+    readonly property bool compact: width < 1000
     property bool discard: false
 
     onClosing: event => {
@@ -40,34 +47,66 @@ ApplicationWindow {
         }
     }
 
-    header: WritingTools {
-        ink: view.sheet
-        replay: playback.recording
-        gutter: window.gutter
-        onGuideRequested: kind => view.chooseGuide(kind)
-        onPictureRequested: pictureFile.open()
-        onPasteRequested: view.placePicture("")
-        onPlayRequested: saved => playback.start(saved)
-        onRemoveReplayRequested: playback.askRemoval()
-        onFailed: reason => failure.show(reason)
+    header: Rectangle {
+        height: 56
+        color: window.palette.window
+        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: window.palette.mid }
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: window.compact ? 4 : 12
+            anchors.rightMargin: window.compact ? 8 : 20
+            spacing: window.compact ? 4 : 12
+            LibraryBar {
+                id: library
+                Layout.preferredWidth: Math.min(300, 146 + Math.max(0, window.width - 1000) / 3)
+                Layout.minimumWidth: Layout.preferredWidth
+                Layout.fillHeight: true
+                ink: view.sheet
+                onPaperRequested: paperDialog.choose()
+                onCloseRequested: window.close()
+                onFailed: reason => failure.show(reason)
+            }
+            WritingTools {
+                Layout.fillHeight: true
+                Layout.fillWidth: true
+                ink: view.sheet
+                replay: playback.recording
+                onGuideRequested: kind => view.chooseGuide(kind)
+                onPictureRequested: pictureFile.open()
+                onPasteRequested: view.placePicture("")
+                onPlayRequested: saved => playback.start(saved)
+                onRemoveReplayRequested: playback.askRemoval()
+                onFailed: reason => failure.show(reason)
+            }
+            ActionButton {
+                objectName: "saveButton"
+                text: library.hasLibrary || window.width < 1120 ? "Save" : "Save sheet…"
+                hint: library.hasLibrary ? "Save note" : "Save sheet in a new library"
+                highlighted: true
+                horizontalPadding: window.compact ? 10 : 16
+                font.weight: Font.DemiBold
+                onClicked: library.saveSheet()
+            }
+        }
     }
 
     PageView {
         id: view
         anchors.fill: parent
-        anchors.margins: window.gutter
-        anchors.bottomMargin: 12
+        anchors.topMargin: window.compact ? 10 : 16
+        anchors.rightMargin: pages.width
+        anchors.leftMargin: Math.min(pages.width, Math.max(0, window.width - pages.width - sheet.implicitWidth - 24))
         headerHeight: window.header.height
         onFailed: reason => failure.show(reason)
     }
 
-    footer: LibraryBar {
-        id: library
+    PageControls {
+        id: pages
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
         ink: view.sheet
-        gutter: window.gutter
         onPaperRequested: paperDialog.choose()
         onZoomRequested: factor => view.zoomBy(factor)
-        onCloseRequested: window.close()
         onFailed: reason => failure.show(reason)
     }
 
