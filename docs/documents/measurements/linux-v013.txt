@@ -1,0 +1,65 @@
+$ ink-benchmark    [base]
+"wayland" Qt Quick API 3 QSize(1180, 800) DPR 1 screen Hz 60
+200 Hz nominal, times in ms from dispatch to frameSwapped (queued for presentation). 60 Hz targets: p99 <= 33.3, max gap <= 50.
+Starting strokes: 0
+long         inputs=400 frames=150 first_press=2.203 first_move=5.323 p99=16.233 max=16.610 max_gap=17.895 PASS
+short        inputs=400 frames=134 first_press=0.808 first_move=11.905 p99=16.535 max=16.926 max_gap=18.236 PASS
+before-pause inputs=100 frames=33 first_press=0.438 first_move=10.859 p99=15.952 max=16.035 max_gap=16.303 PASS
+Autosave on resume finished
+resume-1s    inputs=200 frames=72 first_press=0.854 first_move=1.049 p99=16.615 max=16.835 max_gap=19.173 PASS
+Autosave on resume finished
+resume-2s    inputs=200 frames=69 first_press=0.516 first_move=0.359 p99=16.336 max=16.551 max_gap=16.522 PASS
+highlighter  inputs=400 frames=150 first_press=7.714 first_move=1.694 p99=16.787 max=17.997 max_gap=19.316 PASS
+Starting strokes: 1000
+long         inputs=400 frames=135 first_press=10.842 first_move=5.753 p99=16.527 max=16.777 max_gap=17.463 PASS
+short        inputs=400 frames=136 first_press=7.839 first_move=2.740 p99=16.554 max=17.060 max_gap=16.922 PASS
+before-pause inputs=100 frames=36 first_press=8.578 first_move=3.488 p99=16.084 max=16.297 max_gap=16.959 PASS
+Autosave on resume finished
+resume-1s    inputs=200 frames=72 first_press=0.839 first_move=0.914 p99=16.318 max=16.883 max_gap=16.748 PASS
+Autosave on resume finished
+resume-2s    inputs=200 frames=69 first_press=0.528 first_move=0.233 p99=17.066 max=17.631 max_gap=17.299 PASS
+highlighter  inputs=400 frames=154 first_press=9.078 first_move=3.797 p99=16.986 max=23.811 max_gap=25.145 PASS
+dense-long   inputs=1200 frames=415 first_press=8.945 first_move=3.863 p99=16.599 max=17.114 max_gap=17.703 PASS
+dense-short  inputs=400 frames=144 first_press=6.623 first_move=1.411 p99=17.407 max=18.354 max_gap=17.919 PASS
+after-cut    inputs=100 frames=36 first_press=32.521 first_move=30.398 p99=30.398 max=32.521 max_gap=32.521 PASS
+ruler        inputs=200 frames=72 first_press=29.057 first_move=23.758 p99=16.615 max=29.057 max_gap=29.057 PASS
+protractor   inputs=200 frames=71 first_press=11.397 first_move=6.283 p99=16.700 max=16.931 max_gap=16.859 PASS
+laser        inputs=200 frames=70 first_press=9.960 first_move=4.776 p99=16.454 max=16.736 max_gap=16.775 PASS
+A0 creation, save and first frame 641.6 ms
+a0-short     inputs=400 frames=131 first_press=5.843 first_move=0.649 p99=16.824 max=17.118 max_gap=17.692 PASS
+A0 autosave on resume in progress
+a0-resume    inputs=200 frames=68 first_press=0.615 first_move=0.376 p99=16.523 max=16.693 max_gap=16.807 PASS
+Process CPU 8.728 s, peak RSS 572.7 MiB
+
+$ ink-benchmark --resume-ui    [base]
+"wayland" Qt Quick API 3 QSize(1180, 800) DPR 1 screen Hz 60
+200 Hz nominal, times in ms from dispatch to frameSwapped (queued for presentation). 60 Hz targets: p99 <= 33.3, max gap <= 50.
+UI first_press target <= 33.3 ms. saved_ago is ms since autosave completed (-1 if pending). to_sync includes dispatch.
+Tool Canvas::Calligraphy
+ui-1s        inputs=100 frames=38 first_press=4.783 first_move=1.191 p99=16.740 max=16.913 max_gap=17.158 PASS
+  saved_ago=126.374 dispatch=0.047 to_sync=0.230 sync=0.023 to_render=0.006 prepare=0.231 render=0.006 swap=4.287
+ui-2s        inputs=100 frames=36 first_press=0.957 first_move=0.670 p99=16.815 max=17.323 max_gap=17.347 PASS
+  saved_ago=1132.203 dispatch=0.041 to_sync=0.168 sync=0.023 to_render=0.007 prepare=0.088 render=0.007 swap=0.663
+ui-2s        inputs=100 frames=38 first_press=0.549 first_move=0.418 p99=15.978 max=16.186 max_gap=16.583 PASS
+  saved_ago=1110.442 dispatch=0.030 to_sync=0.082 sync=0.018 to_render=0.004 prepare=0.068 render=0.005 swap=0.370
+ui-1s        inputs=100 frames=38 first_press=0.580 first_move=0.459 p99=16.916 max=17.297 max_gap=16.790 PASS
+  saved_ago=14.037 dispatch=0.024 to_sync=0.093 sync=0.017 to_render=0.004 prepare=0.060 render=0.004 swap=0.401
+Tool Canvas::Pen
+ui-1s        inputs=100 frames=35 first_press=2.773 first_move=14.264 p99=16.368 max=16.562 max_gap=17.151 PASS
+  saved_ago=1.349 dispatch=0.058 to_sync=2.536 sync=0.044 to_render=0.006 prepare=0.057 render=0.004 swap=0.126
+ui-2s        inputs=100 frames=37 first_press=0.619 first_move=0.379 p99=15.943 max=16.078 max_gap=16.638 PASS
+  saved_ago=1015.556 dispatch=0.033 to_sync=0.123 sync=0.020 to_render=0.010 prepare=0.073 render=0.006 swap=0.387
+ui-2s        inputs=100 frames=36 first_press=0.691 first_move=0.344 p99=15.914 max=15.967 max_gap=16.444 PASS
+  saved_ago=991.220 dispatch=0.038 to_sync=0.096 sync=0.019 to_render=0.004 prepare=0.207 render=0.005 swap=0.360
+ui-1s        inputs=100 frames=36 first_press=0.659 first_move=6.327 p99=16.302 max=16.587 max_gap=17.377 PASS
+  saved_ago=5.824 dispatch=0.054 to_sync=0.131 sync=0.022 to_render=0.003 prepare=0.096 render=0.008 swap=0.400
+Tool Canvas::Highlighter
+ui-1s        inputs=100 frames=43 first_press=2.892 first_move=0.576 p99=16.501 max=16.621 max_gap=16.851 PASS
+  saved_ago=-1.000 dispatch=0.137 to_sync=0.188 sync=0.090 to_render=0.003 prepare=2.260 render=0.005 swap=0.346
+ui-2s        inputs=100 frames=41 first_press=2.153 first_move=0.615 p99=16.403 max=16.552 max_gap=17.109 PASS
+  saved_ago=948.273 dispatch=0.252 to_sync=0.351 sync=0.117 to_render=0.004 prepare=1.003 render=0.005 swap=0.672
+ui-2s        inputs=100 frames=40 first_press=2.682 first_move=0.512 p99=16.356 max=16.697 max_gap=16.910 PASS
+  saved_ago=827.713 dispatch=0.154 to_sync=0.247 sync=0.076 to_render=0.005 prepare=0.890 render=0.007 swap=1.457
+ui-1s        inputs=100 frames=39 first_press=2.852 first_move=0.576 p99=17.031 max=17.451 max_gap=17.129 PASS
+  saved_ago=-1.000 dispatch=0.150 to_sync=0.214 sync=0.075 to_render=0.005 prepare=1.875 render=0.048 swap=0.636
+Process CPU 5.686 s, peak RSS 230.1 MiB

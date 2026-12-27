@@ -1,6 +1,6 @@
 # Folio · Kế hoạch triển khai tài liệu độc lập
 
-**Trạng thái** — Kế hoạch sau [v0.1.3](https://github.com/DamPhuQuy/Folio/releases/tag/v0.1.3). Chưa triển khai. [Đặc tả](SPEC.md) ghi 45 quyết định đã chốt. Thứ tự, cách chia commit, tên mô-đun và phương án kỹ thuật dưới đây là đề xuất để thực hiện các quyết định đó.
+**Trạng thái** — Đã tích hợp M0–M7 trên nhánh phát triển sau [v0.1.3](https://github.com/DamPhuQuy/Folio/releases/tag/v0.1.3). M8 còn các bước nghiệm thu phần cứng và kiểm thử trên hệ điều hành khác. [Báo cáo kiểm chứng](VERIFICATION.md) ghi kết quả và các giới hạn đã biết. [Đặc tả](SPEC.md) ghi 45 quyết định đã chốt.
 
 **Kết quả đầu tiên cần chứng minh** — Viết hai trang, sửa một nét trên trang 2, lưu, ngắt tiến trình ở các thời điểm khác nhau rồi mở lại bằng một bản Folio khác. Trang 1 phải còn nguyên. Trang 2 phải ở trạng thái hoàn chỉnh trước hoặc sau giao dịch. Sau khi đóng bình thường, chép riêng tệp sang thư mục trống vẫn sửa được.
 
@@ -27,7 +27,7 @@ Giữ hướng phụ thuộc của [kiến trúc hiện hành](../ARCHITECTURE.m
 | Phần mã | Trách nhiệm và thay đổi |
 | --- | --- |
 | [ink](../../app/src/ink/), [page](../../app/src/page/) | Hình học, dữ liệu trang, chỉnh sửa và lịch sử. Giữ codec PNG để đọc dữ liệu cũ. Tách dữ liệu đối tượng khỏi ảnh dựng khi ghi định dạng mới. |
-| `document/` dự kiến | Định danh tài liệu và trang, thứ tự trang, đọc theo nhu cầu, giao dịch, ảnh chụp nhất quán, phiên bản lược đồ. Giới hạn mã SQLite ở đây. |
+| [document](../../app/src/document/) | Định danh tài liệu và trang, thứ tự trang, đọc theo nhu cầu, giao dịch, ảnh chụp nhất quán, phiên bản lược đồ. Giới hạn mã SQLite ở đây. |
 | [library](../../app/src/library/), [sharing](../../app/src/sharing/) | Giữ bộ đọc thư viện và `.wcanvas` ở biên chuyển đổi. Bộ xuất đọc dữ liệu tại phiên bản đã chọn. Mã lưu trữ không gọi giao diện hoặc bộ xuất. |
 | [sheet](../../app/src/sheet/), [main.cpp](../../app/src/main.cpp) | Điều phối phiên tài liệu, các lệnh lưu và tác vụ nền. Tách quản lý tệp, lịch sử và sao lưu khỏi lớp `WritingSheet` khi đưa từng chức năng vào. |
 | [canvas](../../app/src/canvas/), [QML](../../app/qml/) | Canvas nhận bút và dựng trang. QML hiển thị cây thư mục, tab, ảnh thu nhỏ và trạng thái tác vụ. Luồng nhập liệu không thực hiện truy vấn, quét thư mục hay nén ảnh. |
@@ -159,4 +159,4 @@ CTest hiện dùng kết xuất phần mềm. Chạy bổ sung các phép thử 
 | Cách giữ bản chụp khi xuất, lưu mốc lịch sử và sao lưu | M4, M7 | Tệp 1.000 trang, chỉnh sửa đồng thời, không chặn bút, dung lượng tạm và khả năng phục hồi sau khi dọn. |
 | Kích thước vùng dựng trước, số trang giữ lại và chi phí chuyển tab | M6, M8 | Đo theo Q44–Q45. Điều chỉnh cách cấp phát trước khi cân nhắc thay đổi mục tiêu đã thống nhất. |
 
-**Bắt đầu tại M0.** Việc đầu tiên là dựng bộ mẫu hai trang có chữ Việt, nét đổi áp lực, ảnh và replay, ghi kết quả đối chứng rồi dùng chính bộ mẫu đó để kiểm chứng giao dịch đầu tiên ở M1.
+**Mẫu kiểm chứng chung.** [portable-v1.folio](../../app/tests/document/portable-v1.folio) có hai trang, chữ Việt, nét đổi áp lực, ảnh và replay. CTest sao chép mẫu vào thư mục tạm trước khi thử ghi.
