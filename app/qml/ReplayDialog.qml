@@ -5,7 +5,7 @@ FolioDialog {
     id: playback
     required property WritingSheet ink
     readonly property alias recording: replay
-    readonly property bool hasLibrary: ink.folder.length > 0
+    readonly property bool canSave: !ink.readOnly
     signal failed(string reason)
 
     function askRemoval() { confirmReplay.ask(true) }
@@ -34,8 +34,8 @@ FolioDialog {
         ActionButton {
             objectName: "storeReplay"
             DialogButtonBox.buttonRole: DialogButtonBox.ActionRole
-            enabled: playback.hasLibrary
-            text: !playback.hasLibrary ? "Save sheet first to keep a replay"
+            enabled: playback.canSave
+            text: !playback.canSave ? "Read-only document"
                   : playback.original ? "Remove saved replay…"
                   : replay.hasRecording ? "Replace saved replay…" : "Save replay to page…"
             onClicked: { playback.close(); confirmReplay.ask(playback.original) }
@@ -56,7 +56,7 @@ FolioDialog {
             wrapMode: Text.Wrap
             text: confirmReplay.remove
                 ? "This deletes the recording from this page only. Copies and previous exports will keep it. This cannot be undone."
-                : "The last 400 edits in this session may show deleted writing, text and pictures. The recording stays in this page and its .wcanvas exports until you remove or replace it."
+                : "The last 400 edits in this session may show deleted writing, text and pictures. The recording stays in this document and its full copies until you remove or replace it."
                   + (replay.hasRecording ? " Replacing it cannot be undone." : "")
         }
         onAccepted: if (!playback.ink.storeReplay(replay, remove)) playback.failed(playback.ink.error)

@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -5,7 +6,7 @@ import QtQuick.Dialogs as Files
 
 ApplicationWindow {
     id: window
-    title: library.hasLibrary ? library.currentTitle + " — Folio" : "Folio"
+    title: view.sheet.draft ? "Folio" : view.sheet.noteTitle + " — Folio"
     visible: true
     width: 1180
     height: 800
@@ -38,12 +39,28 @@ ApplicationWindow {
     palette.placeholderText: muted
     palette.disabled.windowText: inactive
     readonly property bool compact: width < 1000
-    property bool discard: false
+    property bool closingAfterSave: false
+
+    Workspace {
+        id: filesModel
+        objectName: "workspace"
+        drafts: view.sheet.drafts
+        current: view.sheet.draft ? "" : view.sheet.filePath
+        onMoved: (from, to) => view.sheet.filesMoved(from, to)
+        onUnavailable: path => view.sheet.fileUnavailable(path)
+        onTrashed: path => view.sheet.filesTrashed(path)
+        onFailed: reason => failure.show(reason)
+    }
+    Connections {
+        target: view.sheet
+        function onFileOpened(path) { filesModel.recordOpen(path) }
+        function onFileSaved(path) { filesModel.recordSave(path) }
+    }
 
     onClosing: event => {
-        if (discard) return
+        if (exportDialog.running) { event.accepted = false; exportDialog.showProgress(); return }
         if (textBox.visible || view.sheet.busy) { event.accepted = false; return }
-        if (library.hasLibrary ? !view.sheet.save() : view.sheet.modified) {
+        if (!view.sheet.finishSession()) {
             event.accepted = false
             confirmClose.open()
         }
@@ -58,7 +75,26 @@ ApplicationWindow {
             anchors.leftMargin: window.compact ? 4 : 12
             anchors.rightMargin: window.compact ? 8 : 20
             spacing: window.compact ? 4 : 12
+            DocumentBar {
+                id: documents
+                visible: view.sheet.standalone
+                Layout.preferredWidth: Math.min(258, 110 + Math.max(0, window.width - 1040) / 3)
+                Layout.minimumWidth: Layout.preferredWidth
+                Layout.fillHeight: true
+                ink: view.sheet
+                workspace: filesModel
+                explorer: sidebar
+                exports: exportDialog
+                onSaved: {
+                    if (window.closingAfterSave) window.close()
+                    window.closingAfterSave = false
+                }
+                onCanceled: window.closingAfterSave = false
+                onPaperRequested: paperDialog.choose()
+                onFailed: reason => failure.show(reason)
+            }
             LibraryBar {
+                visible: hasLibrary
                 id: library
                 Layout.preferredWidth: Math.min(300, 146 + Math.max(0, window.width - 1000) / 3
                                                 + (library.hasLibrary && window.width >= 1150 ? 26 : 0))
@@ -83,23 +119,115 @@ ApplicationWindow {
             }
             ActionButton {
                 objectName: "saveButton"
-                text: library.hasLibrary || window.width < 1120 ? "Save" : "Save sheet…"
-                hint: library.hasLibrary ? "Save note" : "Save sheet in a new library"
+                text: view.sheet.readOnly && !window.compact ? "Save As" : "Save"
+                hint: view.sheet.draft ? "Choose a name and folder" : "Save document"
                 highlighted: true
                 horizontalPadding: window.compact ? 10 : 16
                 font.weight: Font.DemiBold
-                onClicked: library.saveSheet()
+                onClicked: library.hasLibrary ? library.saveSheet() : documents.save()
             }
+            ActionButton {
+                objectName: "exportButton"
+                visible: view.sheet.standalone
+                text: "Export"
+                showName: window.width >= 1180
+                path: "M12 15V3 M6 9L12 3L18 9 M4 14V21H20V14"
+                onClicked: exportDialog.choose()
+            }
+        }
+    }
+
+    Explorer {
+        id: sidebar
+        objectName: "explorer"
+        visible: view.sheet.standalone
+        ink: view.sheet
+        workspace: filesModel
+        onOpenRequested: path => documents.check(ink.openDocument(path))
+        onDraftRequested: documents.check(ink.newDocument())
+        onDiscardRequested: path => documents.check(ink.discardDraft(path))
+        onExportRequested: paths => exportDialog.choose([], paths)
+        onDismissed: ink.forceActiveFocus()
+    }
+
+    ListView {
+        id: tabs
+        objectName: "tabs"
+        anchors.left: parent.left
+        anchors.leftMargin: sidebar.inset
+        anchors.right: parent.right
+        height: visible ? 36 : 0
+        visible: view.sheet.standalone && count > 1
+        clip: true
+        orientation: ListView.Horizontal
+        currentIndex: view.sheet.tabIndex
+        model: view.sheet.tabs
+        delegate: Rectangle {
+            required property int index
+            required property string modelData
+            width: 168
+            height: 36
+            color: ListView.isCurrentItem ? window.palette.window : "transparent"
+            ToolButton {
+                anchors.fill: parent
+                anchors.rightMargin: 36
+                text: parent.modelData
+                ToolTip.text: view.sheet.tabPaths[parent.index] || "Draft"
+                ToolTip.visible: hovered
+                ToolTip.delay: 400
+                onClicked: documents.check(view.sheet.activateTab(parent.index))
+            }
+            ActionButton {
+                anchors.right: parent.right
+                path: "M6 6L18 18M18 6L6 18"
+                text: "Close tab"
+                onClicked: documents.check(view.sheet.closeTab(parent.index))
+            }
+        }
+    }
+
+    Rectangle {
+        id: warning
+        anchors.left: parent.left
+        anchors.leftMargin: sidebar.inset
+        anchors.right: parent.right
+        anchors.top: tabs.bottom
+        visible: view.sheet.standalone && !!view.sheet.error
+        height: visible ? 44 : 0
+        color: window.palette.light
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 10
+            Label {
+                Layout.fillWidth: true
+                text: view.sheet.error
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                color: palette.brightText
+                TapHandler { onTapped: failure.show(view.sheet.error) }
+            }
+            ActionButton { visible: view.sheet.modified; text: "Retry"; onClicked: documents.check(view.sheet.save()) }
+            ActionButton { text: "Save As…"; onClicked: documents.save(true) }
+            ActionButton { text: "Save page…"; visible: view.sheet.pageCount > 1; onClicked: documents.save(true, true) }
+            ActionButton {
+                visible: !!view.sheet.filePath
+                text: "Reload"
+                enabled: !view.sheet.modified || !!view.sheet.recovery
+                onClicked: documents.check(view.sheet.reload())
+            }
+            ActionButton { visible: !!view.sheet.recovery; text: "Drafts"; onClicked: sidebar.reviewDrafts() }
         }
     }
 
     PageView {
         id: view
         anchors.fill: parent
-        anchors.topMargin: window.compact ? 10 : 16
+        anchors.topMargin: tabs.height + warning.height + (window.compact ? 10 : 16)
         anchors.rightMargin: pages.width
-        anchors.leftMargin: Math.min(pages.width, Math.max(0, window.width - pages.width - sheet.implicitWidth - 24))
+        anchors.leftMargin: Math.max(sidebar.inset, Math.min(pages.width, Math.max(0, window.width - pages.width - sheet.implicitWidth - 24)))
         headerHeight: window.header.height
+        sheet.inputExclusion: exportDialog.progressItem
+        blocked: sidebar.blockingInput || documents.blocked
         onFailed: reason => failure.show(reason)
     }
 
@@ -110,9 +238,23 @@ ApplicationWindow {
         ink: view.sheet
         onPaperRequested: paperDialog.choose()
         onZoomRequested: factor => view.zoomBy(factor)
+        onPagesRequested: thumbnails.open()
         onFailed: reason => failure.show(reason)
     }
 
+    PagesPanel {
+        id: thumbnails
+        ink: view.sheet
+        continuous: view.continuous
+        onModeRequested: view.changeMode()
+        onExportRequested: selection => exportDialog.choose(selection)
+        onPaperRequested: paperDialog.choose()
+        onFailed: reason => failure.show(reason)
+    }
+    ExportDialog {
+        id: exportDialog
+        ink: view.sheet
+    }
     ReplayDialog {
         id: playback
         ink: view.sheet
@@ -127,7 +269,9 @@ ApplicationWindow {
         pictureFilters: pictureFile.nameFilters
         onAccepted: {
             view.zoom = 0
-            view.contentX = view.contentY = 0
+            view.contentX = 0
+            view.reflow()
+            view.reveal(view.sheet.pageIndex)
         }
     }
 
@@ -171,17 +315,16 @@ ApplicationWindow {
         id: confirmClose
         width: 410
         objectName: "confirmClose"
-        title: "Save your writing before closing?"
-        standardButtons: Dialog.Save | Dialog.Discard | Dialog.Cancel
+        title: "Changes are still unsaved"
+        standardButtons: Dialog.Save | Dialog.Cancel
         contentItem: Label {
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
-            text: library.hasLibrary ? view.sheet.error : "This sheet has not been saved."
+            text: view.sheet.error
         }
-        onDiscarded: { window.discard = true; window.close() }
         onAccepted: {
             if (library.hasLibrary) window.close()
-            else library.saveSheet(true)
+            else { window.closingAfterSave = true; documents.save(true) }
         }
     }
 }

@@ -39,11 +39,11 @@ Item {
         }
     }
 
-    Shortcut { sequences: [StandardKey.Save]; enabled: bar.ink.enabled; onActivated: bar.saveSheet() }
-    Shortcut { sequences: [StandardKey.Open]; enabled: bar.ink.enabled; onActivated: openFolder.open() }
+    Shortcut { sequences: [StandardKey.Save]; enabled: bar.hasLibrary && bar.ink.enabled; onActivated: bar.saveSheet() }
+    Shortcut { sequences: [StandardKey.Open]; enabled: bar.hasLibrary && bar.ink.enabled; onActivated: openFolder.open() }
     Shortcut {
         sequences: [StandardKey.New]
-        enabled: bar.ink.enabled
+        enabled: bar.hasLibrary && bar.ink.enabled
         onActivated: { noteName.clear(); nameNote.open() }
     }
 
@@ -56,7 +56,7 @@ Item {
         spacing: 0
         ActionButton {
             id: libraryButton
-            objectName: "libraryButton"
+            objectName: bar.hasLibrary ? "libraryButton" : ""
             showName: !bar.hasLibrary
             dropdown: showName
             text: bar.hasLibrary ? "Library" : bar.ink.error ? "Error" : copyNotice.running ? "Copied"
