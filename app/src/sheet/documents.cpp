@@ -97,14 +97,16 @@ void WritingSheet::rememberView()
     emit captureRequested();
     auto &tab = session();
     tab.number = number;
-    tab.tool = tool();
-    tab.presets = presets;
-    if (filePath().isEmpty())
+    tab.tools = toolState();
+    if (filePath().isEmpty()) {
+        tab.blankPaper = sheet().paper;
         return;
-    const auto pos = tab.view;
-    QSettings settings;
-    settings.setValue(viewKey(filePath()), QVariantList{file().pages.value(number), pos.x(), pos.y(), pos.z()});
-    settings.setValue("lastDocument", filePath());
+    }
+    if (!tab.readOnly) {
+        const auto pos = tab.view;
+        QSettings().setValue(viewKey(filePath()), QVariantList{file().pages.value(number), pos.x(), pos.y(), pos.z()});
+    }
+    rememberLast();
 }
 
 bool WritingSheet::finishSession()
@@ -121,16 +123,14 @@ bool WritingSheet::switchTo(int index, Page page)
     activeTab = index;
     auto &tab = session();
     number = tab.number;
-    presets = tab.presets;
-    setTool(tab.tool);
+    applyTools(tab.tools.isEmpty() ? defaultTools : tab.tools);
     emit widthChangedMm();
     emit inkColorChanged();
     loadPage(std::move(page), true);
     documentUpdated();
     const auto view = tab.view;
     emit restoreView(view.x(), view.y(), view.z());
-    if (!filePath().isEmpty())
-        QSettings().setValue("lastDocument", filePath());
+    rememberLast();
     if (!draft())
         emit fileOpened(filePath());
     return true;
@@ -140,8 +140,11 @@ bool WritingSheet::newDocument()
 {
     if (!standalone() || !finishSession())
         return false;
+    auto page = blankPage(defaultPaper);
+    if (page.background.isNull())
+        return fail("Cannot create a blank sheet.");
     sessions.push_back(std::make_unique<Session>());
-    return switchTo(int(sessions.size()) - 1, blankPage());
+    return switchTo(int(sessions.size()) - 1, std::move(page));
 }
 
 bool WritingSheet::openDocument(const QString &path)
@@ -190,8 +193,10 @@ bool WritingSheet::activateTab(int index)
     auto &next = *sessions[index];
     Page page;
     QString error;
+    if (next.deferred)
+        return loadDeferred(index, next.file.path);
     if (next.file.path.isEmpty())
-        page = blankPage();
+        page = blankPage(next.blankPaper);
     else if (!PagePreview::load(next.file, next.number, page, error))
         return fail(error);
     return switchTo(index, std::move(page));
@@ -381,7 +386,7 @@ void WritingSheet::filesMoved(const QString &from, const QString &to)
         if (!beneath(tab->file.path, from))
             continue;
         const auto path = to + tab->file.path.mid(from.size());
-        if (Document::identity(path) == tab->file.identity)
+        if (tab->deferred || Document::identity(path) == tab->file.identity)
             tab->file.path = path;
         else
             fail("The file changed during the move. Check both copies before reloading.");

@@ -7,6 +7,7 @@
 WritingSheet::WritingSheet(QQuickItem *parent) : Canvas(parent)
 {
     sessions.emplace_back(std::make_unique<Session>());
+    defaultTools = toolState();
     loadPage(blankPage());
     setupAutosave();
     connect(&output, &QFutureWatcher<Result>::finished, this, &WritingSheet::completeOutput);

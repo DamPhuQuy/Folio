@@ -79,7 +79,7 @@ static QList<int> selectedPages(QList<int> indexes, int count)
 
 // Prepare the entire undo entry before modifying either file, including the last page replacement.
 static bool readSelection(const Document::File &file, const QList<int> &indexes, bool duplicate,
-                          Change &change, QString &error)
+                          Change &change, QString &error, const QJsonObject &defaultPaper)
 {
     if (duplicate) {
         int pos = indexes.last() + 1;
@@ -91,7 +91,7 @@ static bool readSelection(const Document::File &file, const QList<int> &indexes,
             change.after.removeAt(index);
         if (change.after.isEmpty()) {
             change.after << -1;
-            change.added.insert(-1, blankPage());
+            change.added.insert(-1, blankPage(defaultPaper));
         }
         change.focus = change.after[qMin(indexes.first(), int(change.after.size()) - 1)];
     }
@@ -137,7 +137,13 @@ bool WritingSheet::editPages(const QList<int> &pages, const QString &action, int
     QString reason;
     if (action == "add") {
         change.focus = -1;
-        change.added.insert(-1, blankPage());
+        const auto &currentPage = sheet();
+        const bool useDefault = alwaysDefaultPaper || currentPage.flattened ||
+            !currentPage.raster.isEmpty() || currentPage.paper["template"] == "custom";
+        auto next = blankPage(useDefault ? defaultPaper : currentPage.paper);
+        if (next.background.isNull())
+            return fail("Cannot create the requested paper.");
+        change.added.insert(-1, std::move(next));
         change.after.insert(indexes.last() + 1, -1);
     } else if (action == "move") {
         for (auto index : std::views::reverse(indexes))
@@ -147,7 +153,7 @@ bool WritingSheet::editPages(const QList<int> &pages, const QString &action, int
             change.after.insert(pos++, file().pages[index]);
         change.focus = file().pages[indexes.first()];
     } else if (action == "remove" || action == "duplicate") {
-        if (!readSelection(file(), indexes, action == "duplicate", change, reason))
+        if (!readSelection(file(), indexes, action == "duplicate", change, reason, defaultPaper))
             return fail(reason);
     } else {
         return fail("Unknown page operation.");
@@ -195,7 +201,7 @@ bool WritingSheet::transferPages(const QList<int> &pages, const QString &path)
     Change change;
     change.before = change.after = file().pages;
     change.page = file().pages[number];
-    if (!readSelection(file(), indexes, false, change, reason))
+    if (!readSelection(file(), indexes, false, change, reason, defaultPaper))
         return fail(reason);
     for (int i = 0; i < indexes.size(); ++i) {
         order << -1 - i;

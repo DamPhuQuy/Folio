@@ -1,5 +1,8 @@
 #include "sheet/writingsheet.h"
 #include "page/paper.h"
+#include "sheet/preview.h"
+#include <QSettings>
+#include <QPainter>
 #include <QQuickWindow>
 #include <QtTest>
 
@@ -18,6 +21,134 @@ private slots:
         QVERIFY(temp.isValid());
         QCoreApplication::setOrganizationName("Folio tests");
         Canvas::configureSurface();
+    }
+
+    void defaultsPreserveOldPaperAndTabTools()
+    {
+        WritingSheet ink;
+        const QJsonObject a8{{"size", "a8"}, {"template", "ruled10"}, {"borderLines", false}};
+        const QJsonObject a7{{"size", "a7"}, {"template", "math15"}};
+        ink.setDefaults(a8, false, {{"penWidth", 1.2}, {"defaultTool", int(Canvas::Pen)}}, true);
+        QCOMPARE(ink.sheet().paper, a8);
+        QCOMPARE(ink.widthMm(), 1.2);
+        ink.setWidthMm(2.);
+        ink.setDefaults(a7, false, {{"penWidth", 1.5}});
+        QVERIFY(ink.newDocument());
+        QCOMPARE(ink.sheet().paper, a7);
+        QCOMPARE(ink.widthMm(), 1.5);
+        QVERIFY(ink.activateTab(0));
+        QCOMPARE(ink.sheet().paper, a8);
+        QCOMPARE(ink.widthMm(), 2.);
+        QVERIFY(ink.addPage());
+        QCOMPARE(ink.sheet().paper, a8);
+        ink.setDefaults(a7, true, {});
+        QVERIFY(ink.addPage());
+        QCOMPARE(ink.sheet().paper, a7);
+        ink.applyDefaults({{"penWidth", 0.4}});
+        QVERIFY(ink.activateTab(1));
+        QCOMPARE(ink.widthMm(), 0.4);
+        QVERIFY(ink.activateTab(0));
+        QCOMPARE(ink.widthMm(), 0.4);
+        QCOMPARE(ink.pageCount(), 3);
+        QVERIFY(ink.discardDraft(ink.filePath()));
+    }
+
+    void thumbnailsFollowAdaptivePaperWithoutTouchingTheFile()
+    {
+        WritingSheet ink;
+        ink.setDefaults({{"size", "a8"}, {"template", "blank"}}, false, {}, true);
+        QVERIFY(ink.saveAs(path("thumbnail")));
+        const auto rev = ink.file().revision;
+        PagePreview preview;
+        preview.setSize({100, 100});
+        QVERIFY(preview.setProperty("source", QVariant::fromValue(&ink)));
+        QVERIFY(preview.setProperty("thumbnail", true));
+        QVERIFY(preview.setProperty("index", 0));
+        const auto pixel = [&] {
+            QImage surface(100, 100, QImage::Format_RGB32);
+            QPainter painter(&surface);
+            preview.paint(&painter);
+            return surface.pixelColor(50, 50);
+        };
+        ink.setAdaptivePaper(true);
+        QTRY_VERIFY(pixel().lightness() < 108);
+        ink.setAdaptivePaper(false);
+        QTRY_COMPARE(pixel(), QColor(Qt::white));
+        ink.setAdaptivePaper(true);
+        QTRY_VERIFY(pixel().lightness() < 108);
+        QCOMPARE(ink.file().revision, rev);
+        QVERIFY(!ink.modified() && !ink.canUndo());
+        QCOMPARE(ink.sheet().background.pixelColor(100, 100), QColor(Qt::white));
+    }
+
+    void preserveUnreadableSession()
+    {
+        const auto path = temp.filePath("oversize-session.json");
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        constexpr auto size = 4 * 1024 * 1024 + 1;
+        QVERIFY(file.resize(size));
+        file.close();
+        WritingSheet ink;
+        QVERIFY(!ink.beginSession(path, "restore", nullptr));
+        QVERIFY(ink.storeSession(nullptr));
+        QCOMPARE(QFileInfo(path).size(), size);
+    }
+
+    void restoreOnlyActiveTab()
+    {
+        const auto file = temp.filePath("session.json");
+        const auto a = path("first-tab"), b = path("second-tab");
+        {
+            WritingSheet ink;
+            QVERIFY(ink.beginSession(file, "blank", nullptr));
+            ink.setDefaults({{"size", "a8"}}, false, {}, true);
+            QVERIFY(ink.saveAs(a));
+            QVERIFY(ink.addPage());
+            ink.setTool(Canvas::Highlighter);
+            ink.setWidthMm(13.5);
+            QVERIFY(ink.newDocument());
+            QVERIFY(ink.saveAs(b));
+            ink.setTool(Canvas::Pen);
+            ink.setWidthMm(1.2);
+            QVERIFY(ink.newDocument());
+            QVERIFY(ink.activateTab(0));
+            ink.captureView(1.25, 40, 60);
+            QVERIFY(ink.storeSession(nullptr));
+            WritingSheet secondary;
+            QVERIFY(secondary.beginSession(file, "blank", nullptr));
+            QVERIFY(secondary.openUrl(b));
+            QVERIFY(secondary.readOnly());
+            const auto viewKey = "view/" + QString::fromLatin1(QUrl::toPercentEncoding(secondary.filePath()));
+            const auto before = QSettings().value(viewKey);
+            secondary.captureView(3, 100, 100);
+            QVERIFY(secondary.finishSession());
+            QCOMPARE(QSettings().value(viewKey), before);
+            QVERIFY(secondary.storeSession(nullptr));
+            QCOMPARE(QSettings().value("lastDocument").toString(), a.toLocalFile());
+        }
+        const auto moved = path("second-moved");
+        QVERIFY(QFile::rename(b.toLocalFile(), moved.toLocalFile()));
+        PagePreview::clear();
+        const auto before = PagePreview::decodedCount();
+        WritingSheet reopened;
+        QSignalSpy views(&reopened, &WritingSheet::restoreView);
+        QSignalSpy opened(&reopened, &WritingSheet::fileOpened);
+        QSignalSpy missing(&reopened, &WritingSheet::missingTab);
+        QVERIFY(reopened.beginSession(file, "restore", nullptr));
+        QCOMPARE(reopened.tabs().size(), 2);
+        QCOMPARE(opened.count(), 1);
+        QCOMPARE(PagePreview::decodedCount() - before, 1);
+        QCOMPARE(reopened.pageIndex(), 1);
+        QCOMPARE(reopened.widthMm(), 13.5);
+        QCOMPARE(views.first().first().toDouble(), 1.25);
+        QVERIFY(!reopened.activateTab(1));
+        QCOMPARE(missing.size(), 1);
+        QCOMPARE(reopened.tabIndex(), 0);
+        QVERIFY(reopened.locateTab(1, moved));
+        QCOMPARE(reopened.widthMm(), 1.2);
+        QCOMPARE(reopened.tool(), Canvas::Pen);
+        QCOMPARE(reopened.filePath(), QFileInfo(moved.toLocalFile()).canonicalFilePath());
     }
 
     void firstStrokeRecoveryAndSaveAs()
@@ -352,7 +483,8 @@ private slots:
         QString reason;
         QList<int> indexes;
         for (int i = 0; i < 8; ++i) {
-            auto page = blankPage({{"size", "letter"}, {"bg", QString("#f%1efdf").arg(i)}});
+            // Seven full-color surfaces fit. Eight plus the replacement page exceed the 256 MiB budget.
+            auto page = blankPage({{"size", "a4"}, {"template", "math"}, {"bg", QString("#f%1efdf").arg(i)}});
             if (i == 0)
                 QVERIFY(Document::create(source, path("large").toLocalFile(), page, reason));
             else

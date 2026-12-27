@@ -48,6 +48,7 @@ qt_add_qml_module(ink STATIC
         src/canvas/scene.cpp src/canvas/stroke_node.cpp
         src/canvas/stencil.cpp src/canvas/laser_trail.cpp
         src/playback/replay.h src/playback/replay.cpp
+        src/sheet/session_store.cpp
         src/sheet/writingsheet.h src/sheet/writingsheet.cpp
         src/sheet/documents.cpp src/sheet/document_history.cpp src/sheet/document_pages.cpp
         src/sheet/preview.h src/sheet/preview.cpp

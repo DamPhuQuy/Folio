@@ -26,8 +26,10 @@ struct Session {
     std::unique_ptr<QLockFile> lock;
     std::deque<Change> past, future;
     int number = 0;
-    int tool = 0;
-    Canvas::Presets presets;
+    QVariantMap tools;
+    QJsonObject blankPaper;
+    qint64 deferredPage = 0;
+    bool deferred = false;
     QVector3D view;
     bool draft = true;
     bool readOnly = false;

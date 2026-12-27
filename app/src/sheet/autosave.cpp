@@ -123,7 +123,7 @@ bool WritingSheet::completeSave()
         if (created || resized)
             emit documentChanged();
         if (created)
-            QSettings().setValue("lastDocument", filePath());
+            rememberLast();
     } else {
         writer.waitForFinished();
         inFlight = false;

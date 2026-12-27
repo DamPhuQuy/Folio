@@ -59,6 +59,11 @@ public:
     void undo() override;
     void redo() override;
     qsizetype historyBytes() const { return historyCost; }
+    Q_INVOKABLE void setDefaults(const QJsonObject &paper, bool always, const QVariantMap &tools, bool initialize = false);
+    Q_INVOKABLE void applyDefaults(const QVariantMap &values);
+    bool beginSession(const QString &path, const QString &startup, QObject *window);
+    bool storeSession(QObject *window);
+    Q_INVOKABLE bool locateTab(int index, const QUrl &url);
     Q_INVOKABLE bool newDocument();
     Q_INVOKABLE bool openUrl(const QUrl &url) { return openDocument(url.toLocalFile()); }
     Q_INVOKABLE bool openDocument(const QString &path);
@@ -115,6 +120,7 @@ public:
 
 signals:
     void documentChanged();
+    void missingTab(int index, const QString &path);
     void fileSaved(const QString &path);
     void fileOpened(const QString &path);
     void draftsChanged();
@@ -143,6 +149,13 @@ private:
     void saved();
     void rememberView();
     bool switchTo(int index, Page page);
+    void rememberLast();
+    bool loadDeferred(int index, const QString &path);
+    QString sessionFile;
+    std::unique_ptr<QLockFile> sessionLock;
+    QJsonObject defaultPaper;
+    QVariantMap defaultTools;
+    bool alwaysDefaultPaper = false;
     bool fail(const QString &reason);
     bool canExport(const QUrl &destination);
     bool activate(Library::Book candidate, const QString &newTitle = {});
