@@ -82,7 +82,7 @@ nhấc bút. Chi phí Undo là số byte tính vào ngân sách lịch sử.
 | Chuyển từ `.wcanvas` | 1.001 → 2 | 13.135.464 → 12.600 | 19,71 → 2,07 |
 | Tệp cũ có ID liền nhau, lần cắt đầu | 1.001 → 1.001 | 13.135.464 → 12.600 | 18,57 → 28,48 |
 
-[Chuyển đổi mới](../../app/src/workspace/migration.cpp) chừa khoảng giữa
+[Chuyển đổi mới](../../app/src/workspace/recovery/migration.cpp) chừa khoảng giữa
 các ID. Tệp cũ có dãy ID liền nhau giữ nguyên dãy đó khi viết thêm.
 Lần đầu chỉnh bên trong dãy phải ghi lại các ID bị ảnh hưởng trong cùng
 giao dịch. [Kiểm thử lưu trữ](../../app/tests/document/document_tests.cpp)

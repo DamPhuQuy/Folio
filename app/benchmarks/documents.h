@@ -2,7 +2,7 @@
 
 #include "page/paper/paper.h"
 #include "sharing/output/batch.h"
-#include "workspace/backup.h"
+#include "workspace/recovery/backup.h"
 
 #include <QCoreApplication>
 #include <QFileInfo>

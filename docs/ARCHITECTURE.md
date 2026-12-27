@@ -83,7 +83,7 @@ latest page stays in memory and the writer attempts a local recovery draft.
 [SQLite](../app/src/document/document.cpp) checks each write against
 the selected file. The old [page store](../app/src/library/pages/page_store.cpp)
 and [archive reader](../app/src/sharing/archive/import_note.cpp) remain available
-to the [converter](../app/src/workspace/migration.cpp).
+to the [converter](../app/src/workspace/recovery/migration.cpp).
 
 Each tab owns its lock and undo history. The [viewport](../app/qml/PageView.qml)
 uses one active canvas. Visible neighbors and thumbnails use a low-priority

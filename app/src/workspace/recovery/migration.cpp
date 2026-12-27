@@ -1,4 +1,4 @@
-#include "workspace/migration.h"
+#include "workspace/recovery/migration.h"
 #include "document/document.h"
 #include "document/names.h"
 #include "library/storage/index.h"

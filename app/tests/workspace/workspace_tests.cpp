@@ -1,6 +1,6 @@
 #include "workspace/workspace.h"
-#include "workspace/migration.h"
-#include "workspace/backup.h"
+#include "workspace/recovery/migration.h"
+#include "workspace/recovery/backup.h"
 #include "document/document.h"
 #include "document/names.h"
 #include "library/library.h"
