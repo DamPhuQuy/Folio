@@ -162,13 +162,13 @@ RowLayout {
                 tools.ink.tool = tools.lastPen
                 tools.guideRequested(kind)
             }
-            MenuItem { objectName: "showRuler"; text: "Ruler"; onTriggered: guides.choose(InkCanvas.Ruler) }
-            MenuItem { objectName: "showProtractor"; text: "Protractor"; onTriggered: guides.choose(InkCanvas.Protractor) }
-            MenuItem { text: "Rotate left 10°"; enabled: tools.ink.guide !== InkCanvas.NoGuide; onTriggered: tools.ink.turnGuide(-10) }
-            MenuItem { text: "Rotate right 10°"; enabled: tools.ink.guide !== InkCanvas.NoGuide; onTriggered: tools.ink.turnGuide(10) }
-            MenuItem { text: "Hide guide   (Esc)"; enabled: tools.ink.guide !== InkCanvas.NoGuide; onTriggered: guides.choose(InkCanvas.NoGuide) }
+            FolioMenu.Entry { objectName: "showRuler"; text: "Ruler"; onTriggered: guides.choose(InkCanvas.Ruler) }
+            FolioMenu.Entry { objectName: "showProtractor"; text: "Protractor"; onTriggered: guides.choose(InkCanvas.Protractor) }
+            FolioMenu.Entry { text: "Rotate left 10°"; enabled: tools.ink.guide !== InkCanvas.NoGuide; onTriggered: tools.ink.turnGuide(-10) }
+            FolioMenu.Entry { text: "Rotate right 10°"; enabled: tools.ink.guide !== InkCanvas.NoGuide; onTriggered: tools.ink.turnGuide(10) }
+            FolioMenu.Entry { text: "Hide guide   (Esc)"; enabled: tools.ink.guide !== InkCanvas.NoGuide; onTriggered: guides.choose(InkCanvas.NoGuide) }
             MenuSeparator {}
-            MenuItem { text: "Laser pointer   (P)"; onTriggered: tools.ink.tool = InkCanvas.Laser }
+            FolioMenu.Entry { text: "Laser pointer   (P)"; onTriggered: tools.ink.tool = InkCanvas.Laser }
         }
     }
     Tool {
@@ -188,14 +188,14 @@ RowLayout {
             id: insertMenu
             y: parent.height + 5
             width: 220
-            MenuItem { text: "Text   (T)"; onTriggered: tools.ink.tool = InkCanvas.Text }
-            MenuItem { text: "Picture…"; onTriggered: tools.pictureRequested() }
-            MenuItem { text: "Paste picture"; onTriggered: tools.pasteRequested() }
+            FolioMenu.Entry { text: "Text   (T)"; onTriggered: tools.ink.tool = InkCanvas.Text }
+            FolioMenu.Entry { text: "Picture…"; onTriggered: tools.pictureRequested() }
+            FolioMenu.Entry { text: "Paste picture"; onTriggered: tools.pasteRequested() }
             MenuSeparator {}
-            MenuItem { text: "Line   (L)"; onTriggered: tools.ink.tool = InkCanvas.Line }
-            MenuItem { text: "Arrow"; onTriggered: tools.ink.tool = InkCanvas.Arrow }
-            MenuItem { text: "Rectangle   (R)"; onTriggered: tools.ink.tool = InkCanvas.Rectangle }
-            MenuItem { text: "Ellipse   (O)"; onTriggered: tools.ink.tool = InkCanvas.Ellipse }
+            FolioMenu.Entry { text: "Line   (L)"; onTriggered: tools.ink.tool = InkCanvas.Line }
+            FolioMenu.Entry { text: "Arrow"; onTriggered: tools.ink.tool = InkCanvas.Arrow }
+            FolioMenu.Entry { text: "Rectangle   (R)"; onTriggered: tools.ink.tool = InkCanvas.Rectangle }
+            FolioMenu.Entry { text: "Ellipse   (O)"; onTriggered: tools.ink.tool = InkCanvas.Ellipse }
         }
     }
     Rectangle {
@@ -349,8 +349,8 @@ RowLayout {
             y: parent.height + 5
             x: parent.width - width
             width: 220
-            MenuItem { text: "Replay this session"; enabled: tools.replay.available; onTriggered: tools.playRequested(false) }
-            MenuItem {
+            FolioMenu.Entry { text: "Replay this session"; enabled: tools.replay.available; onTriggered: tools.playRequested(false) }
+            FolioMenu.Entry {
                 text: tools.replay.hasOriginal ? "Play saved recording" : "Remove unreadable replay…"
                 onTriggered: tools.replay.hasOriginal ? tools.playRequested(true) : tools.removeReplayRequested()
             }

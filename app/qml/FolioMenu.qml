@@ -3,6 +3,7 @@ import QtQuick.Controls.Basic
 
 Menu {
     id: menu
+    component Entry: MenuItem { opacity: enabled ? 1 : 0.52 }
     padding: 6
     margins: 6
     background: Rectangle {

@@ -72,27 +72,27 @@ Item {
                 id: libraryMenu
                 y: parent.height + 5
                 width: 262
-                MenuItem {
+                FolioMenu.Entry {
                     text: "New library…"
                     onTriggered: { noteName.text = "Untitled"; newFolder.open() }
                 }
-                MenuItem { text: "Open native library…"; onTriggered: openFolder.open() }
-                MenuItem { text: "Import older library…"; onTriggered: sourceFolder.open() }
+                FolioMenu.Entry { text: "Open native library…"; onTriggered: openFolder.open() }
+                FolioMenu.Entry { text: "Import older library…"; onTriggered: sourceFolder.open() }
                 MenuSeparator { }
-                MenuItem { objectName: "paperAction"; text: "Page paper…"; onTriggered: bar.paperRequested() }
-                MenuItem { text: "New folder…"; enabled: bar.hasLibrary; onTriggered: organize.showAction("New folder") }
-                MenuItem { text: "Rename note…"; enabled: bar.hasLibrary; onTriggered: organize.showAction("Rename note") }
-                MenuItem { text: "Move note…"; enabled: bar.hasLibrary; onTriggered: organize.showAction("Move note") }
+                FolioMenu.Entry { objectName: "paperAction"; text: "Page paper…"; onTriggered: bar.paperRequested() }
+                FolioMenu.Entry { text: "New folder…"; enabled: bar.hasLibrary; onTriggered: organize.showAction("New folder") }
+                FolioMenu.Entry { text: "Rename note…"; enabled: bar.hasLibrary; onTriggered: organize.showAction("Rename note") }
+                FolioMenu.Entry { text: "Move note…"; enabled: bar.hasLibrary; onTriggered: organize.showAction("Move note") }
                 MenuSeparator { }
-                MenuItem { text: "Import .wcanvas…"; enabled: bar.hasLibrary; onTriggered: importFile.open() }
+                FolioMenu.Entry { text: "Import .wcanvas…"; enabled: bar.hasLibrary; onTriggered: importFile.open() }
                 FolioMenu {
                     title: "Export"
                     width: 266
-                    MenuItem { text: "Page as PNG…"; onTriggered: shareFile.choose("png") }
-                    MenuItem { text: "Page as JPEG…"; onTriggered: shareFile.choose("jpg") }
-                    MenuItem { text: "Copy page as picture"; onTriggered: bar.check(bar.ink.copyPage()) }
-                    MenuItem { text: "Note as PDF…"; enabled: bar.hasLibrary; onTriggered: shareFile.choose("pdf") }
-                    MenuItem { text: "Editable .wcanvas…"; enabled: bar.hasLibrary; onTriggered: exportFile.open() }
+                    FolioMenu.Entry { text: "Page as PNG…"; onTriggered: shareFile.choose("png") }
+                    FolioMenu.Entry { text: "Page as JPEG…"; onTriggered: shareFile.choose("jpg") }
+                    FolioMenu.Entry { text: "Copy page as picture"; onTriggered: bar.check(bar.ink.copyPage()) }
+                    FolioMenu.Entry { text: "Note as PDF…"; enabled: bar.hasLibrary; onTriggered: shareFile.choose("pdf") }
+                    FolioMenu.Entry { text: "Editable .wcanvas…"; enabled: bar.hasLibrary; onTriggered: exportFile.open() }
                 }
             }
         }

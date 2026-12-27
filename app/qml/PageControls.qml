@@ -44,20 +44,20 @@ Column {
             width: 210
             y: (parent.height - height) / 2
             x: -width - 6
-            MenuItem { text: "Page paper…"; onTriggered: bar.paperRequested() }
-            MenuItem { text: "Duplicate page"; onTriggered: bar.check(bar.ink.duplicatePage()) }
-            MenuItem {
+            FolioMenu.Entry { text: "Page paper…"; onTriggered: bar.paperRequested() }
+            FolioMenu.Entry { text: "Duplicate page"; onTriggered: bar.check(bar.ink.duplicatePage()) }
+            FolioMenu.Entry {
                 text: "Move page earlier"
                 enabled: bar.ink.pageIndex > 0
                 onTriggered: bar.check(bar.ink.movePage(bar.ink.pageIndex - 1))
             }
-            MenuItem {
+            FolioMenu.Entry {
                 text: "Move page later"
                 enabled: bar.ink.pageIndex + 1 < bar.ink.pageCount
                 onTriggered: bar.check(bar.ink.movePage(bar.ink.pageIndex + 1))
             }
             MenuSeparator {}
-            MenuItem { text: "Remove page…"; enabled: bar.ink.pageCount > 1; onTriggered: removePage.open() }
+            FolioMenu.Entry { text: "Remove page…"; enabled: bar.ink.pageCount > 1; onTriggered: removePage.open() }
         }
     }
     PageButton {
