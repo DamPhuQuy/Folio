@@ -14,6 +14,7 @@ Headers live beside their implementations. Local includes start at
 
 | Module | Responsibility | CMake target |
 | --- | --- | --- |
+| [settings](../app/src/settings/) | User preferences, validation, theme files and portable profiles | `folio_settings` |
 | [ink](../app/src/ink/) | Pen pressure, stroke geometry, hit testing, cutting and painting | `folio_strokes` |
 | [page](../app/src/page/) | Paper, objects, selection, edit history and the [editable PNG format](FORMAT.md) | `folio_page` |
 | [document](../app/src/document/) | SQLite schema, revision checks, file identity, named snapshots and filename rules | `folio_document` |
@@ -56,6 +57,22 @@ borrows node pointers on the render thread. Outside that tree, the library lock
 and replay decoder each have one owner through `std::unique_ptr`. Paper edits
 share the same snapshot with undo history so that swapping the paper also
 updates the snapshot used for redo.
+
+## Settings and window sessions
+
+[Main.qml](../app/qml/Main.qml) connects the local [profile](../app/src/settings/settings.cpp)
+to the workspace and writing surface. It loads the [settings dialog](../app/qml/settings/SettingsDialog.qml)
+on demand. The canvas caches pen and cursor parameters, defers changes until
+the end of contact, and retains the original stroke geometry. Adaptive display
+colors are confined to the canvas, page previews and live replay.
+
+The profile and custom themes live under `Settings/` in Folio's local data
+directory. Writers lock the profile, merge changed fields and publish with
+`QSaveFile`. Backup preferences and recent documents remain in QSettings.
+The [session store](../app/src/sheet/session_store.cpp) holds paths, page
+identifiers, tools and viewport positions separately. A process lock reserves
+the session for the primary window. Only the selected tab needs a decoded page.
+Safe mode and direct file launches skip automatic restoration.
 
 ## From pen lift to disk
 

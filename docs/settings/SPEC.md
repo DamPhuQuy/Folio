@@ -1,6 +1,6 @@
 # Folio · Cài đặt cá nhân
 
-**Đặc tả 1 · 50 quyết định đã chốt ngày 27/12/2026 · Chưa triển khai**
+**Đặc tả 1 · 50 quyết định đã chốt ngày 27/12/2026 · Đang kiểm chứng**
 
 Người viết có thể mở Folio và viết ngay. Họ có thể đổi bút, màu, độ dày, thử nét và thu gọn giao diện mà vẫn mở lại đúng nội dung trên máy khác. Phạm vi gồm Linux, Windows và macOS. Giữ các cam kết trong [PRODUCT.md](../../PRODUCT.md).
 

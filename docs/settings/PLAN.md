@@ -1,6 +1,6 @@
 # Folio · Kế hoạch triển khai Settings
 
-**Trạng thái ngày 27/12/2026 · Đã chốt Q01–Q50. Chưa bắt đầu M0.**
+**Trạng thái ngày 27/12/2026 · Đã chốt Q01–Q50. Kết quả thực tế được ghi trong [hồ sơ nghiệm thu](VERIFICATION.md).**
 
 Mục tiêu đầu tiên là mở được Settings từ cả hai lối hiện có và bàn phím, thay đổi một tùy chọn, đóng rồi mở lại Folio mà vẫn giữ nơi lưu, lịch sao lưu và nét viết. Làm xong đường đi này trước khi mở rộng tới các nhóm còn lại.
 

@@ -97,9 +97,46 @@ attempts to read a damaged document into a separate copy. Inspect the
 report for renamed files, locked images or missing pages before relying
 on the result. Keep the source and any previous backups.
 
+### Personalize Folio
+
+Open **Settings** with `Ctrl+,` (`⌘,` on macOS), from the document menu or
+from the file browser. Use `Ctrl+F` inside Settings to search in English or
+Vietnamese. For example, type **do day** for brush width. **Changed only**
+filters the results to overrides.
+
+- **General** selects how Folio starts. The primary window can continue the last
+  document, start blank or restore saved tabs. Background tabs load when
+  selected. Opening a file directly takes priority. Reconnect a missing file
+  or remove its tab. Drafts remain in the file browser.
+- **Appearance** controls the theme, contrast, paper display, tool groups,
+  density and interface scale. Try a layout and choose **Keep changes** within
+  15 seconds, or allow it to revert. In Focus, tap the bottom handle or
+  press `F11` to return. Adaptive Paper changes the display of paper, ink
+  and live replay. Copies, saved GIFs, pictures and exports keep their original colors.
+- **Writing** sets defaults for each pen. Use the trial area to check dots,
+  short strokes, pressure and the highlighter. Clear it or close Settings to
+  discard the marks. Choose **Apply defaults to open tabs** to override their
+  current tools. Turn off **Remember last used** to start new tabs from
+  your defaults. Width and pressure changes take effect on a new stroke.
+- **Cursor** adjusts hover and pen-down behavior for the mouse and stylus.
+  The outline follows the actual tool. A fixed cursor size changes the pointer
+  alone. Set the eraser diameter under Writing.
+- **Paper** sets paper for new documents. Adding a page inherits the current
+  paper unless you enable **Always use default paper** or the source uses
+  an imported image. **Page paper…** edits an existing page.
+
+Use **Export settings…** to transfer personal choices as JSON. Open **Import…**
+on the receiving machine, review the groups and select how to handle duplicate
+themes. Device calibration is optional. File paths, recent documents, backups
+and session contents stay on the original machine.
+
+If a custom layout or theme blocks access, launch `folio --safe-mode`.
+Open General to restore the last good settings or reset personal choices.
+Restart normally. Documents, drafts, history and backup folders are retained.
+
 ### Back up and restore
 
-Use **Settings and backups…** to choose the default folder and a backup
+Use **Settings → Storage & Recovery** to choose the default folder and a backup
 destination. Local version history and automatic backups are separate.
 The default local budget is 2 GiB. Checkpoints are spaced 15 minutes
 apart when edits occur. After seven days history keeps one per day

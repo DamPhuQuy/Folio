@@ -21,8 +21,9 @@ record the agreed behavior, implementation milestones and measured results.
 
 ## Personal settings
 
-These Vietnamese documents describe the approved design and planned work.
-Implementation and acceptance testing are pending.
+These Vietnamese documents cover the agreed design, implementation and
+acceptance checks for the development build. See [Using Settings](NATIVE.md#personalize-folio)
+for the desktop controls.
 
 - [Đặc tả Settings · Q01–Q50](settings/SPEC.md)
 - [Kiến trúc và lưu cấu hình](settings/ARCHITECTURE.md)
