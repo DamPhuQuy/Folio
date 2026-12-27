@@ -139,8 +139,8 @@ Các tệp lưu số đo từng ca, đã bỏ thông báo khởi tạo Qt.
 
 ## Giới hạn trước khi phát hành
 
-- Chạy [workflow desktop](../../.github/workflows/desktop.yml) cho Windows
-  x64 và macOS arm64, Intel. Mở, sửa rồi chuyển cùng tệp mẫu qua từng máy.
+- Chạy [workflow desktop](../../.github/workflows/desktop.yml) cho Linux
+  x86-64 và Windows x64. Mở, sửa rồi chuyển cùng tệp mẫu qua từng máy.
   Kiểm tra liên kết mở tệp và thùng rác thực tế trên từng hệ điều hành.
 - Thử bút thật, rút USB trong lúc ghi, thu hồi quyền ở hệ điều hành và
   trường hợp cả ổ nguồn lẫn ổ phục hồi đều hết chỗ. Khi mất ổ, bản cứu

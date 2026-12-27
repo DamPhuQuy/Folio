@@ -7,7 +7,7 @@ related_targets: ["app/qml/WritingTools.qml","app/qml/ActionButton.qml","app/qml
 
 # Folio desktop workspace
 
-Operate · Native Qt on Linux, Windows and macOS · Code-led
+Operate · Native Qt on Linux and Windows · Code-led
 
 A writer jots down an idea and returns to mark or revise it. Preserve the ink, paper, keyboard shortcuts, document state and local recovery. Check an empty sheet, saved tabs, sidebar, tools, export and 750 × 480.
 

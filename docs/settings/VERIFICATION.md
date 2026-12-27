@@ -73,9 +73,9 @@ Bản Release x86-64, Qt 6.12.1, GCC 16.2.1. Đối chứng là mã ứng dụng
 
 ## Bằng chứng và quyết định nghiệm thu
 
-[GitHub Actions](../../.github/workflows/desktop.yml) dựng gói cho Linux x86-64, Windows x86-64, macOS arm64 và macOS x86-64. Đối chiếu kết quả CTest và `--smoke-test` trong [Docker Linux](../../packaging/linux/Dockerfile) và [gói Windows/macOS](../../packaging/desktop.sh) trên đúng commit ứng viên.
+[GitHub Actions](../../.github/workflows/desktop.yml) dựng gói cho Linux x86-64 và Windows x64. Đối chiếu kết quả CTest và `--smoke-test` trong [Docker Linux](../../packaging/linux/Dockerfile) và [gói Windows](../../packaging/windows.sh) trên đúng commit ứng viên.
 
-CTest dùng Qt offscreen và bộ dựng phần mềm. Chạy [kiểm tra GPU](../NATIVE.md#verify-the-build) trong phiên đồ họa riêng, xem xét từng ca bị bỏ qua. Trên mỗi nền tảng, thử gói đã cài và trao đổi cùng tài liệu giữa Linux, Windows, macOS. Ghi kết quả kiểm tra thủ công tách khỏi nhật ký CI.
+CTest dùng Qt offscreen và bộ dựng phần mềm. Chạy [kiểm tra GPU](../NATIVE.md#verify-the-build) trong phiên đồ họa riêng, xem xét từng ca bị bỏ qua. Trên mỗi nền tảng, thử gói đã cài và trao đổi cùng tài liệu giữa Linux và Windows. Ghi kết quả kiểm tra thủ công tách khỏi nhật ký CI.
 
 Mỗi lần chạy ghi một dòng, kèm đường dẫn tới ảnh, log hoặc số liệu đã loại thông tin riêng.
 
@@ -91,6 +91,6 @@ Mỗi lần chạy ghi một dòng, kèm đường dẫn tới ảnh, log hoặc
 | M8 · Q30, lượt I | Sway với đầu ra ảo 60 Hz | Viết tiếp, bốn preset và nghỉ 60 giây | 72/72 lượt viết tiếp trên tài liệu, 12/12 nét dài ở bốn preset, không có khung hình mới khi để yên cả lúc đóng và mở Settings. | [Nhật ký F–I](measurements/linux-2026-12-27-recheck.txt) | Đạt các ca đã đo |
 | M8 · Giao diện, lượt I | Sway, OpenGL Radeon 780M | Thử đổi bút, màu, kích thước, thứ tự và trang cài đặt với cùng tiêu điểm nút Done | Lặp 3 lần đều đạt 8/8 mục QtTest, gồm khởi tạo và kết thúc. | [Nhật ký F–I](measurements/linux-2026-12-27-recheck.txt) | Đạt trong phạm vi thử |
 | M1–M7 · CTest | Linux Release, Qt 6.12.1 | 23 bộ CTest ngoài màn hình, GPU chạy riêng | 23 bộ đạt, gồm kiểm thử xung đột, phiên lỗi và tương thích | [Nhật ký](measurements/linux-2026-12-27.txt) | Đạt trên Linux trong phạm vi trên |
-| M8 · Q50 | Thiết bị thật và các gói còn lại | Bút, trợ năng, Windows, macOS x86-64 và arm64 | Chưa có số đo và kiểm thử gói trên đúng mã ứng viên | — | Chưa kiểm chứng |
+| M8 · Q50 | Thiết bị thật và các gói còn lại | Bút, trợ năng, Windows x64 | Chưa có số đo và kiểm thử gói trên đúng mã ứng viên | — | Chưa kiểm chứng |
 
 Chỉ đánh dấu **Đạt** khi có bằng chứng cho đúng ca và môi trường. Ghi **Không đạt** kèm bước tái hiện, hoặc **Chưa kiểm chứng** kèm lý do nếu thiếu thiết bị hay bị bỏ qua. Chỉ kết luận hoàn thành khi đủ cả tám nhóm Q50, gồm chức năng và an toàn dữ liệu ở M1–M7.

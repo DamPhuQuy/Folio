@@ -4,7 +4,7 @@
 
 Đây là hành vi cần xây dựng sau **v0.1.3** (`524e337`). [Tài liệu định dạng](../FORMAT.md) mô tả tệp độc lập và thư viện cũ. [Kế hoạch triển khai](PLAN.md) liên kết từng quyết định bên dưới với thay đổi mã và cách kiểm chứng.
 
-Người dùng có thể viết ngay, cất từng tài liệu ở nơi mình chọn và chuyển tài liệu sang máy khác để sửa tiếp. Khi quay lại trên máy đang dùng, Folio mở đúng vị trí gần nhất. Toàn bộ luồng này chạy cục bộ trên Linux, Windows và macOS. Giữ cách viết, áp lực bút, độ trong của mực tô sáng và khả năng đọc dữ liệu cũ.
+Người dùng có thể viết ngay, cất từng tài liệu ở nơi mình chọn và chuyển tài liệu sang máy khác để sửa tiếp. Khi quay lại trên máy đang dùng, Folio mở đúng vị trí gần nhất. Toàn bộ luồng này chạy cục bộ trên Linux x86-64 và Windows x64. Giữ cách viết, áp lực bút, độ trong của mực tô sáng và khả năng đọc dữ liệu cũ.
 
 ## Một ví dụ xuyên suốt
 
@@ -53,7 +53,7 @@ Bản gốc và sao lưu có thể chứa nội dung cũ trong replay hoặc l�
 | Q08 | Ghim nhiều thư mục ở nhiều ổ đĩa. Mở trực tiếp một tệp ngoài các thư mục đã ghim. Bỏ ghim chỉ thay đổi thanh bên. |
 | Q09 | Hỗ trợ thư mục con, đổi tên, kéo thả di chuyển, sao chép, nhân bản, mở vị trí trên đĩa, tìm theo tên và chuyển vào thùng rác. Thao tác thất bại phải để người dùng tìm lại được bản gốc. |
 | Q10 | Có thể giữ nhiều bản nháp, chuyển qua lại và mở lại sau khi thoát. Giữ nháp có nội dung đến khi người dùng chủ động bỏ hoặc lưu chính thức thành công. Hủy hộp thoại lưu vẫn giữ nháp. |
-| Q11 | Sau lần lưu đầu, tự lưu nền vào tệp gốc. `Ctrl+N`, `Ctrl+O`, `Ctrl+S`, `Ctrl+Shift+S`, `Ctrl+E` tương ứng với New, Open, Save, Save As, Export. Dùng phím tương ứng trên macOS. Kiểm tra thay đổi bên ngoài trước khi ghi. |
+| Q11 | Sau lần lưu đầu, tự lưu nền vào tệp gốc. `Ctrl+N`, `Ctrl+O`, `Ctrl+S`, `Ctrl+Shift+S`, `Ctrl+E` tương ứng với New, Open, Save, Save As, Export. Kiểm tra thay đổi bên ngoài trước khi ghi. |
 | Q12 | Dùng chung một hộp thoại cho PDF, PNG và JPEG. Chọn phạm vi, trang, nền giấy, dòng kẻ hoặc họa tiết, tên và nơi xuất. Nhớ các tùy chọn gần nhất còn phù hợp. Phạm vi ban đầu theo lựa chọn hiện tại. |
 | Q13 | Xuất thư mục giữ cây con. Mặc định một PDF cho mỗi tài liệu, có thể gộp nhiều tài liệu thành một PDF theo thứ tự hiển thị trước khi xác nhận. Khi xuất nhiều trang thành ảnh, tạo thư mục theo tài liệu và đánh số trang, ví dụ `Bài 3-001.png`. |
 | Q14 | Khi trùng tên, mặc định **Keep both** bằng hậu tố ` (1)`, ` (2)`… trước phần mở rộng. Cho phép **Skip** hoặc **Replace** khi xuất hàng loạt. Chỉ thay thế sau lựa chọn rõ ràng và khi bản mới hoàn chỉnh. |
@@ -97,7 +97,7 @@ Giữ [thiết kế Folio](../../DESIGN.md) với Nunito, gạch chân màu rư�
 
 | Mã | Hành vi cần đạt |
 | --- | --- |
-| Q36 | Tên mới hỗ trợ Unicode và tiếng Việt, dùng được trên cả ba nền tảng. Báo tên không hợp lệ, cảnh báo trùng tên khác hoa thường cùng thư mục. Cho phép trùng ở hai thư mục. Nhân bản dùng hậu tố số. Chuyển đổi dữ liệu cũ sinh tên hợp lệ, không ghi đè và báo ánh xạ tên cũ sang mới. |
+| Q36 | Tên mới hỗ trợ Unicode và tiếng Việt, dùng được trên cả hai nền tảng. Báo tên không hợp lệ, cảnh báo trùng tên khác hoa thường cùng thư mục. Cho phép trùng ở hai thư mục. Nhân bản dùng hậu tố số. Chuyển đổi dữ liệu cũ sinh tên hợp lệ, không ghi đè và báo ánh xạ tên cũ sang mới. |
 | Q37 | Một tài liệu có tối đa một phiên ghi. Mở lại cùng tệp đưa về tab đang có. Phiên Folio khác mở chỉ đọc. Tệp khác vẫn sửa được. Khi xung đột, giữ bản sửa và cho chọn tải lại hoặc lưu bản sao. |
 | Q38 | Xóa tệp và thư mục qua thùng rác hệ điều hành. Xác nhận xóa thư mục với số mục ảnh hưởng, cảnh báo riêng khi có tệp ngoài Folio. Nếu không có thùng rác, dừng và giải thích. Bỏ ghim giữ nguyên dữ liệu. Xóa trang sử dụng Undo. |
 | Q39 | Khi chuyển trang giữa hai tài liệu, ghi và kiểm chứng đích trước khi gỡ nguồn. Nếu sự cố xảy ra giữa hai bước, chấp nhận bản dư và báo để đối chiếu. Không để mất trang ở cả hai nơi. |
@@ -122,4 +122,4 @@ Giữ [thiết kế Folio](../../DESIGN.md) với Nunito, gạch chân màu rư�
 
 Đo độ trễ tự động từ lúc gửi sự kiện tới khi Qt gửi khung hình. Ghi riêng kết quả bút thật. [Quy trình đo hiện tại](../NATIVE.md#verify-the-build) là điểm xuất phát. [Kết quả đo](VERIFICATION.md) được ghi riêng theo môi trường và phiên bản.
 
-Kiểm tra bắt buộc gồm ngắt tiến trình khi đang ghi, đầy đĩa, mất quyền ghi, thay đổi tệp từ ngoài, đối chiếu thư viện đã chuyển đổi, phục hồi từ sao lưu, kiểm tra bản chia sẻ sạch và mở cùng tài liệu trên cả ba hệ điều hành. [Kế hoạch kiểm chứng](PLAN.md) mô tả dữ liệu thử và kết quả cần lưu.
+Kiểm tra bắt buộc gồm ngắt tiến trình khi đang ghi, đầy đĩa, mất quyền ghi, thay đổi tệp từ ngoài, đối chiếu thư viện đã chuyển đổi, phục hồi từ sao lưu, kiểm tra bản chia sẻ sạch và mở cùng tài liệu trên cả hai hệ điều hành. [Kế hoạch kiểm chứng](PLAN.md) mô tả dữ liệu thử và kết quả cần lưu.

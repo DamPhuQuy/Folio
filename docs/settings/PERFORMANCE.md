@@ -31,7 +31,7 @@ Ghi riêng độ bám đầu bút, khoảng trễ hình học và quan sát bút
 So sánh hai bản trên cùng máy, SSD, chế độ nguồn, Qt, trình biên dịch, GPU, trình điều khiển
 và hệ dựng hình. Ghi mã commit, hệ điều hành, kiến trúc, độ phân giải, tần số quét, tỉ lệ hiển thị
 và kích thước cửa sổ. Bắt đầu với cửa sổ chính 1.180 × 800 ở 60 Hz, tỉ lệ 100%.
-Tách kết quả Linux, Windows, macOS Intel và Apple Silicon. Chạy lần lượt, để cửa sổ hiện trên màn hình.
+Tách kết quả Linux x86-64 và Windows x64. Chạy lần lượt, để cửa sổ hiện trên màn hình.
 Dùng hồ sơ và tệp thử tạm riêng cho từng lượt. Tách khởi động nguội, khởi động lại và lần đầu nâng cấp.
 
 Sau khi [dựng Release](../NATIVE.md#build-and-run), chạy các lệnh hiện có từ gốc kho.
@@ -93,7 +93,7 @@ và hệ thống của mọi luồng. Tính trung vị của `100 × (CPU mới 
 Đo khi chỉ viết để xét mức 5%. Báo cáo tải xuất và sao lưu riêng vì số tác vụ hoàn tất có thể khác nhau.
 
 **RAM của Settings.** Lấy RAM thường trú hiện thời của tiến trình tại cùng trang sau khi giao diện ổn định.
-Dùng RSS trên Linux và macOS, working set trên Windows. Tính `RAM mới − RAM gốc`.
+Dùng RSS trên Linux, working set trên Windows. Tính `RAM mới − RAM gốc`.
 Đối chứng luôn đóng hộp thoại. Đo bản mới trước mở, đang mở và sau đóng.
 Lấy trung vị chênh lệch theo cặp ở từng trạng thái, kiểm tra cả sau chu kỳ thứ mười.
 Ghi thêm đỉnh tiến trình và xu hướng tăng qua các lần mở.

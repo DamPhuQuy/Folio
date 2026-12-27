@@ -18,7 +18,7 @@ Mục tiêu đầu tiên là mở được Settings từ cả hai lối hiện c
 | M5 | M2, quy tắc giữa nét M3 | Tùy chỉnh bố cục và Focus, luôn có đường hoàn nguyên | Q09, Q20, Q27, Q44, Q45 |
 | M6 | M1, M2, trạng thái tab M3 và cửa sổ M5 | Khởi động, phiên chính và nhiều cửa sổ | Q13, Q28, Q37, Q38 |
 | M7 | M1–M6 | Nhập, xuất, hoàn tác và reset từng nhóm | Q29, Q39 |
-| M8 | M0–M7 | Hồ sơ nghiệm thu đúng mã ứng viên trên ba hệ điều hành | Q50 |
+| M8 | M0–M7 | Hồ sơ nghiệm thu đúng mã ứng viên trên cả hai hệ điều hành | Q50 |
 
 Mỗi bước đánh số là một commit dự kiến, kèm kiểm thử cho hành vi trong bước đó. Khi sửa đường viết, bộ dựng hình hoặc tác vụ nền, đo lại ca liên quan của Q30 trước khi chuyển mốc. Giữ dự án dựng và chạy được sau mỗi commit. Chỉ hiện điều khiển đã có chức năng.
 
@@ -91,7 +91,7 @@ Mỗi bước đánh số là một commit dự kiến, kèm kiểm thử cho h�
 
 ## M8 · Nghiệm thu tích hợp
 
-1. **Tự động.** Dựng sạch, chạy CTest, kiểm tra phụ thuộc, QML và khởi động bản đã cài. Dùng [workflow hiện có](../../.github/workflows/desktop.yml) cho Linux x86-64, Windows x86-64, macOS arm64 và x86-64. So cùng tệp mẫu và cấu hình đã lọc trên ba hệ điều hành.
+1. **Tự động.** Dựng sạch, chạy CTest, kiểm tra phụ thuộc, QML và khởi động bản đã cài. Dùng [workflow hiện có](../../.github/workflows/desktop.yml) cho Linux x86-64 và Windows x64. So cùng tệp mẫu và cấu hình đã lọc trên cả hai hệ điều hành.
 2. **Đồ họa và thiết bị.** Trên đúng mã ứng viên, thu bằng chứng cho từng ca còn lại trong [ma trận](VERIFICATION.md). Chạy đo Q30 trên cùng máy với đối chứng từng nền tảng. Tách lỗi có sẵn, hồi quy mới, ca chưa đo và kiểm thử thiết bị thật.
 3. **Tài liệu bàn giao.** Đồng bộ [hướng dẫn sử dụng](../NATIVE.md), [kiến trúc ứng dụng](../ARCHITECTURE.md), [quy ước giao diện](../../DESIGN.md) và [định dạng](../FORMAT.md) nếu hành vi tương ứng đã thay đổi. Ghi commit, điều kiện chạy, kết quả và khiếm khuyết còn mở vào hai hồ sơ đo và nghiệm thu.
 

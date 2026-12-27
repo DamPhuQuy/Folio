@@ -1,7 +1,7 @@
 # Folio desktop guide
 
 Folio stores notes locally. The same C++ application handles handwriting,
-library management, paper templates, replay and export on Linux, Windows and macOS.
+library management, paper templates, replay and export on Linux and Windows.
 
 ## Build and run
 
@@ -13,7 +13,6 @@ render the finished document. The commands below run from the
 repository root. Use a Qt installation that includes its QML runtime modules.
 
 Use GCC 14+ or Clang 17+ with a standard library that provides `std::stop_token`.
-On Mac, use Xcode 26 or newer. The desktop workflow selects Xcode 26.3.
 For MSVC, use the latest Visual Studio toolset with `/std:c++latest`.
 See the [Qt 6.12 platform requirements](https://doc.qt.io/qt-6/supported-platforms.html)
 for supported operating systems.
@@ -39,8 +38,8 @@ cmake --install out/app --config Release --prefix "$PWD/out/stage"
 ```
 
 The startup check loads the interface and Folio icon, then checks GIF decoding
-and JPEG reading and writing. It saves and reopens a temporary document. On Windows and
-macOS, CMake runs Qt deployment when installing the executable or app bundle.
+and JPEG reading and writing. It saves and reopens a temporary document. On Windows,
+CMake deploys Qt when installing the executable.
 
 ## Save and reopen notes
 
@@ -70,8 +69,7 @@ read the new files. They will only show the edits in the original library.
 Use `Ctrl+B` to browse files, pin folders and open drafts. Pinning the
 sidebar reserves space beside the page. Unpinning a folder leaves its
 contents on disk. Use `Ctrl+K` to search by name or path. Clear the search
-with the × in the field or close the sidebar with `Esc`. On macOS use
-Command for the corresponding editing shortcuts.
+with the × in the field or close the sidebar with `Esc`.
 
 Open any document with `Ctrl+O` or pass its path to the executable. A
 folder's **New Document** creates a file there. `Ctrl+N` always starts a
@@ -99,7 +97,7 @@ on the result. Keep the source and any previous backups.
 
 ### Personalize Folio
 
-Open **Settings** with `Ctrl+,` (`⌘,` on macOS), from the document menu or
+Open **Settings** with `Ctrl+,`, from the document menu or
 from the file browser. Use `Ctrl+F` inside Settings to search in English or
 Vietnamese. For example, type **do day** for brush width. **Changed only**
 filters the results to overrides.
@@ -176,7 +174,7 @@ cannot be opened.
   shapes. Shapes share the Pen color and width. New text uses the Pen color.
   Press `Esc` to go back to the last pen.
 - Use **Insert → Picture…** for a local PNG or JPEG, or paste an image with
-  `Ctrl+V` (`⌘V` on macOS). The picture appears at the center of the visible
+  `Ctrl+V`. The picture appears at the center of the visible
   page. Drag it to move it and use **−** or **+** next to **Delete** to resize.
   The app fits large pictures within 65% of the sheet before storing them.
 - **Select** (`S`) lets you tap an item or choose **Box** or **Lasso**.
@@ -281,11 +279,10 @@ session, duplicate pages and earlier exports intact. Older backups may also cont
   strokes to select them together. Drag inside the selection to move it,
   press `Esc` to clear it or cancel a drag, or press `Delete` to remove it.
   Moving, resizing or deleting a group takes one undo step per action.
-- Use **−** and **+** below and above the zoom percentage, or hold `Ctrl` (`⌘` on
-  macOS) and scroll over the page. Click the percentage or press `Ctrl+0`
+- Use **−** and **+** below and above the zoom percentage, or hold `Ctrl`
+  and scroll over the page. Click the percentage or press `Ctrl+0`
   to reset. Scrollbars let you reach the edges of a magnified page.
-- Undo with `Ctrl+Z` and redo with `Ctrl+Y` or `Ctrl+Shift+Z`. On macOS use
-  `⌘Z` and `⇧⌘Z`.
+- Undo with `Ctrl+Z` and redo with `Ctrl+Y` or `Ctrl+Shift+Z`.
 
 For a stylus check, write “Tiếng Việt” in small letters along one rule. Check
 the dot under “ệ”, the accent marks and the openings in “ế” and “ệ”. Vary

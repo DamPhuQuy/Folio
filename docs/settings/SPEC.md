@@ -2,7 +2,7 @@
 
 **Đặc tả 1 · 50 quyết định đã chốt ngày 27/12/2026 · Đang kiểm chứng**
 
-Người viết có thể mở Folio và viết ngay. Họ có thể đổi bút, màu, độ dày, thử nét và thu gọn giao diện mà vẫn mở lại đúng nội dung trên máy khác. Phạm vi gồm Linux, Windows và macOS. Giữ các cam kết trong [PRODUCT.md](../../PRODUCT.md).
+Người viết có thể mở Folio và viết ngay. Họ có thể đổi bút, màu, độ dày, thử nét và thu gọn giao diện mà vẫn mở lại đúng nội dung trên máy khác. Phạm vi gồm Linux x86-64 và Windows x64. Giữ các cam kết trong [PRODUCT.md](../../PRODUCT.md).
 
 Mã Q01–Q50 trong thư mục này thuộc Settings, độc lập với [đặc tả tài liệu](../documents/SPEC.md). Các quyết định dưới đây mô tả bản cần xây dựng. Các con số cho preset mới là thông số khởi điểm cần đo. [Kiến trúc](ARCHITECTURE.md) trình bày phương án kỹ thuật. [Kế hoạch](PLAN.md) ánh xạ từng quyết định tới mốc triển khai, [hiệu năng](PERFORMANCE.md) và [nghiệm thu](VERIFICATION.md).
 
@@ -137,7 +137,7 @@ RAM tăng tối đa 5 MiB khi Settings đóng và 30 MiB khi mở. Ngân sách b
 
 **Q41 · Tìm kiếm.** Một ô chung tìm theo tên, mô tả, từ khóa và từ đồng nghĩa tiếng Việt, tiếng Anh. Bỏ qua hoa thường và dấu. “độ dày”, “do day”, “width” và “thickness” cùng tìm được độ dày bút. Chọn kết quả chuyển tới và làm nổi bật thiết lập trong thời gian ngắn. Cho xem các giá trị khác mặc định.
 
-**Q42 · Bàn phím.** Trên macOS dùng Command cho tổ hợp tương ứng. Giữ bộ phím tắt cố định trong phiên bản đầu. Khi nhập liệu, tìm kiếm hoặc sửa số, các chữ `E H S P T L R O` không được kích hoạt công cụ viết.
+**Q42 · Bàn phím.** Giữ bộ phím tắt cố định trong phiên bản đầu. Khi nhập liệu, tìm kiếm hoặc sửa số, các chữ `E H S P T L R O` không được kích hoạt công cụ viết.
 
 | Phím | Tác dụng |
 | --- | --- |

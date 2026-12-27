@@ -44,12 +44,12 @@ Khi thêm mô-đun, cập nhật [CMake](../../app/src/CMakeLists.txt) và [ki�
 
 ## M1 · Đọc và ghi một tài liệu
 
-1. **Đưa SQLite vào gói thử.** Thử liên kết SQLite trực tiếp cho mô-đun tài liệu. Kiểm tra [CMake ứng dụng](../../app/CMakeLists.txt), [Docker Linux](../../packaging/linux/Dockerfile), [gói desktop](../../packaging/desktop.sh) và [CI](../../.github/workflows/desktop.yml). Chạy thử tạo, ghi, đóng và mở lại tệp tạm từ từng gói, gồm cả khi không có SDK trong đường dẫn.
+1. **Đưa SQLite vào gói thử.** Thử liên kết SQLite trực tiếp cho mô-đun tài liệu. Kiểm tra [CMake ứng dụng](../../app/CMakeLists.txt), [Docker Linux](../../packaging/linux/Dockerfile), [gói Windows](../../packaging/windows.sh) và [CI](../../.github/workflows/desktop.yml). Chạy thử tạo, ghi, đóng và mở lại tệp tạm từ từng gói, gồm cả khi không có SDK trong đường dẫn.
 2. **Định nghĩa định dạng đầu tiên.** Tách định danh trang ổn định khỏi số thứ tự hiển thị. Lưu phiên bản định dạng, thông tin tài liệu, thứ tự và giấy từng trang, đối tượng theo lớp, tài nguyên ảnh, liên kết replay và ảnh thu nhỏ có thể bỏ. Kiểm tra loại tệp, phiên bản, kích thước, tham chiếu và dữ liệu trước khi cấp phát. Phiên bản chưa hỗ trợ không được ghi đè.
 3. **Ghi phần thay đổi.** Dùng giao dịch cho nội dung, tài nguyên liên quan và thứ tự trang. Tái sử dụng mô hình [Page](../../app/src/page/page.h) và [Stroke](../../app/src/ink/stroke.h). Mẫu cũ có vị trí và bán kính. Bảo toàn độ rộng thực, tránh suy ngược áp lực khi nguồn không có. Với nét mới, ghi áp lực khi thiết bị cung cấp. Kiểm tra bằng dữ liệu và ảnh dựng.
 4. **Chứng minh tính độc lập.** Thử chế độ nhật ký hoàn tác của SQLite, đo thời gian ghi và số lần chặn khi đọc đồng thời. [Nhật ký tạm](https://www.sqlite.org/tempfiles.html) có thể cần cho phục hồi sau sự cố. Mở lại qua SQLite trước khi dọn tệp phụ. Với tệp đang mở, dùng [bản chụp nhất quán](https://www.sqlite.org/backup.html) cho bản sao đầy đủ. Đo riêng chi phí với tài liệu lớn.
 
-**Qua mốc khi** bài thử hai trang ở đầu kế hoạch đạt, sửa một nét không mã hóa lại toàn bộ PNG hoặc các trang khác, thứ tự trang đổi không làm đổi định danh, bỏ ảnh thu nhỏ vẫn mở và dựng lại được. Đóng gói thử trên cả ba hệ điều hành trước khi phụ thuộc vào định dạng này.
+**Qua mốc khi** bài thử hai trang ở đầu kế hoạch đạt, sửa một nét không mã hóa lại toàn bộ PNG hoặc các trang khác, thứ tự trang đổi không làm đổi định danh, bỏ ảnh thu nhỏ vẫn mở và dựng lại được. Đóng gói thử trên cả hai hệ điều hành trước khi phụ thuộc vào định dạng này.
 
 ## M2 · Lưu an toàn và xử lý gián đoạn
 
@@ -87,7 +87,7 @@ Khi thêm mô-đun, cập nhật [CMake](../../app/src/CMakeLists.txt) và [ki�
 
 ## M5 · Tệp thật và thanh bên
 
-1. **Mở đúng đích.** Cập nhật [điểm khởi động](../../app/src/main.cpp) để nhận đường dẫn và sự kiện mở tệp, ưu tiên tệp được yêu cầu rồi mới đến phiên trước hoặc nháp trắng. Thử mở từ trình quản lý tệp qua [desktop entry Linux](../../packaging/linux/folio.desktop), Open With trên Windows và khai báo tài liệu của gói macOS. Giữ quyền chọn ứng dụng mặc định của người dùng.
+1. **Mở đúng đích.** Cập nhật [điểm khởi động](../../app/src/main.cpp) để nhận đường dẫn và sự kiện mở tệp, ưu tiên tệp được yêu cầu rồi mới đến phiên trước hoặc nháp trắng. Thử mở từ trình quản lý tệp qua [desktop entry Linux](../../packaging/linux/folio.desktop) và Open With trên Windows. Giữ quyền chọn ứng dụng mặc định của người dùng.
 2. **Quản lý cây trên đĩa.** Liệt kê theo nhu cầu, đồng bộ thay đổi từ bên ngoài, nhận diện tệp di chuyển và đường dẫn trùng. Kiểm tra lại trước khi đổi tên, sao chép, di chuyển hoặc xóa. Tránh đi vòng qua liên kết thư mục. Thử tên tiếng Việt, ổ đĩa mất kết nối, đích trùng, thư mục có tệp ngoài Folio, thùng rác hỏng và bỏ ghim.
 3. **Thay bộ chọn ghi chú trong [LibraryBar](../../app/qml/LibraryBar.qml).** Nối cây, danh sách ghim, nháp, yêu thích, gần đây và tìm nhanh với thao tác thật. Kiểm tra tạo tài liệu trong thư mục khác với tạo nháp toàn ứng dụng. Khi đóng lớp phủ bằng Esc, trả tiêu điểm về chỗ viết và giữ công cụ đang dùng.
 
@@ -140,10 +140,10 @@ CTest hiện dùng kết xuất phần mềm. Chạy bổ sung các phép thử 
 
 | Phạm vi | Bằng chứng trước khi phát hành |
 | --- | --- |
-| Tương thích | Cùng tệp đi qua Linux x86-64, Windows x64, macOS arm64 và macOS Intel. Mỗi bước mở, sửa, lưu rồi đối chiếu thứ tự, nét, ảnh và replay ở máy tiếp theo. |
+| Tương thích | Cùng tệp đi qua Linux x86-64 và Windows x64. Mỗi bước mở, sửa, lưu rồi đối chiếu thứ tự, nét, ảnh và replay ở máy tiếp theo. |
 | Khả năng phục hồi | Báo cáo ngắt ghi, lỗi ổ đĩa, hai phiên ghi, chuyển trang dở, phục hồi nháp, phục hồi backup sau khi dọn, chuyển đổi không đổi nguồn và tệp hỏng. |
 | Quyền riêng tư | Bản chỉnh sửa sạch loại nhóm A và vẫn sửa được nhóm B. Không thể trích xuất nhóm A hoặc B từ PDF, ảnh xuất và clipboard. |
-| Phân phối | Chạy [workflow desktop](../../.github/workflows/desktop.yml) trên bản thử. Mở, ghi, đọc và chạy thử từ chính AppImage, ZIP đã giải nén và hai DMG. Kiểm tra liên kết mở tệp ở mỗi hệ điều hành. |
+| Phân phối | Chạy [workflow desktop](../../.github/workflows/desktop.yml) trên bản thử. Mở, ghi, đọc và chạy thử từ chính AppImage và ZIP đã giải nén. Kiểm tra liên kết mở tệp ở mỗi hệ điều hành. |
 
 ### Chuyển sang định dạng mới
 

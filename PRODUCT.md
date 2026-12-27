@@ -6,8 +6,8 @@
 
 adaptive
 
-Folio is a native Qt desktop app for Linux, Windows and macOS. The same
-writing and document workflows run on all three systems, with platform
+Folio is a native Qt desktop app for Linux and Windows. The same
+writing and document workflows run on both systems, with platform
 conventions for shortcuts and file dialogs.
 
 ## Users
@@ -63,8 +63,8 @@ zooming and saving.
    after a pause and long highlights with autosave and replay active.
 3. **Protect existing work.** Keep local files recoverable when an import,
    edit or save fails. Preserve what the writer can still read.
-4. **Keep all three desktops supported.** Verify the writing workflow on
-   Linux, Windows and macOS before releasing changes.
+4. **Support Windows and Linux.** Verify writing, saving and reopening
+   on both platforms before releasing changes.
 
 ## Evidence on Hand
 
