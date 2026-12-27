@@ -7,10 +7,27 @@ draft ready for input. The smoke test uses a temporary file.
 
 ## Where to make a change
 
-The [C++ build](../app/src/CMakeLists.txt) defines seven static libraries.
-They use Qt Core and Gui types and can run independently of Qt Quick.
-Headers live beside their implementations. Local includes start at
-`app/src`, as in `#include "page/format/codec.h"`.
+Start with the domain under `app/src`, then choose the folder for the task.
+Keep each header beside its implementation. Use paths relative to `app/src`
+for local includes, as in `#include "page/format/codec.h"`. A type shared by
+several tasks, such as [Page](../app/src/page/page.h), lives at the domain root.
+
+| Task | Start here |
+| --- | --- |
+| Handle a pen event or change a tool | [canvas/input](../app/src/canvas/input/), [canvas/tools](../app/src/canvas/tools/) |
+| Edit a selection or insert an object | [canvas/editing](../app/src/canvas/editing/), [page/editing](../app/src/page/editing/), [page/objects](../app/src/page/objects/) |
+| Draw the page or change its background | [canvas/render](../app/src/canvas/render/), [page/paper](../app/src/page/paper/) |
+| Open a tab, autosave or restore a session | [sheet/session](../app/src/sheet/session/) |
+| Move pages or update thumbnails | [sheet/pages](../app/src/sheet/pages/) |
+| Export a selection or merge PDFs | [sheet/output](../app/src/sheet/output/) captures the selection, [sharing/output](../app/src/sharing/output/) writes the files |
+| Read an older library or import an archive | [library/storage](../app/src/library/storage/), [library/pages](../app/src/library/pages/), [page/format](../app/src/page/format/), [sharing/archive](../app/src/sharing/archive/) |
+| Back up, restore or convert documents | [workspace/recovery](../app/src/workspace/recovery/) |
+| Validate or persist preferences | [settings/profile](../app/src/settings/profile/) |
+
+## Build targets
+
+The [C++ build](../app/src/CMakeLists.txt) defines eight static libraries
+that can run independently of Qt Quick.
 
 | Module | Responsibility | CMake target |
 | --- | --- | --- |
@@ -98,7 +115,7 @@ merged PDF. The UI can keep editing while the worker renders.
 
 ## Checking changes
 
-[Tests](../app/tests/) follow the source directories. The
+[Tests](../app/tests/) are grouped by domain. The
 [dependency test](../app/tests/dependencies.cmake) checks the direction of
 local C++ includes. For example, sharing can use the library, but the library
 cannot include sharing or the UI. See [verification](NATIVE.md#verify-the-build)
