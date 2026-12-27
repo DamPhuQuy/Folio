@@ -7,14 +7,22 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QStandardPaths>
+#include <QLockFile>
+#include <QUuid>
 #include <QtConcurrentRun>
+
+namespace {
+QString preferencesLock()
+{
+    const auto root = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    return !root.isEmpty() && QDir().mkpath(root) ? root + "/backup-preferences.lock" : QString{};
+}
+}
 
 Workspace::Workspace(QObject *parent) : QObject(parent), settings("Folio", QCoreApplication::applicationName())
 {
     settings.beginGroup("workspace");
-    pins = settings.value("pins").toStringList();
-    recent = settings.value("recent").toStringList();
-    favorites = settings.value("favorites").toStringList();
+    readLists();
     options = settings.value("preferences").toMap();
     history = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/History";
     jobs.setMaxThreadCount(1);
@@ -26,6 +34,32 @@ Workspace::Workspace(QObject *parent) : QObject(parent), settings("Folio", QCore
     connect(&watcher, &QFileSystemWatcher::directoryChanged, this, &Workspace::refresh);
     connect(&timer, &QTimer::timeout, this, &Workspace::schedule);
     timer.start(60000);
+}
+
+void Workspace::readLists()
+{
+    pins = settings.value("pins").toStringList();
+    recent = settings.value("recent").toStringList();
+    favorites = settings.value("favorites").toStringList();
+}
+
+void Workspace::remember(const std::function<void()> &change)
+{
+    const auto path = preferencesLock();
+    QLockFile lock(path);
+    if (path.isEmpty() || !lock.tryLock(50))
+        return emit backgroundError("Workspace lists are busy. Please retry.");
+    settings.sync();
+    readLists();
+    change();
+    settings.setValue("pins", pins);
+    settings.setValue("recent", recent);
+    settings.setValue("favorites", favorites);
+    settings.sync();
+    lock.unlock();
+    if (settings.status() != QSettings::NoError)
+        emit backgroundError("Could not save workspace lists. Please retry.");
+    refresh();
 }
 
 Workspace::~Workspace()
@@ -51,15 +85,32 @@ void Workspace::setDefaultFolder(const QUrl &url)
 
 void Workspace::configure(const QVariantMap &values)
 {
-    if (values.value("destination") != options.value("destination")) {
+    const auto path = preferencesLock();
+    QLockFile lock(path);
+    if (path.isEmpty() || !lock.tryLock(50)) {
+        emit backgroundError("Backup settings are busy. Please retry.");
+        return;
+    }
+    settings.sync();
+    auto next = settings.value("preferences").toMap();
+    const auto old = next.value("destination");
+    next.insert(values);
+    if (old != next.value("destination")) {
         settings.remove("lastAttempt");
         settings.remove("lastSuccess");
+        settings.remove("backupRun");
         message.clear();
-        emit statusChanged();
     }
-    options = values;
-    settings.setValue("preferences", options);
+    settings.setValue("preferences", next);
+    settings.sync();
+    lock.unlock();
+    options = next;
+    if (settings.status() != QSettings::NoError) {
+        message = "Backup preferences could not be saved. Please retry.";
+        emit backgroundError(message);
+    }
     emit preferencesChanged();
+    emit statusChanged();
 }
 
 void Workspace::convert(const QUrl &source, const QUrl &parent)
@@ -115,8 +166,14 @@ void Workspace::schedule()
             ++it;
         }
     }
+    settings.sync();
+    const auto latest = settings.value("preferences").toMap();
+    if (latest != options) {
+        options = latest;
+        emit preferencesChanged();
+    }
     const auto last = settings.value("lastAttempt").toDateTime();
-    if (options["enabled"].toBool() &&
+    if (options.value("enabled").toBool() &&
         (!last.isValid() || last.addSecs(options.value("hours", 24).toInt() * 3600) <= now))
         backup();
 }
@@ -125,24 +182,59 @@ void Workspace::backup()
 {
     if (backingUp)
         return;
-    backingUp = true;
-    message = "Backing up…";
-    emit statusChanged();
-    const auto destination = options["destination"].toString();
+    const auto path = preferencesLock();
+    QLockFile lock(path);
+    if (path.isEmpty() || !lock.tryLock(50)) {
+        emit backgroundError("Backup preferences are unavailable. Please retry.");
+        return;
+    }
+    settings.sync();
+    const auto latest = settings.value("preferences").toMap();
+    const bool changed = latest != options;
+    options = latest;
+    const auto destination = options.value("destination").toString();
     const Backup::Policy policy{options.value("daily", 7).toInt(), options.value("weekly", 4).toInt(),
                                 options.value("monthly", 3).toInt()};
+    readLists();
     const Backup::Sources sources{pins, recent + favorites + drafts, history};
+    const auto run = QUuid::createUuid().toString();
+    settings.setValue("backupRun", run);
     settings.setValue("lastAttempt", QDateTime::currentDateTimeUtc());
+    settings.sync();
+    lock.unlock();
+    backingUp = true;
+    message = "Backing up…";
+    if (changed)
+        emit preferencesChanged();
+    emit statusChanged();
     QtConcurrent::run(&jobs, [destination, policy, sources] {
         return Backup::save(destination, sources, policy, QDateTime::currentDateTimeUtc());
-    }).then(this, [this](const QString &error) {
+    }).then(this, [this, destination, path, run](const QString &error) {
         backingUp = false;
-        if (error.isEmpty())
+        QLockFile lock(path);
+        const bool locked = lock.tryLock(50);
+        settings.sync();
+        const auto latest = settings.value("preferences").toMap();
+        const bool currentRun = locked && settings.value("backupRun") == run &&
+                                latest.value("destination").toString() == destination;
+        if (currentRun && error.isEmpty()) {
             settings.setValue("lastSuccess", QDateTime::currentDateTimeUtc());
-        message = error.isEmpty() ? "Backup verified." : error;
+            settings.sync();
+        }
+        if (locked)
+            lock.unlock();
+        if (latest != options) {
+            options = latest;
+            emit preferencesChanged();
+        }
+        message = currentRun ? (error.isEmpty() ? QStringLiteral("Backup verified.") : error) : QString{};
+        if (!locked || settings.status() != QSettings::NoError)
+            message = "Cannot save backup verification. Please retry.";
         emit statusChanged();
         if (!error.isEmpty())
-            emit failed(message);
+            emit backgroundError(error);
+        else if (!message.isEmpty() && (!locked || settings.status() != QSettings::NoError))
+            emit backgroundError(message);
     });
 }
 

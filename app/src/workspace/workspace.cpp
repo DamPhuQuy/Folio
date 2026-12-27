@@ -181,6 +181,10 @@ void Workspace::refresh()
 
 void Workspace::browse(const QString &search)
 {
+    if (!browsing) {
+        settings.sync();
+        readLists();
+    }
     browsing = true;
     query = search.trimmed();
     refresh();
@@ -207,23 +211,16 @@ void Workspace::expand(const QString &path)
     refresh();
 }
 
-void Workspace::remember()
-{
-    settings.setValue("pins", pins);
-    settings.setValue("recent", recent);
-    settings.setValue("favorites", favorites);
-    refresh();
-}
-
 void Workspace::recordOpen(const QString &path)
 {
-    if (path.isEmpty() || drafts.contains(path) || (!recent.isEmpty() && recent.first() == path))
+    if (path.isEmpty() || drafts.contains(path))
         return;
-    recent.removeAll(path);
-    recent.prepend(path);
-    if (recent.size() > 20)
-        recent.removeLast();
-    remember();
+    remember([&] {
+        recent.removeAll(path);
+        recent.prepend(path);
+        if (recent.size() > 20)
+            recent.removeLast();
+    });
 }
 
 void Workspace::pin(const QUrl &url)
@@ -231,25 +228,28 @@ void Workspace::pin(const QUrl &url)
     const auto path = QFileInfo(url.toLocalFile()).canonicalFilePath();
     if (!Library::directory(path))
         return emit failed("Choose an available folder.");
-    if (!pins.contains(path))
-        pins << path;
-    if (!expanded.contains(path))
-        expanded << path;
-    remember();
+    remember([&] {
+        if (!pins.contains(path))
+            pins << path;
+        if (!expanded.contains(path))
+            expanded << path;
+    });
 }
 
 void Workspace::unpin(const QString &path)
 {
-    pins.removeAll(path);
-    expanded.removeAll(path);
-    remember();
+    remember([&] {
+        pins.removeAll(path);
+        expanded.removeAll(path);
+    });
 }
 
 void Workspace::favorite(const QString &path)
 {
-    if (!favorites.removeAll(path))
-        favorites.prepend(path);
-    remember();
+    remember([&] {
+        if (!favorites.removeAll(path))
+            favorites.prepend(path);
+    });
 }
 
 QUrl Workspace::location(const QString &path) const
@@ -276,7 +276,7 @@ QString Workspace::create(const QString &folder, const QString &name, bool direc
     auto error = nameError(folder, name, directory);
     const auto path = QDir(folder).filePath(filename(name, directory));
     Document::File file;
-    if (!error.isEmpty() || !(directory ? QDir().mkdir(path) : Document::create(file, path, blankPage(), error))) {
+    if (!error.isEmpty() || !(directory ? QDir().mkdir(path) : Document::create(file, path, blankPage(defaultPaper), error))) {
         emit failed(error.isEmpty() ? "Cannot create " + path : error);
         return {};
     }
@@ -288,16 +288,18 @@ QString Workspace::create(const QString &folder, const QString &name, bool direc
 
 void Workspace::relocate(const QString &from, const QString &to)
 {
-    for (auto *items : {&recent, &favorites, &pins, &expanded}) {
-        if (to.isEmpty()) {
-            items->removeIf([&](const QString &path) { return childOf(path, from); });
-        } else {
-            for (auto &path : *items)
-                if (childOf(path, from))
-                    path = to + path.mid(from.size());
-            items->removeDuplicates();
+    remember([&] {
+        for (auto *items : {&recent, &favorites, &pins, &expanded}) {
+            if (to.isEmpty()) {
+                items->removeIf([&](const QString &path) { return childOf(path, from); });
+            } else {
+                for (auto &path : *items)
+                    if (childOf(path, from))
+                        path = to + path.mid(from.size());
+                items->removeDuplicates();
+            }
         }
-    }
+    });
     for (const auto &path : pending.keys()) {
         if (childOf(path, from)) {
             const auto time = pending.take(path);
@@ -309,7 +311,6 @@ void Workspace::relocate(const QString &from, const QString &to)
         emit trashed(from);
     else
         emit moved(from, to);
-    remember();
 }
 
 static bool copyFile(const QString &from, const QString &to, QString &error)

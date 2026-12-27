@@ -3,9 +3,11 @@
 #include <QFileSystemWatcher>
 #include <QQmlEngine>
 #include <QSettings>
+#include <QJsonObject>
 #include <QThreadPool>
 #include <QTimer>
 #include <QUrl>
+#include <functional>
 #include <stop_token>
 
 class Workspace : public QObject {
@@ -25,6 +27,7 @@ public:
     ~Workspace() override;
     QUrl defaultFolder() const;
     void setDefaultFolder(const QUrl &url);
+    Q_INVOKABLE void setDefaultPaper(const QJsonObject &paper) { defaultPaper = paper; }
     QVariantMap preferences() const { return options; }
     QVariantList entries() const { return rows; }
     QString status() const { return message; }
@@ -64,6 +67,7 @@ signals:
     void unavailable(const QString &path);
     void trashed(const QString &path);
     void failed(const QString &reason);
+    void backgroundError(const QString &reason);
     void convertingChanged();
     void converted(const QString &summary, const QString &folder, const QStringList &paths);
     void restored(const QString &path);
@@ -72,7 +76,8 @@ private:
     void refresh();
     void watchCurrent();
     void checkCurrent();
-    void remember();
+    void readLists();
+    void remember(const std::function<void()> &change);
     void relocate(const QString &from, const QString &to);
     void move(const QString &from, const QString &to, bool copy);
     void checkpoint(const QString &path);
@@ -85,6 +90,7 @@ private:
     QString current, query, message, history;
     QStringList drafts, pins, recent, favorites, expanded;
     QVariantList rows;
+    QJsonObject defaultPaper;
     QVariantMap options;
     QHash<QString, QByteArray> identities;
     QHash<QString, QDateTime> pending;

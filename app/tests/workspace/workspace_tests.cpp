@@ -266,6 +266,52 @@ private slots:
         QTRY_COMPARE(missing.size(), 1);
     }
 
+    void backupDestinationChangedDuringRun()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        QDir dir(tmp.path());
+        QVERIFY(dir.mkdir("A") && dir.mkdir("B"));
+        Workspace first;
+        Workspace second;
+        first.configure({{"destination", dir.filePath("A")}, {"hours", 6}});
+        second.configure({{"weekly", 3}});
+        QCOMPARE(second.preferences()["hours"].toInt(), 6);
+        const auto file = first.create(tmp.path(), "note", false);
+        QVERIFY(!file.isEmpty());
+        first.recordOpen(file);
+        first.backup();
+        first.configure({{"destination", dir.filePath("B")}});
+        QCOMPARE(first.preferences()["weekly"].toInt(), 3);
+        QTRY_VERIFY(!first.property("backingUp").toBool());
+        QCOMPARE(first.details()["last"].toString(), "Never");
+        QVERIFY(!Backup::snapshots(dir.filePath("A")).isEmpty());
+        first.backup();
+        QTRY_VERIFY(!first.property("backingUp").toBool());
+        QVERIFY2(first.details()["last"].toString() != "Never", qPrintable(first.status()));
+    }
+
+    void independentWorkspaceLists()
+    {
+        QTemporaryDir tmp;
+        Workspace first, second;
+        const auto directory = QFileInfo(tmp.path()).canonicalFilePath();
+        const auto note = first.create(directory, "Note", false);
+        QVERIFY(!note.isEmpty());
+        first.pin(QUrl::fromLocalFile(directory));
+        second.recordOpen(note);
+        first.favorite(note);
+        QSettings saved("Folio", QCoreApplication::applicationName());
+        saved.beginGroup("workspace");
+        QVERIFY(saved.value("pins").toStringList().contains(directory));
+        QCOMPARE(saved.value("recent").toStringList().value(0), note);
+        QCOMPARE(saved.value("favorites").toStringList().value(0), note);
+        second.unpin(directory);
+        first.favorite(note);
+        QVERIFY(!saved.value("pins").toStringList().contains(directory));
+        QVERIFY(!saved.value("favorites").toStringList().contains(note));
+    }
+
     void sidebarAndSettings()
     {
         QQmlApplicationEngine engine;
