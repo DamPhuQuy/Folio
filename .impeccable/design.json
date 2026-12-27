@@ -1,0 +1,352 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-27T04:04:43Z",
+  "title": "Design System: Folio",
+  "extensions": {
+    "colorMeta": {
+      "wine": {
+        "role": "primary",
+        "displayName": "Wine",
+        "canonical": "#9e304c",
+        "tonalRamp": [
+          "oklch(15% 0.0321 9.3)",
+          "oklch(26% 0.0758 9.3)",
+          "oklch(38% 0.1181 9.3)",
+          "oklch(49% 0.1458 9.3)",
+          "oklch(61% 0.1370 9.3)",
+          "oklch(72% 0.0991 9.3)",
+          "oklch(84% 0.0583 9.3)",
+          "oklch(95% 0.0175 9.3)"
+        ]
+      },
+      "warning": {
+        "role": "secondary",
+        "displayName": "Warning red",
+        "canonical": "#a12b27",
+        "tonalRamp": [
+          "oklch(15% 0.0341 26.9)",
+          "oklch(26% 0.0806 26.9)",
+          "oklch(38% 0.1256 26.9)",
+          "oklch(49% 0.1550 26.9)",
+          "oklch(61% 0.1457 26.9)",
+          "oklch(72% 0.1054 26.9)",
+          "oklch(84% 0.0620 26.9)",
+          "oklch(95% 0.0186 26.9)"
+        ]
+      },
+      "plum": {
+        "role": "neutral",
+        "displayName": "Plum",
+        "canonical": "#382a34",
+        "tonalRamp": [
+          "oklch(15% 0.0059 336.8)",
+          "oklch(26% 0.0139 336.8)",
+          "oklch(38% 0.0216 336.8)",
+          "oklch(49% 0.0266 336.8)",
+          "oklch(61% 0.0250 336.8)",
+          "oklch(72% 0.0181 336.8)",
+          "oklch(84% 0.0107 336.8)",
+          "oklch(95% 0.0032 336.8)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted plum",
+        "canonical": "#6e5861",
+        "tonalRamp": [
+          "oklch(15% 0.0070 351.9)",
+          "oklch(26% 0.0165 351.9)",
+          "oklch(38% 0.0257 351.9)",
+          "oklch(49% 0.0318 351.9)",
+          "oklch(61% 0.0299 351.9)",
+          "oklch(72% 0.0216 351.9)",
+          "oklch(84% 0.0127 351.9)",
+          "oklch(95% 0.0038 351.9)"
+        ]
+      },
+      "inactive": {
+        "role": "neutral",
+        "displayName": "Inactive grey",
+        "canonical": "#97888d",
+        "tonalRamp": [
+          "oklch(15% 0.0043 355.4)",
+          "oklch(26% 0.0101 355.4)",
+          "oklch(38% 0.0157 355.4)",
+          "oklch(49% 0.0194 355.4)",
+          "oklch(61% 0.0182 355.4)",
+          "oklch(72% 0.0132 355.4)",
+          "oklch(84% 0.0078 355.4)",
+          "oklch(95% 0.0023 355.4)"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Divider",
+        "canonical": "#d9ced0",
+        "tonalRamp": [
+          "oklch(15% 0.0027 4.8)",
+          "oklch(26% 0.0065 4.8)",
+          "oklch(38% 0.0101 4.8)",
+          "oklch(49% 0.0125 4.8)",
+          "oklch(61% 0.0117 4.8)",
+          "oklch(72% 0.0085 4.8)",
+          "oklch(84% 0.0050 4.8)",
+          "oklch(95% 0.0015 4.8)"
+        ]
+      },
+      "pressed": {
+        "role": "neutral",
+        "displayName": "Pressed rose",
+        "canonical": "#e8d6da",
+        "tonalRamp": [
+          "oklch(15% 0.0045 2.3)",
+          "oklch(26% 0.0107 2.3)",
+          "oklch(38% 0.0167 2.3)",
+          "oklch(49% 0.0206 2.3)",
+          "oklch(61% 0.0193 2.3)",
+          "oklch(72% 0.0140 2.3)",
+          "oklch(84% 0.0082 2.3)",
+          "oklch(95% 0.0025 2.3)"
+        ]
+      },
+      "blush": {
+        "role": "neutral",
+        "displayName": "Blush",
+        "canonical": "#f4e9eb",
+        "tonalRamp": [
+          "oklch(15% 0.0027 4.8)",
+          "oklch(26% 0.0063 4.8)",
+          "oklch(38% 0.0099 4.8)",
+          "oklch(49% 0.0122 4.8)",
+          "oklch(61% 0.0115 4.8)",
+          "oklch(72% 0.0083 4.8)",
+          "oklch(84% 0.0049 4.8)",
+          "oklch(95% 0.0015 4.8)"
+        ]
+      },
+      "surround": {
+        "role": "neutral",
+        "displayName": "Rose-grey surround",
+        "canonical": "#f0eae9",
+        "tonalRamp": [
+          "oklch(15% 0.0015 28.8)",
+          "oklch(26% 0.0035 28.8)",
+          "oklch(38% 0.0054 28.8)",
+          "oklch(49% 0.0066 28.8)",
+          "oklch(61% 0.0062 28.8)",
+          "oklch(72% 0.0045 28.8)",
+          "oklch(84% 0.0027 28.8)",
+          "oklch(95% 0.0008 28.8)"
+        ]
+      },
+      "window": {
+        "role": "neutral",
+        "displayName": "Warm white",
+        "canonical": "#fffcfb",
+        "tonalRamp": [
+          "oklch(15% 0.0008 39.5)",
+          "oklch(26% 0.0018 39.5)",
+          "oklch(38% 0.0028 39.5)",
+          "oklch(49% 0.0035 39.5)",
+          "oklch(61% 0.0033 39.5)",
+          "oklch(72% 0.0024 39.5)",
+          "oklch(84% 0.0014 39.5)",
+          "oklch(95% 0.0004 39.5)"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper white",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15% 0.0000 0.0)",
+          "oklch(26% 0.0000 0.0)",
+          "oklch(38% 0.0000 0.0)",
+          "oklch(49% 0.0000 0.0)",
+          "oklch(61% 0.0000 0.0)",
+          "oklch(72% 0.0000 0.0)",
+          "oklch(84% 0.0000 0.0)",
+          "oklch(95% 0.0000 0.0)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "dialog": {
+        "displayName": "Dialog",
+        "purpose": "Dialog titles"
+      },
+      "editor": {
+        "displayName": "Editor",
+        "purpose": "Text editing preview"
+      },
+      "sheet": {
+        "displayName": "Sheet",
+        "purpose": "Temporary sheet"
+      },
+      "note": {
+        "displayName": "Note",
+        "purpose": "Saved note title"
+      },
+      "emphasis": {
+        "displayName": "Emphasis",
+        "purpose": "Save, compact titles and pen width"
+      },
+      "control": {
+        "displayName": "Control",
+        "purpose": "Tool labels and interface text"
+      },
+      "counter": {
+        "displayName": "Counter",
+        "purpose": "Page count and zoom"
+      },
+      "status": {
+        "displayName": "Status",
+        "purpose": "Save state and errors"
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "tool-underline",
+        "value": "95ms Easing.OutExpo",
+        "purpose": "Expand the checked tool underline from 16 px to the control width."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "minimum-width",
+        "value": "750px"
+      },
+      {
+        "name": "regular-header",
+        "value": "1000px"
+      },
+      {
+        "name": "wide-margin",
+        "value": "1020px"
+      },
+      {
+        "name": "calligraphy-label",
+        "value": "1080px"
+      },
+      {
+        "name": "save-sheet-label",
+        "value": "1120px"
+      },
+      {
+        "name": "insert-label",
+        "value": "1150px"
+      },
+      {
+        "name": "tool-labels",
+        "value": "1700px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Save",
+      "kind": "button",
+      "refersTo": "save",
+      "description": "Save the current note.",
+      "html": "<button type=\"button\" class=\"ds-button ds-save\">Save</button>",
+      "css": ".ds-button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:36px;height:36px;padding:6px 8px;font:500 14px Nunito,sans-serif;border:0;border-radius:5px;background:transparent;color:#382a34}.ds-button:focus-visible{outline:2px solid #382a34;outline-offset:-2px}.ds-save{background:#9e304c;color:#ffffff;padding:6px 16px;font-weight:600}.ds-save:hover{background:#902c45}.ds-save:active{background:#7a253a}.ds-save:disabled{color:rgb(56 42 52 / 46%);background:#f4e9eb}"
+    },
+    {
+      "name": "Action",
+      "kind": "button",
+      "refersTo": "action",
+      "description": "A secondary action in a dialog.",
+      "html": "<button type=\"button\" class=\"ds-button ds-cancel\">Cancel</button>",
+      "css": ".ds-button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:36px;height:36px;padding:6px 8px;font:500 14px Nunito,sans-serif;border:0;border-radius:5px;background:transparent;color:#382a34}.ds-button:focus-visible{outline:2px solid #382a34;outline-offset:-2px}.ds-button:hover{background:#f4e9eb}.ds-button:active{background:#e8d6da}.ds-button:disabled{color:rgb(56 42 52 / 46%);background:transparent}.ds-cancel{padding:6px 16px}"
+    },
+    {
+      "name": "Checked option",
+      "kind": "button",
+      "refersTo": "action-checked",
+      "description": "The selected setting for the eraser.",
+      "html": "<button type=\"button\" class=\"ds-button ds-option\" aria-pressed=\"true\">Segment</button>",
+      "css": ".ds-button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:36px;height:36px;padding:6px 8px;font:500 14px Nunito,sans-serif;border:0;border-radius:5px;background:transparent;color:#382a34}.ds-button:focus-visible{outline:2px solid #382a34;outline-offset:-2px}.ds-button:hover{background:#f4e9eb}.ds-button:active{background:#e8d6da}.ds-button:disabled{color:rgb(56 42 52 / 46%);background:transparent}.ds-option{color:#9e304c;background:#f4e9eb}"
+    },
+    {
+      "name": "Writing tool",
+      "kind": "button",
+      "refersTo": "tool",
+      "description": "Calligraphy in the writing toolbar.",
+      "html": "<button type=\"button\" class=\"ds-button ds-tool\" aria-pressed=\"false\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 21 L6 10 L14 7 L17 10 L14 18 Z M3 21 L9 15 M9 14 A1 1 0 1 1 10 15 M13 6 L16 3 L21 8 L18 11 Z\"/></svg>Calligraphy</button>",
+      "css": ".ds-button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:36px;height:36px;padding:6px 8px;font:500 14px Nunito,sans-serif;border:0;border-radius:5px;background:transparent;color:#382a34}.ds-button:focus-visible{outline:2px solid #382a34;outline-offset:-2px}.ds-button:hover{background:#f4e9eb}.ds-button:active{background:#e8d6da}.ds-button:disabled{color:rgb(56 42 52 / 46%);background:transparent}.ds-tool{position:relative;height:56px;min-width:42px;padding:6px 9px}.ds-tool[aria-pressed=true]{color:#9e304c}.ds-tool[aria-pressed=true]::after{content:\"\";position:absolute;bottom:0;left:50%;transform:translateX(-50%);height:3px;width:100%;background:#9e304c;animation:ds-mark 95ms cubic-bezier(.16,1,.3,1)}@keyframes ds-mark{from{width:16px}}"
+    },
+    {
+      "name": "Active tool",
+      "kind": "button",
+      "refersTo": "tool-checked",
+      "description": "Calligraphy in the writing toolbar.",
+      "html": "<button type=\"button\" class=\"ds-button ds-tool\" aria-pressed=\"true\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 21 L6 10 L14 7 L17 10 L14 18 Z M3 21 L9 15 M9 14 A1 1 0 1 1 10 15 M13 6 L16 3 L21 8 L18 11 Z\"/></svg>Calligraphy</button>",
+      "css": ".ds-button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:36px;height:36px;padding:6px 8px;font:500 14px Nunito,sans-serif;border:0;border-radius:5px;background:transparent;color:#382a34}.ds-button:focus-visible{outline:2px solid #382a34;outline-offset:-2px}.ds-button:hover{background:#f4e9eb}.ds-button:active{background:#e8d6da}.ds-button:disabled{color:rgb(56 42 52 / 46%);background:transparent}.ds-tool{position:relative;height:56px;min-width:42px;padding:6px 9px}.ds-tool[aria-pressed=true]{color:#9e304c}.ds-tool[aria-pressed=true]::after{content:\"\";position:absolute;bottom:0;left:50%;transform:translateX(-50%);height:3px;width:100%;background:#9e304c;animation:ds-mark 95ms cubic-bezier(.16,1,.3,1)}@keyframes ds-mark{from{width:16px}}"
+    },
+    {
+      "name": "Note selector",
+      "kind": "nav",
+      "refersTo": "note-selector",
+      "description": "Open notes from the current title.",
+      "html": "<button type=\"button\" aria-haspopup=\"listbox\" aria-expanded=\"false\" class=\"ds-button ds-note\"><span>Ghi chú buổi tối<small class=\"ds-status\">Saved</small></span><svg width=\"12\" height=\"12\" viewBox=\"0 0 12 12\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M2 4 L6 8 L10 4\"/></svg></button>",
+      "css": ".ds-button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:36px;height:36px;padding:6px 8px;font:500 14px Nunito,sans-serif;border:0;border-radius:5px;background:transparent;color:#382a34}.ds-button:focus-visible{outline:2px solid #382a34;outline-offset:-2px}.ds-note{width:160px;height:44px;padding:0 6px 0 4px;justify-content:space-between;text-align:left;font:600 16px Nunito,sans-serif}.ds-note:hover,.ds-note:active{background:#f4e9eb}.ds-note:focus-visible{outline-color:#9e304c}.ds-status{display:block;color:#6e5861;font:500 12px Nunito,sans-serif}"
+    },
+    {
+      "name": "Ink color",
+      "kind": "button",
+      "refersTo": "ink-color",
+      "description": "Preview ink at full brightness before opening the swatches.",
+      "html": "<button type=\"button\" aria-label=\"Ink color #172f49\" class=\"ds-button ds-ink\"><span class=\"ds-sample\"></span><svg width=\"12\" height=\"12\" viewBox=\"0 0 12 12\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M2 4 L6 8 L10 4\"/></svg></button>",
+      "css": ".ds-button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:36px;height:36px;padding:6px 8px;font:500 14px Nunito,sans-serif;border:0;border-radius:5px;background:transparent;color:#382a34}.ds-button:focus-visible{outline:2px solid #382a34;outline-offset:-2px}.ds-ink{height:38px;border-radius:7px;padding:7px}.ds-ink:hover,.ds-ink:active{background:#f4e9eb}.ds-ink:focus-visible{outline-width:1px;outline-offset:-1px}.ds-sample{box-sizing:border-box;width:24px;height:24px;border-radius:50%;background:#172f49;border:1px solid #172f4945}"
+    },
+    {
+      "name": "Page and zoom controls",
+      "kind": "nav",
+      "refersTo": "page-control",
+      "description": "The right margin separates page navigation from zoom.",
+      "html": "<nav class=\"ds-margin\" aria-label=\"Pages and zoom\"><button type=\"button\" class=\"ds-button\" aria-label=\"Previous page\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 15L12 8 19 15\"/></svg></button><button type=\"button\" class=\"ds-button\" aria-label=\"Manage page 2 of 3\">2 / 3</button><button type=\"button\" class=\"ds-button\" aria-label=\"Next page\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 9L12 16 19 9\"/></svg></button><button type=\"button\" class=\"ds-button\" aria-label=\"Add page\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M13 3H4V21H20V10L13 3V10H20 M8 15H15 M11.5 11.5V18.5\"/></svg></button><div class=\"ds-rule\"></div><button type=\"button\" class=\"ds-button\" aria-label=\"Zoom in\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12H19 M12 5V19\"/></svg></button><button type=\"button\" class=\"ds-button\" aria-label=\"Reset zoom\">100%</button><button type=\"button\" class=\"ds-button\" aria-label=\"Zoom out\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12H19\"/></svg></button></nav>",
+      "css": ".ds-button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:36px;height:36px;padding:6px 8px;font:500 14px Nunito,sans-serif;border:0;border-radius:5px;background:transparent;color:#382a34}.ds-button:focus-visible{outline:2px solid #382a34;outline-offset:-2px}.ds-button:hover{background:#f4e9eb}.ds-button:active{background:#e8d6da}.ds-button:disabled{color:rgb(56 42 52 / 46%);background:transparent}.ds-margin{display:flex;flex-direction:column;align-items:center;width:96px;gap:2px;background:#f0eae9}.ds-margin .ds-button{width:68px;font-size:13px;padding:6px 2px}.ds-rule{width:30px;height:1px;background:#d9ced0;margin:14px 0}"
+    },
+    {
+      "name": "Text editor",
+      "kind": "input",
+      "refersTo": "text-editor",
+      "description": "Edit words before placing them on the page.",
+      "html": "<textarea class=\"ds-editor\" aria-label=\"Text on page\" placeholder=\"Enter text\"></textarea>",
+      "css": ".ds-editor{box-sizing:border-box;width:min(100%,430px);height:132px;padding:10px;font:500 18px Nunito,sans-serif;resize:none;color:#382a34;background:#ffffff;border:1px solid #d9ced0;border-radius:5px}.ds-editor::placeholder{color:#6e5861;opacity:1}.ds-editor:hover{cursor:text}.ds-editor:focus,.ds-editor:focus-visible,.ds-editor:active{border:2px solid #9e304c;padding:9px;outline:0}"
+    },
+    {
+      "name": "Dialog",
+      "kind": "custom",
+      "refersTo": "dialog",
+      "description": "Confirm whether to save a temporary sheet.",
+      "html": "<section role=\"dialog\" aria-labelledby=\"ds-heading\" class=\"ds-dialog\"><h2 id=\"ds-heading\" class=\"ds-title\">Save your writing before closing?</h2><p class=\"ds-body\">This sheet has not been saved.</p><div class=\"ds-actions\"><button type=\"button\" class=\"ds-button\">Discard</button><button type=\"button\" class=\"ds-button\">Cancel</button><button type=\"button\" class=\"ds-button ds-save\">Save</button></div></section>",
+      "css": ".ds-button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:36px;height:36px;padding:6px 8px;font:500 14px Nunito,sans-serif;border:0;border-radius:5px;background:transparent;color:#382a34}.ds-button:focus-visible{outline:2px solid #382a34;outline-offset:-2px}.ds-button:hover{background:#f4e9eb}.ds-button:active{background:#e8d6da}.ds-button:disabled{color:rgb(56 42 52 / 46%);background:transparent}.ds-save{background:#9e304c;color:#ffffff;padding:6px 16px;font-weight:600}.ds-save:hover{background:#902c45}.ds-save:active{background:#7a253a}.ds-save:disabled{color:rgb(56 42 52 / 46%);background:#f4e9eb}.ds-dialog{box-sizing:border-box;width:min(100%,410px);padding:20px;border-radius:10px;color:#382a34;background:#fffcfb;font:500 14px Nunito,sans-serif}.ds-title{font:700 20px Nunito,sans-serif;margin:0}.ds-body{margin:20px 0}.ds-actions{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap}.ds-actions .ds-button{padding:6px 16px}.ds-actions .ds-save{font-weight:500}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The proofreader’s mark",
+    "overview": "The white sheet takes up most of the window. A short wine underline marks the active tool. The writer can glance up to check the pen and return to the same spot on the page.\n\nThe title opens the note list. Page and zoom controls sit in the right margin so the bottom of the window stays available for writing.",
+    "keyCharacteristics": [
+      "A single row of tools with a fixed place for each pen.",
+      "Rounded Nunito labels and thin, round-ended icons.",
+      "A flat rose-grey surround with a square-edged sheet."
+    ],
+    "rules": [
+      {
+        "name": "The Underline Rule",
+        "body": "Pair the active tool’s wine icon with a 3 px underline. Hover alone never adds the line.",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "Do keep the writing tools in one 56 px row down to 750 × 480.",
+      "Do place New note beside the saved title and Add page beside page navigation."
+    ],
+    "donts": [
+      "Don't put actions inside the rows of the note list.",
+      "Don't cover the writing area with a permanent library panel or footer."
+    ]
+  }
+}
