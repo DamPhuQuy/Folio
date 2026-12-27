@@ -185,6 +185,9 @@ ApplicationWindow {
 
     header: Rectangle {
         visible: !window.focusMode || handle.expanded
+        // Reuse the toolbar while only the ink changes.
+        layer.enabled: visible && GraphicsInfo.api !== GraphicsInfo.Software && width * Screen.devicePixelRatio <= 4096
+        layer.samples: 4
         height: visible ? Math.round((look.dense ? 46 : 52) * look.scale) : 0
         color: look.toolbar
         palette.window: look.toolbar
