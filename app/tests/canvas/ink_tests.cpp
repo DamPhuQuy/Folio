@@ -1,8 +1,10 @@
 #include "surface.h"
+#include "canvas/stroke_node.h"
 
 #include <QQmlApplicationEngine>
 #include <QQmlProperty>
 #include <QtTest>
+#include <atomic>
 
 class CanvasTests : public QObject {
     Q_OBJECT
@@ -185,6 +187,25 @@ private slots:
         QCOMPARE(pixel(90, 300), QColor(Qt::blue));
         s.canvas.loadPage({});
         QCOMPARE(pixel(90, 300), QColor(Qt::white));
+    }
+
+    void rebuiltHighlightSkipsUntouchedTiles()
+    {
+        std::atomic_int tiles = 0;
+        Surface s;
+        QVERIFY(showForCapture(s.window));
+        connect(&s.window, &QQuickWindow::beforeSynchronizing, &s.window, [&] {
+            Stroke stroke;
+            stroke.color.setAlpha(61);
+            stroke.appendExact({20, 20}, 8);
+            stroke.appendExact({1000, 1000}, 8);
+            StrokeNode node;
+            node.sync(stroke, &s.window, {0, 0, 1024, 1024}, false);
+            tiles = node.firstChild()->childCount();
+        }, Qt::ConnectionType(Qt::DirectConnection | Qt::SingleShotConnection));
+        s.window.update();
+        // Four diagonal tiles and two neighbours at each of three crossings.
+        QTRY_COMPARE(tiles.load(), 10);
     }
 
     void incrementalHighlightMatchesRebuiltTiles()

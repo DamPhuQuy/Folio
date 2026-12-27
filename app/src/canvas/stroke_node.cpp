@@ -122,6 +122,7 @@ public:
         const auto count = stroke.samples.size();
         if (settled == count)
             return;
+        const bool rebuild = !writing && tiles.isEmpty();
         // The last two pieces may still change if the last sample moves or changes width.
         const auto end = writing ? std::max<qsizetype>(0, count - 2) : count;
         const auto added = Ink::outline(stroke.samples, settled, end);
@@ -133,8 +134,12 @@ public:
         constexpr int side = 256;
         for (int y = area.top() / side * side; y <= area.bottom(); y += side) {
             for (int x = area.left() / side * side; x <= area.right(); x += side) {
-                auto &[node, stable, pixels] = tiles[QPoint(x, y)];
                 const auto patch = area.intersected(QRect(x, y, side, side));
+                // A finished stroke has no previous tip to clear or buffers to keep between frames.
+                if (rebuild && !added.intersects(patch))
+                    continue;
+                Tile scratch;
+                auto &[node, stable, pixels] = rebuild ? scratch : tiles[QPoint(x, y)];
                 auto rect = patch;
                 if (!node) {
                     node = window->createImageNode();
