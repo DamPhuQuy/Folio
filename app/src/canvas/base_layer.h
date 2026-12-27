@@ -8,7 +8,8 @@ public:
 
     QSGNode *updatePaintNode(QSGNode *old, UpdatePaintNodeData *) override
     {
-        return static_cast<Canvas *>(parentItem())->syncPage(old, true);
+        auto *canvas = static_cast<Canvas *>(parentItem());
+        return canvas->baseLayer == this ? canvas->syncPage(old, true) : old;
     }
 
     bool containsStroke(int id, const Stroke &stroke) const
@@ -18,6 +19,7 @@ public:
     }
 
     QTimer cacheTimer;
+    QPointer<BaseLayer> retiring;
     int lastInkId = 0;
     int paperWidth = 0;
     bool replaced = false;

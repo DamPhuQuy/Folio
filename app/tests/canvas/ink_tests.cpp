@@ -226,6 +226,50 @@ private slots:
         QVERIFY(difference < inkAmount * 0.05);
     }
 
+    void leavingDensePageKeepsNewContactIsolated()
+    {
+        Surface s;
+        QVERIFY(showForCapture(s.window));
+        if (s.window.rendererInterface()->graphicsApi() == QSGRendererInterface::Software)
+            QSKIP("GPU ink comparison needs a graphics backend");
+        Page page;
+        page.background = QImage(1024, 1024, QImage::Format_RGB32);
+        page.background.fill(Qt::white);
+        for (int i = 1; i <= 128; ++i) {
+            auto &stroke = page.strokes[i];
+            stroke.color = Qt::red;
+            stroke.appendExact({80, 90}, 5);
+        }
+        const auto pixel = [&](QPointF point) {
+            const auto image = s.window.grabWindow();
+            return image.pixelColor((s.canvas.mapToScene(point) * image.devicePixelRatio()).toPoint());
+        };
+        s.canvas.loadPage(page);
+        QCOMPARE(pixel({80, 90}), QColor(Qt::red));
+        QPointer<QQuickItem> previous;
+        for (auto *item : s.canvas.childItems())
+            if (QQmlProperty::read(item, "layer.enabled").toBool())
+                previous = item;
+        QVERIFY(previous);
+        page.strokes.clear();
+        s.canvas.setTool(Canvas::Highlighter);
+        s.canvas.loadPage(page, true, true);
+        s.tablet(QEvent::TabletPress, {110, 100}, 0.5);
+        QTest::qWait(260);
+        QVERIFY(s.canvas.writing());
+        QCOMPARE(s.canvas.sheet().strokes.size(), 1);
+        QVERIFY(previous && !previous->isVisible());
+        QCOMPARE(pixel({80, 90}), QColor(Qt::white));
+        const auto mark = pixel({110, 100});
+        QVERIFY(mark != QColor(Qt::white));
+        s.tablet(QEvent::TabletRelease, {110, 100}, 0);
+        QTRY_VERIFY(!previous);
+        QCOMPARE(pixel({110, 100}), mark);
+        QCOMPARE(s.canvas.sheet().strokes.size(), 1);
+        s.canvas.undo();
+        QCOMPARE(pixel({110, 100}), QColor(Qt::white));
+    }
+
     void denseInkRemainsVisibleAndEditable()
     {
         Surface s;

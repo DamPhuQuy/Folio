@@ -13,7 +13,7 @@ QSizeF WritingSheet::pageSize(int index) const
     return QSizeF(index == number ? sheet().documentSize() : file().sizes.value(index)) * pageScale;
 }
 
-bool WritingSheet::goTo(int index)
+bool WritingSheet::goTo(int index, bool pressed)
 {
     if (index < 0 || index >= pageCount() || !standalone())
         return fail("No such page.");
@@ -27,7 +27,7 @@ bool WritingSheet::goTo(int index)
         // Share the saved page with the neighboring preview only when the pen leaves it.
         PagePreview::remember(file(), number, sheet());
         number = index;
-        loadPage(std::move(page), true);
+        loadPage(std::move(page), true, pressed);
         documentUpdated();
     }
     emit pageRequested(number);
@@ -271,5 +271,5 @@ bool WritingSheet::focusPage(int index, bool pressed)
             startSave();
         return false;
     }
-    return goTo(index);
+    return goTo(index, pressed);
 }

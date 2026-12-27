@@ -82,7 +82,7 @@ public:
     Q_INVOKABLE virtual void redo();
     QSizeF pixelDensity() const;
     const Page &sheet() const { return current; }
-    void loadPage(Page page, bool storedIds = false);
+    void loadPage(Page page, bool storedIds = false, bool pressed = false);
 
 signals:
     void writingChanged();

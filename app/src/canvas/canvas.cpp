@@ -59,7 +59,7 @@ void Canvas::itemChange(ItemChange change, const ItemChangeData &data)
     }
 }
 
-void Canvas::loadPage(Page page, bool storedIds)
+void Canvas::loadPage(Page page, bool storedIds, bool pressed)
 {
     baseLayer->cacheTimer.stop();
     cancel();
@@ -68,6 +68,25 @@ void Canvas::loadPage(Page page, bool storedIds)
         setGuide(NoGuide, {});
     delete std::exchange(laser, nullptr);
     history = {};
+    // Keep at most one hidden dense scene. Releasing its GPU buffers on contact stalls the first stroke.
+    delete baseLayer->retiring.data();
+    if (pressed && baseLayer->lastInkId && !baseLayer->replaced && window()) {
+        auto *old = std::exchange(baseLayer, new BaseLayer(this));
+        baseLayer->retiring = old;
+        // Keep the replacement before the hidden layer and its shader source, below live ink.
+        baseLayer->stackBefore(old);
+        old->setVisible(false);
+        auto &release = old->cacheTimer;
+        release.disconnect(this);
+        connect(&release, &QTimer::timeout, old, &QObject::deleteLater);
+        connect(this, &Canvas::writingChanged, old, [this, old] {
+            if (writing())
+                old->cacheTimer.stop();
+            else
+                old->cacheTimer.start();
+        });
+        release.start(200);
+    }
     if (page.strokes.size() >= cacheThreshold && !storedIds) {
         page.spaceStrokeIds(page.strokes.size());
     } else if (storedIds && page.strokes.size() >= cacheThreshold && page.strokes.firstKey() == 1) {

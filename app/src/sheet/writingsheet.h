@@ -79,7 +79,7 @@ public:
     Q_INVOKABLE void fileUnavailable(const QString &path);
     Q_INVOKABLE void captureView(qreal zoom, qreal x, qreal y);
     Q_INVOKABLE bool finishSession();
-    Q_INVOKABLE bool goTo(int index);
+    Q_INVOKABLE bool goTo(int index, bool pressed = false);
     Q_INVOKABLE bool focusPage(int index, bool pressed);
     Q_INVOKABLE QSizeF pageSize(int index) const;
     Q_INVOKABLE bool editPages(const QList<int> &pages, const QString &action, int target = -1);
