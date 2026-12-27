@@ -23,9 +23,9 @@ The Windows build is unsigned. Windows may warn you on first launch.
 On Linux, run these commands in the download folder, using your version.
 
 ```sh
-sha256sum -c Folio-0.2.0-x86_64.AppImage.sha256
-chmod +x Folio-0.2.0-x86_64.AppImage
-./Folio-0.2.0-x86_64.AppImage
+sha256sum -c Folio-0.2.1-x86_64.AppImage.sha256
+chmod +x Folio-0.2.1-x86_64.AppImage
+./Folio-0.2.1-x86_64.AppImage
 ```
 
 Folio uses your desktop's OpenGL libraries. If Ubuntu
@@ -59,7 +59,7 @@ first command. For Windows, see the
 
 ## Write and save your first note
 
-Folio 0.2.0 saves each note as a `.folio` document. If you're upgrading,
+Folio saves each note as a `.folio` document. If you're upgrading from 0.1.3 or earlier,
 [convert your old library](#open-an-existing-library) and keep the originals.
 Folio 0.1.3 and earlier cannot open `.folio` documents.
 
