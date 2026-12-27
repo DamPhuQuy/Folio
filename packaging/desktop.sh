@@ -13,8 +13,9 @@ for port in libzip giflib zlib; do
     cp "$vcpkg_root/installed/$TRIPLET/share/$port/copyright" "out/stage/$port-LICENSE"
 done
 
-unset QT_PLUGIN_PATH QML2_IMPORT_PATH QML_IMPORT_PATH DYLD_FRAMEWORK_PATH DYLD_LIBRARY_PATH
-export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software
+# Deployed bundles contain the native platform plugin. Only the Qt SDK has offscreen.
+unset QT_QPA_PLATFORM QT_PLUGIN_PATH QML2_IMPORT_PATH QML_IMPORT_PATH DYLD_FRAMEWORK_PATH DYLD_LIBRARY_PATH
+export QT_QUICK_BACKEND=software
 if [[ $RUNNER_OS == Windows ]]; then
     file="$name.zip"
     (cd out/stage && cmake -E tar cf "../dist/$file" --format=zip .)
