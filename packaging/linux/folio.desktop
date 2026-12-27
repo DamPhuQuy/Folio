@@ -2,7 +2,8 @@
 Type=Application
 Name=Folio
 Comment=Write and organize handwritten notes
-Exec=folio
+Exec=folio %f
+MimeType=application/x-folio;
 Icon=folio
 Terminal=false
 Categories=Office;Education;

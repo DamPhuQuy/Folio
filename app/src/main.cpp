@@ -1,5 +1,8 @@
 #include "sheet/writingsheet.h"
+#include <QFileOpenEvent>
 #include <QGuiApplication>
+#include <QTemporaryDir>
+#include <QPointer>
 #include <QIcon>
 #include <QImageReader>
 #include <QImageWriter>
@@ -8,13 +11,32 @@
 #include <cstdio>
 #include <cstring>
 
+class FolioApplication : public QGuiApplication {
+public:
+    using QGuiApplication::QGuiApplication;
+    QPointer<WritingSheet> sheet;
+    QStringList requested;
+
+    bool event(QEvent *event) override
+    {
+        if (event->type() != QEvent::FileOpen)
+            return QGuiApplication::event(event);
+        const auto path = static_cast<QFileOpenEvent *>(event)->file();
+        if (sheet)
+            sheet->openDocument(path);
+        else
+            requested << path;
+        return true;
+    }
+};
+
 int main(int argc, char **argv)
 {
     if (argc == 2 && std::strcmp(argv[1], "--version") == 0) {
         std::puts("Folio " FOLIO_VERSION);
         return EXIT_SUCCESS;
     }
-    QGuiApplication app(argc, argv);
+    FolioApplication app(argc, argv);
     Canvas::configureSurface();
     app.setOrganizationName("Folio");
     app.setApplicationVersion(FOLIO_VERSION);
@@ -39,15 +61,29 @@ int main(int argc, char **argv)
             qCritical("Folio requires the Qt GIF and JPEG image plugins.");
             return EXIT_FAILURE;
         }
+        QTemporaryDir temp;
+        Document::File file;
+        Page page;
+        QString reason;
+        const auto path = temp.filePath("smoke.folio");
+        if (!temp.isValid() || !Document::create(file, path, sheet->sheet(), reason) ||
+            !Document::save(file, 0, sheet->sheet(), reason) || !Document::open(file, path, reason) ||
+            !Document::load(file, 0, page, reason) || page.documentSize() != sheet->sheet().documentSize()) {
+            qCritical() << "Cannot write and reopen a Folio document" << reason;
+            return EXIT_FAILURE;
+        }
         return EXIT_SUCCESS;
     }
-    // Keep the library location saved before the application was renamed.
-    QSettings settings("WriteCanvas", "writecanvas");
-    const auto last = settings.value("nativeLibrary").toString();
-    if (!last.isEmpty())
-        sheet->openLibrary(QUrl::fromLocalFile(last));
-    QObject::connect(sheet, &WritingSheet::documentChanged, &settings, [&] {
-        settings.setValue("nativeLibrary", sheet->folder());
-    });
+    app.sheet = sheet;
+    for (const auto &arg : app.arguments().sliced(1))
+        if (arg.endsWith(".folio", Qt::CaseInsensitive))
+            app.requested << arg;
+    if (app.requested.isEmpty()) {
+        const auto last = QSettings().value("lastDocument").toString();
+        if (!last.isEmpty() && QFileInfo::exists(last))
+            app.requested << last;
+    }
+    for (const auto &path : std::as_const(app.requested))
+        sheet->openDocument(path);
     return app.exec();
 }
