@@ -52,6 +52,59 @@ private slots:
         QTRY_VERIFY(ink->isEnabled());
     }
 
+    void workspaceControlsStayReachable()
+    {
+        QTemporaryDir tmp;
+        QQmlApplicationEngine engine;
+        engine.loadFromModule("Folio", "Main");
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window && QTest::qWaitForWindowActive(window));
+        auto *ink = window->findChild<WritingSheet *>("ink");
+        auto *view = window->findChild<QQuickItem *>("pageView");
+        auto *notes = window->findChild<QQuickItem *>("notes");
+        QVERIFY(ink && view && notes);
+        QVERIFY(!notes->isVisible());
+        QVERIFY(ink->createLibrary(QUrl::fromLocalFile(tmp.path()), QString(96, 'W')));
+
+        const auto rect = [window](const char *name) {
+            const auto *item = window->findChild<QQuickItem *>(name);
+            return item && item->isVisible() ? item->mapRectToScene(item->boundingRect()) : QRectF{};
+        };
+        const auto click = [&](const char *name) {
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, rect(name).center().toPoint());
+        };
+        for (int width : {1700, 1180, 1150, 1120, 1080, 1000, 900, 750}) {
+            window->resize(width, 480);
+            QTRY_VERIFY(rect("saveButton").right() <= width && rect("saveButton").right() > width - 32);
+            qreal right = 0;
+            for (auto *name : {"libraryButton", "notes", "addNote", "calligraphy", "pen",
+                               "highlighter", "eraser", "selectInk", "guidesButton", "insertButton",
+                               "colorButton", "undo", "redo", "replayButton", "saveButton"}) {
+                const auto box = rect(name);
+                QVERIFY2(box.width() >= 32 && box.height() >= 32 && box.left() >= right, name);
+                right = box.right();
+            }
+            QVERIFY(rect("pageActions").left() >= rect("pageView").right());
+            QVERIFY(rect("zoomOut").bottom() <= window->height());
+        }
+
+        const auto highlighter = rect("highlighter");
+        click("eraser");
+        QTRY_VERIFY(rect("wholeEraser").left() >= rect("insertButton").right());
+        QVERIFY(rect("segmentEraser").right() <= rect("undo").left());
+        QCOMPARE(rect("highlighter"), highlighter);
+        click("highlighter");
+        QCOMPARE(ink->tool(), Canvas::Highlighter);
+        click("addPage");
+        QTRY_COMPARE(ink->pageCount(), 2);
+        click("notes");
+        QTRY_VERIFY(!ink->isEnabled());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(ink->isEnabled());
+        QCOMPARE(ink->tool(), Canvas::Highlighter);
+    }
+
     void paperDialogAppliesToTemporarySheet()
     {
         QQmlApplicationEngine engine;
