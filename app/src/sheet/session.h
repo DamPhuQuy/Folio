@@ -8,6 +8,9 @@
 #include <deque>
 
 struct Change {
+    static constexpr qsizetype limit = 256 * 1024 * 1024;
+    qsizetype memoryCost() const;
+
     quint64 serial = 0;
     qsizetype cost = 0;
     qint64 page = 0;

@@ -91,7 +91,7 @@ protected:
     void finishStroke();
     Presets presets;
     virtual bool editable() const { return true; }
-    virtual void record(const PageEdit &edit) { history.commit(edit); }
+    virtual QString record(const PageEdit &edit) { history.commit(edit); return {}; }
     void replayEdit(const PageEdit &edit, bool reverse);
     void itemChange(ItemChange change, const ItemChangeData &data) override;
     bool eventFilter(QObject *watched, QEvent *event) override;
@@ -130,10 +130,10 @@ private:
     void finish(QPointF point, qreal pressure = 0.5, quint64 timestamp = 0);
     void cancel();
     void apply(const PageEdit &edit, bool reverse);
-    void commit(PageEdit edit);
+    QString commit(PageEdit edit);
     void dragSelection(QPointF point);
     void finishSelection(QPointF point);
-    void putObject(int id, Stroke stroke);
+    QString putObject(int id, Stroke stroke);
     void drawShape(QPointF point);
     bool shapeTool() const { return selected >= Line && selected <= Ellipse; }
     Tool preset() const { return selected > Select ? Pen : selected; }

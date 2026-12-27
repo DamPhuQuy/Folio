@@ -22,7 +22,8 @@ QString Canvas::resizeSelection(qreal factor)
         box |= it->bounds.adjusted(-r, -r, r, r);
     }
     apply(edit, false);
-    commit(std::move(edit));
+    if (const auto issue = commit(std::move(edit)); !issue.isEmpty())
+        return issue;
     emit selectionChanged();
     return {};
 }

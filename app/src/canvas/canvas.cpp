@@ -118,15 +118,20 @@ void Canvas::apply(const PageEdit &edit, bool reverse)
     update();
 }
 
-void Canvas::commit(PageEdit edit)
+QString Canvas::commit(PageEdit edit)
 {
     if (!edit.paper && edit.before.isEmpty() && edit.after.isEmpty())
-        return;
+        return {};
+    if (const auto error = record(edit); !error.isEmpty()) {
+        apply(edit, true);
+        clearSelection();
+        return error;
+    }
     scheduleCache();
-    record(edit);
     emit editApplied(edit.before, edit.after);
     emit historyChanged();
     emit edited();
+    return {};
 }
 
 void Canvas::replayEdit(const PageEdit &edit, bool reverse)

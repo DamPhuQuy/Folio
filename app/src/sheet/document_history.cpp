@@ -1,38 +1,47 @@
 #include "sheet/writingsheet.h"
 
 namespace {
-qsizetype bytes(const QMap<int, Stroke> &objects)
+qsizetype bytes(const QMap<int, Stroke> &objects, QSet<qint64> &surfaces)
 {
     qsizetype total = 0;
     for (const auto &stroke : objects) {
-        total += sizeof(Stroke) + 48 + sizeof(Sample) * stroke.samples.capacity() + stroke.picture.sizeInBytes();
+        total += sizeof(Stroke) + 48 + sizeof(Sample) * stroke.samples.capacity();
+        if (!stroke.picture.isNull()) {
+            // Moving or scaling a picture shares its pixels and encoded data across both states.
+            if (surfaces.contains(stroke.picture.cacheKey()))
+                continue;
+            surfaces.insert(stroke.picture.cacheKey());
+            total += stroke.picture.sizeInBytes();
+        }
         for (auto it = stroke.object.begin(); it != stroke.object.end(); ++it)
             total += it.value().toString().size() * 2;
     }
     return total;
 }
 
-qsizetype bytes(const Page &page)
+qsizetype bytes(const Page &page, QSet<qint64> &surfaces)
 {
-    return sizeof(Page) + page.background.sizeInBytes() + page.metadata.size() + page.raster.size() + bytes(page.strokes);
-}
-
-qsizetype bytes(const Change &change)
-{
-    qsizetype cost = sizeof(Change) + bytes(change.edit.before) + bytes(change.edit.after)
-        + (change.before.size() + change.after.size()) * sizeof(qint64);
-    if (change.edit.paper)
-        cost += bytes(*change.edit.paper);
-    QSet<qint64> surfaces;
-    for (const auto *group : {&change.added, &change.removed})
-        for (const auto &page : *group) {
-            cost += bytes(page);
-            if (surfaces.contains(page.background.cacheKey()))
-                cost -= page.background.sizeInBytes();
-            surfaces.insert(page.background.cacheKey());
-        }
+    qsizetype cost = sizeof(Page) + page.metadata.size() + page.raster.size() + bytes(page.strokes, surfaces);
+    if (!surfaces.contains(page.background.cacheKey())) {
+        surfaces.insert(page.background.cacheKey());
+        cost += page.background.sizeInBytes();
+    }
     return cost;
 }
+}
+
+qsizetype Change::memoryCost() const
+{
+    QSet<qint64> surfaces;
+    qsizetype total = sizeof(Change) + (before.size() + after.size()) * sizeof(qint64);
+    total += bytes(edit.before, surfaces);
+    total += bytes(edit.after, surfaces);
+    if (edit.paper)
+        total += bytes(*edit.paper, surfaces);
+    for (const auto *group : {&added, &removed})
+        for (const auto &page : *group)
+            total += bytes(page, surfaces);
+    return total;
 }
 
 bool WritingSheet::canUndo() const
@@ -61,7 +70,7 @@ void WritingSheet::redo()
         Canvas::redo();
 }
 
-void WritingSheet::record(const PageEdit &edit)
+QString WritingSheet::record(const PageEdit &edit)
 {
     if (!standalone())
         return Canvas::record(edit);
@@ -69,7 +78,13 @@ void WritingSheet::record(const PageEdit &edit)
     // The initial draft always starts at page id 1, before its first background commit.
     change.page = file().pages.value(number, 1);
     change.edit = edit;
+    change.cost = change.memoryCost();
+    if (change.cost > Change::limit) {
+        fail("This edit is too large to undo safely. Try a smaller change.");
+        return error();
+    }
     remember(std::move(change));
+    return {};
 }
 
 void WritingSheet::forgetHistory(Session &tab)
@@ -84,7 +99,7 @@ void WritingSheet::forgetHistory(Session &tab)
 
 void WritingSheet::reduceHistory()
 {
-    while (historyCost > 256 * 1024 * 1024) {
+    while (historyCost > Change::limit) {
         std::deque<Change> *oldest = nullptr;
         for (const auto &tab : sessions)
             for (auto *stack : {&tab->past, &tab->future})
@@ -104,7 +119,8 @@ void WritingSheet::remember(Change change)
         historyCost -= redo.cost;
     tab.future.clear();
     change.serial = ++sequence;
-    change.cost = bytes(change);
+    if (!change.cost)
+        change.cost = change.memoryCost();
     historyCost += change.cost;
     tab.past.push_back(std::move(change));
     reduceHistory();
@@ -127,7 +143,7 @@ void WritingSheet::step(bool undoing)
         return;
     }
     historyCost -= change.cost;
-    change.cost = bytes(change);
+    change.cost = change.memoryCost();
     historyCost += change.cost;
     target.push_back(std::move(change));
     source.pop_back();

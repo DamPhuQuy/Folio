@@ -13,7 +13,7 @@
 #include <memory>
 #include <utility>
 
-void Canvas::putObject(int id, Stroke stroke)
+QString Canvas::putObject(int id, Stroke stroke)
 {
     PageEdit edit;
     if (id)
@@ -24,12 +24,14 @@ void Canvas::putObject(int id, Stroke stroke)
     }
     edit.after.insert(id, std::move(stroke));
     apply(edit, false);
-    commit(std::move(edit));
+    if (const auto error = commit(std::move(edit)); !error.isEmpty())
+        return error;
     if (selected == Select) {
         selection = {id};
         box = current.strokes.value(id).bounds.adjusted(-3, -3, 3, 3);
         emit selectionChanged();
     }
+    return {};
 }
 
 QString Canvas::putText(int id, QPointF point, const QJsonObject &style)
@@ -51,8 +53,7 @@ QString Canvas::putText(int id, QPointF point, const QJsonObject &style)
         return "Text is too large for this page. Add line breaks or reduce the size.";
     text.bounds.moveTo(std::clamp(point.x(), 0., width() - size.width()),
                        std::clamp(point.y(), 0., height() - size.height()));
-    putObject(id, std::move(text));
-    return {};
+    return putObject(id, std::move(text));
 }
 
 static QString readPicture(const QUrl &file, QImage &image, QByteArray &format)
@@ -103,8 +104,7 @@ QString Canvas::setPaper(const QJsonObject &paper, const QUrl &file)
         return error;
     clearSelection();
     apply(edit, false);
-    commit(std::move(edit));
-    return {};
+    return commit(std::move(edit));
 }
 
 QString Canvas::insertPicture(const QUrl &file, QPointF center)
@@ -134,6 +134,5 @@ QString Canvas::insertPicture(const QUrl &file, QPointF center)
     if (!makeObject(picture, entry, &current))
         return "Picture exceeds this page's image limits. Try a smaller picture.";
     setTool(Select);
-    putObject(0, std::move(picture));
-    return {};
+    return putObject(0, std::move(picture));
 }

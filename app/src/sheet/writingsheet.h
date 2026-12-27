@@ -130,7 +130,7 @@ private:
     const Session &session() const { return *sessions[activeTab]; }
     bool eventFilter(QObject *watched, QEvent *event) override;
     bool editable() const override { return !readOnly(); }
-    void record(const PageEdit &edit) override;
+    QString record(const PageEdit &edit) override;
     void remember(Change change);
     void step(bool undoing);
     void reduceHistory();

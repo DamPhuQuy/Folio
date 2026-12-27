@@ -196,6 +196,44 @@ private slots:
         QCOMPARE(ink.pageIndex(), 1);
     }
 
+    void rejectedEditRestoresCanvasBeforeNotifyingObservers()
+    {
+        struct FullHistory : WritingSheet {
+            QString record(const PageEdit &) override { return "Full"; }
+        } ink;
+        QSignalSpy applied(&ink, &Canvas::editApplied);
+        QCOMPARE(text(ink, "Rejected"), "Full");
+        QVERIFY(ink.sheet().strokes.isEmpty());
+        QVERIFY(!ink.modified());
+        QVERIFY(applied.isEmpty());
+    }
+
+    void resizeKeepsSharedPictureUndoable()
+    {
+        Document::File file;
+        QString reason;
+        QVERIFY(Document::create(file, path("picture").toLocalFile(), blankPage({{"size", "a0"}}), reason));
+        WritingSheet ink;
+        QVERIFY(ink.openDocument(file.path));
+        const auto source = temp.filePath("solid.png");
+        {
+            QImage image(6000, 6000, QImage::Format_RGB32);
+            image.fill(Qt::blue);
+            QVERIFY(image.save(source));
+        }
+        QVERIFY(ink.insertPicture(QUrl::fromLocalFile(source), {1500, 1500}).isEmpty());
+        const auto original = ink.sheet().strokes.first().bounds;
+        QVERIFY(ink.resizeSelection(0.8).isEmpty());
+        const auto resized = ink.sheet().strokes.first().bounds;
+        QVERIFY(resized.width() < original.width());
+        QVERIFY(ink.canUndo());
+        QVERIFY(ink.historyBytes() <= Change::limit);
+        ink.undo();
+        QCOMPARE(ink.sheet().strokes.first().bounds, original);
+        ink.redo();
+        QCOMPARE(ink.sheet().strokes.first().bounds, resized);
+    }
+
     void moveAndTrashFolderWithTwoOpenDocuments()
     {
         WritingSheet ink;
