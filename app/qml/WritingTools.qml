@@ -328,7 +328,10 @@ Rectangle {
             Slider {
                 id: penSize
                 visible: tools.ink.tool !== InkCanvas.Text
+                Layout.fillWidth: true
+                Layout.minimumWidth: 70
                 Layout.preferredWidth: tools.width < 900 ? 104 : 146
+                Layout.maximumWidth: Layout.preferredWidth
                 Layout.preferredHeight: 42
                 from: tools.ink.tool === InkCanvas.Highlighter ? 1 : 0.2
                 to: tools.ink.tool === InkCanvas.Highlighter ? 12 : 2
