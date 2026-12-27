@@ -211,10 +211,9 @@ void Canvas::finish(QPointF point, qreal pressure, quint64 timestamp)
             settleTip(point);
         }
         pending.after.insert(nextId, current.strokes.value(nextId));
-        if (selected == Highlighter) {
-            dirty.insert(nextId);
-            update();
-        }
+        // Retire the live pen batch or commit the last translucent tiles on lift.
+        dirty.insert(nextId);
+        update();
     }
     setInput(None);
     commit(std::exchange(pending, {}));

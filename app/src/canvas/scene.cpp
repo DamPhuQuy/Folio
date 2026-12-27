@@ -1,9 +1,9 @@
 #include "canvas/base_layer.h"
-#include "canvas/stroke_node.h"
+#include "canvas/page_node.h"
+#include "canvas/stencil.h"
 
 #include <QQmlProperty>
 #include <QQuickWindow>
-#include <QSGImageNode>
 #include <QSGTexture>
 #include <algorithm>
 #include <cmath>
@@ -104,14 +104,6 @@ QSGNode *Canvas::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
 
 QSGNode *Canvas::syncPage(QSGNode *old, bool behind)
 {
-    struct PageNode : QSGNode {
-        QSGImageNode *paper = nullptr;
-        QMap<QPair<int, int>, StrokeNode *> nodes;
-        void remove(int id) {
-            for (int layer = 0; layer < 3; ++layer)
-                delete nodes.take({layer, id});
-        }
-    };
     auto &changed = behind ? baseLayer->dirty : dirty;
     auto &reset = behind ? baseLayer->replaced : replaced;
     if (reset) {
@@ -152,6 +144,7 @@ QSGNode *Canvas::syncPage(QSGNode *old, bool behind)
     }
 
     if (!behind) {
+        root->setPageRect(boundingRect());
         if (old)
             for (int id : std::as_const(rebuild))
                 root->remove(id);
@@ -165,17 +158,9 @@ QSGNode *Canvas::syncPage(QSGNode *old, bool behind)
         }
         if (behind && old)
             root->remove(id);
-        const auto key = qMakePair(stroke->layer(), id);
-        auto *&node = root->nodes[key];
-        if (!node) {
-            node = new StrokeNode;
-            const auto next = root->nodes.upperBound(key);
-            if (next == root->nodes.cend())
-                root->appendChildNode(node);
-            else
-                root->insertChildNodeBefore(node, next.value());
-        }
-        const bool live = id == nextId && writing() && !erasing && selected != Select;
+        const bool live = !behind && id == nextId && writing() && !erasing && !(stencil && stencil->dragging())
+                          && (selected == Pen || selected == Calligraphy || selected == Highlighter);
+        auto *node = root->stroke(stroke->layer(), id, live && selected != Highlighter);
         node->sync(*stroke, window(), boundingRect(), live);
     }
     changed.clear();

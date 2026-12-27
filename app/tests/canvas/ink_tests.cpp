@@ -290,6 +290,41 @@ private slots:
         s.canvas.redo();
         QCOMPARE(s.window.grabWindow(), live);
     }
+
+    void successiveStrokesMatchRebuiltInk()
+    {
+        Surface s;
+        QVERIFY(showForCapture(s.window));
+        if (s.window.rendererInterface()->graphicsApi() == QSGRendererInterface::Software)
+            QSKIP("GPU ink comparison needs a graphics backend");
+        const auto blank = s.window.grabWindow();
+        s.canvas.setWidthMm(2);
+        s.tablet(QEvent::TabletPress, {40, 60}, 0.3);
+        // Cross two geometry chunks with sharp turns and pressure changes at the same point.
+        for (int i = 1; i <= 200; ++i) {
+            const QPointF p(40 + i, i % 2 ? 95 : 60);
+            s.tablet(QEvent::TabletMove, p, 0.4);
+            if (i % 16 == 0) {
+                QVERIFY(s.window.grabWindow() != blank);
+                s.tablet(QEvent::TabletMove, p, 0.9);
+                QVERIFY(s.window.grabWindow() != blank);
+            }
+        }
+        // Both the previous lift and the next contact reach the same frame.
+        s.tablet(QEvent::TabletRelease, {240, 60}, 0);
+        s.tablet(QEvent::TabletPress, {80, 40}, 0.7);
+        s.tablet(QEvent::TabletMove, {80, 180}, 0.7);
+        const auto live = s.window.grabWindow();
+        s.tablet(QEvent::TabletRelease, {80, 180}, 0);
+        const auto finished = s.window.grabWindow();
+        s.canvas.undo();
+        QVERIFY(s.window.grabWindow() != live);
+        s.canvas.undo();
+        QCOMPARE(s.window.grabWindow(), blank);
+        s.canvas.redo();
+        s.canvas.redo();
+        QCOMPARE(s.window.grabWindow(), finished);
+    }
 };
 
 QTEST_MAIN(CanvasTests)
