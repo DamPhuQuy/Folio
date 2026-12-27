@@ -12,11 +12,11 @@ Qt's JPEG and GIF image plugins. Qt PDF enables extra export tests that
 render the finished document. The commands below run from the
 repository root. Use a Qt installation that includes its QML runtime modules.
 
-CMake selects C++26 on GCC 14+, Clang 17+ and Apple Clang 16+. For MSVC,
-use the latest Visual Studio toolset with `/std:c++latest`. Compiler support
-for individual C++26 library features varies between platforms.
-The [Qt 6.12 platform requirements](https://doc.qt.io/qt-6/supported-platforms.html)
-include Xcode 16 or later and macOS 14.4 or later for Mac builds.
+Use GCC 14+ or Clang 17+ with a standard library that provides `std::stop_token`.
+On Mac, use Xcode 26 or newer. The desktop workflow selects Xcode 26.3.
+For MSVC, use the latest Visual Studio toolset with `/std:c++latest`.
+See the [Qt 6.12 platform requirements](https://doc.qt.io/qt-6/supported-platforms.html)
+for supported operating systems.
 
 ```sh
 cmake -S app -B out/app -DCMAKE_BUILD_TYPE=Release

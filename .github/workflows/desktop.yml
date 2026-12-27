@@ -43,6 +43,9 @@ jobs:
       - name: Build, test and package the AppImage
         if: runner.os == 'Linux'
         run: docker build -f packaging/linux/Dockerfile --output type=local,dest=out/dist .
+      - name: Select Xcode 26.3 for std::stop_token
+        if: runner.os == 'macOS'
+        run: echo 'DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer' >> "$GITHUB_ENV"
       - name: Install Qt
         if: runner.os != 'Linux'
         uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0

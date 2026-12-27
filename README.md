@@ -41,8 +41,9 @@ to build it locally.
 
 Install these dependencies to build Folio and run its tests.
 
-- CMake 4.3+ and a compiler with C++26 mode (GCC 14+, Clang 17+,
-  Apple Clang 16+ or MSVC with `/std:c++latest`)
+- CMake 4.3+ and a compiler with C++26 mode and `std::stop_token`
+  (GCC 14+, Clang 17+ with a compatible standard library, Xcode 26+
+  or MSVC with `/std:c++latest`)
 - Qt 6.12.1+ with Quick, Quick Controls 2, Quick Dialogs, Quick Shapes,
   Concurrent, Test and the GIF and JPEG image plugins
 - Development packages for SQLite 3.37+, zlib, libzip and giflib 5.1+
