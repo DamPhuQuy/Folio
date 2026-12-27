@@ -1,7 +1,9 @@
 #include "sheet/writingsheet.h"
 #include "page/paper.h"
 #include "sheet/preview.h"
+#include <QScopeGuard>
 #include <QSettings>
+#include <QStandardPaths>
 #include <QPainter>
 #include <QQuickWindow>
 #include <QtTest>
@@ -178,6 +180,37 @@ private slots:
         QCOMPARE(ink.sheet().strokes.size(), 2);
         QVERIFY(ink.openDocument(path("Copy").toLocalFile()));
         QCOMPARE(ink.sheet().strokes.size(), 3);
+    }
+
+    void launchersShareDocumentLocks()
+    {
+        const auto name = QCoreApplication::applicationName();
+        const auto restore = qScopeGuard([&] { QCoreApplication::setApplicationName(name); });
+        const auto original = path("launchers");
+        QCoreApplication::setApplicationName("folio");
+        WritingSheet native;
+        QVERIFY(native.saveAs(original));
+        QVERIFY(!native.readOnly());
+
+        QCoreApplication::setApplicationName("AppRun.wrapped");
+        WritingSheet packaged;
+        QVERIFY(packaged.openDocument(original.toLocalFile()));
+        QVERIFY(packaged.readOnly());
+#ifdef Q_OS_LINUX
+        QLockFile legacy(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)
+                         + "/Locks/" + native.file().identity.toHex() + ".lock");
+        QVERIFY(!legacy.tryLock());
+#endif
+        QCoreApplication::setApplicationName("folio");
+        QVERIFY(native.closeTab(0));
+#ifdef Q_OS_LINUX
+        QVERIFY(legacy.tryLock());
+        QVERIFY(packaged.reload());
+        QVERIFY(packaged.readOnly());
+        legacy.unlock();
+#endif
+        QVERIFY(packaged.reload());
+        QVERIFY(!packaged.readOnly());
     }
 
     void conflictingWriterAndMissingDrive()

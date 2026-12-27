@@ -6,6 +6,7 @@
 #include <QLockFile>
 #include <QVector3D>
 #include <deque>
+#include <vector>
 
 struct Change {
     static constexpr qsizetype limit = 256 * 1024 * 1024;
@@ -23,7 +24,7 @@ struct Change {
 
 struct Session {
     Document::File file;
-    std::unique_ptr<QLockFile> lock;
+    std::vector<std::unique_ptr<QLockFile>> locks;
     std::deque<Change> past, future;
     int number = 0;
     QVariantMap tools;

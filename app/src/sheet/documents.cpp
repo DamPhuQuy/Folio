@@ -35,18 +35,34 @@ bool localDraft(const QString &path)
 
 void WritingSheet::takeLock(Session &tab)
 {
-    const auto locks = localFolder("Locks");
-    tab.lock.reset();
+    tab.locks.clear();
     tab.readOnly = true;
-    if (tab.file.identity.isEmpty() || !QDir().mkpath(locks))
+    const auto data = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    const QFileInfo file(tab.file.path);
+    if (data.isEmpty() || tab.file.identity.isEmpty() || !file.isWritable() || !QFileInfo(file.path()).isWritable())
         return;
-    auto guard = std::make_unique<QLockFile>(locks + '/' + tab.file.identity.toHex() + ".lock");
-    guard->setStaleLockTime(0);
-    if (guard->tryLock()) {
-        tab.readOnly = !QFileInfo(tab.file.path).isWritable() || !QFileInfo(QFileInfo(tab.file.path).path()).isWritable();
-        if (!tab.readOnly)
-            tab.lock = std::move(guard);
+
+    // Qt names the last directory after the executable. Hold both 0.2.0 lock paths
+    // so an older AppImage or native process also sees the document as busy.
+    const auto root = QFileInfo(data).absolutePath();
+    const QStringList folders{
+        root + "/folio/Locks",
+#ifdef Q_OS_LINUX
+        root + "/AppRun.wrapped/Locks",
+#endif
+    };
+    std::vector<std::unique_ptr<QLockFile>> guards;
+    for (const auto &folder : folders) {
+        if (!QDir().mkpath(folder))
+            return;
+        auto guard = std::make_unique<QLockFile>(folder + '/' + tab.file.identity.toHex() + ".lock");
+        guard->setStaleLockTime(0);
+        if (!guard->tryLock())
+            return;
+        guards.push_back(std::move(guard));
     }
+    tab.locks = std::move(guards);
+    tab.readOnly = false;
 }
 
 QString WritingSheet::draftPath(const QString &prefix)
@@ -260,7 +276,7 @@ bool WritingSheet::discardDraft(const QString &path)
 void WritingSheet::saved()
 {
     if (draft()) {
-        if (!session().lock)
+        if (session().locks.empty())
             takeLock(session());
         emit draftsChanged();
     } else {
