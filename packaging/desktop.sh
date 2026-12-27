@@ -33,6 +33,7 @@ else
     hdiutil create -fs HFS+ -volname Folio -srcfolder out/stage "out/dist/$file"
     hdiutil attach -readonly -nobrowse -mountpoint "$PWD/out/check" "out/dist/$file"
     trap 'hdiutil detach "$PWD/out/check"' EXIT
+    lipo out/check/folio.app/Contents/MacOS/folio -verify_arch "${PLATFORM#macOS-}"
     codesign --verify --deep --strict out/check/folio.app
     out/check/folio.app/Contents/MacOS/folio --smoke-test
 fi
