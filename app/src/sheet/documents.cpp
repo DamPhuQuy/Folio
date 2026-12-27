@@ -375,3 +375,9 @@ void WritingSheet::filesTrashed(const QString &path)
     if (beneath(closed, path))
         closed.clear();
 }
+
+void WritingSheet::fileUnavailable(const QString &path)
+{
+    if (filePath() == path && !path.isEmpty() && file().identity != Document::identity(path))
+        fail("The original moved, disappeared or was replaced. Your open page is still in memory.");
+}

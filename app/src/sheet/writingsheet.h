@@ -70,6 +70,7 @@ public:
     Q_INVOKABLE bool prepareFileOperation(const QString &path);
     Q_INVOKABLE void filesMoved(const QString &from, const QString &to);
     Q_INVOKABLE void filesTrashed(const QString &path);
+    Q_INVOKABLE void fileUnavailable(const QString &path);
     Q_INVOKABLE void captureView(qreal zoom, qreal x, qreal y);
     Q_INVOKABLE bool finishSession();
     Q_INVOKABLE bool goTo(int index);
