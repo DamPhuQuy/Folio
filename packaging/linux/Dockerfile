@@ -34,7 +34,7 @@ RUN curl -fL --retry 3 https://github.com/linuxdeploy/linuxdeploy/releases/downl
     && chmod +x /usr/local/bin/linuxdeploy*
 COPY packaging/linux/folio.desktop LICENSE ./
 RUN mkdir -p /dist /AppDir/usr/share/doc/folio \
-    && cp LICENSE ICU-LICENSE "$QT_ROOT"/sbom/*-6.8.3.spdx /usr/share/common-licenses/*GPL-3 /AppDir/usr/share/doc/folio/ \
+    && cp LICENSE ICU-LICENSE app/resources/nunito/OFL.txt "$QT_ROOT"/sbom/*-6.8.3.spdx /usr/share/common-licenses/*GPL-3 /AppDir/usr/share/doc/folio/ \
     && convert app/resources/folio.png -resize 256x256 folio.png \
     && version=$(/AppDir/usr/bin/folio --version) \
     && APPIMAGE_EXTRACT_AND_RUN=1 EXTRA_QT_MODULES=waylandcompositor QML_SOURCES_PATHS=/src/app/qml \

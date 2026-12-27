@@ -8,7 +8,7 @@ version=$(sed -n 's/^CMAKE_PROJECT_VERSION:STATIC=//p' out/app/CMakeCache.txt | 
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 name="Folio-$version-$PLATFORM"
 mkdir -p out/dist out/check out/stage/licenses
-cp LICENSE out/stage/licenses/
+cp LICENSE app/resources/nunito/OFL.txt out/stage/licenses/
 for port in libzip giflib zlib; do
     cp "$vcpkg_root/installed/$TRIPLET/share/$port/copyright" "out/stage/licenses/$port-LICENSE"
 done
