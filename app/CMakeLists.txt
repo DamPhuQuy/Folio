@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 4.3)
 project(Folio VERSION 0.2.0 LANGUAGES CXX)
 
 # Qt's dependency probes run in separate CMake projects without our MSVC flag mapping.
-find_package(Qt6 6.12.1 REQUIRED COMPONENTS Quick QuickControls2 QuickDialogs2 Concurrent)
+find_package(Qt6 6.12.1 REQUIRED COMPONENTS Quick QuickControls2 QuickDialogs2 Widgets Concurrent)
 find_package(SQLite3 3.37 REQUIRED)
 find_package(ZLIB REQUIRED)
 find_package(GIF 5.1 REQUIRED)
@@ -62,11 +62,11 @@ qt_add_qml_module(ink STATIC
 target_include_directories(ink PRIVATE src src/canvas src/playback src/sheet src/workspace)
 target_link_libraries(ink
     PUBLIC Qt6::Quick folio_settings folio_library folio_replay folio_workspace
-    PRIVATE Qt6::QuickControls2 Qt6::QuickDialogs2 Qt6::Concurrent folio_sharing)
+    PRIVATE Qt6::QuickControls2 Qt6::QuickDialogs2 Qt6::Widgets Qt6::Concurrent folio_sharing)
 
 qt_add_executable(folio WIN32 src/main.cpp)
 target_compile_definitions(folio PRIVATE FOLIO_VERSION="${PROJECT_VERSION}")
-target_link_libraries(folio PRIVATE inkplugin ink)
+target_link_libraries(folio PRIVATE inkplugin ink Qt6::Widgets)
 
 install(TARGETS folio RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 if(LINUX)

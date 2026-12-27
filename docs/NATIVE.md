@@ -6,7 +6,7 @@ library management, paper templates, replay and export on Linux and Windows.
 ## Build and run
 
 Use CMake 4.3 or newer, a compiler with C++26 mode and Qt 6.12.1 or newer with Quick,
-Quick Controls 2, Quick Shapes, Quick Dialogs, Concurrent and Qt Test.
+Quick Controls 2, Quick Shapes, Quick Dialogs, Widgets, Concurrent and Qt Test.
 Install the SQLite (3.37 or newer), zlib, libzip and giflib (5.1 or newer) development packages and
 Qt's JPEG and GIF image plugins. Qt PDF enables extra export tests that
 render the finished document. The commands below run from the

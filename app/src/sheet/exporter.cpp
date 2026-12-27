@@ -3,7 +3,9 @@
 #include "sheet/writingsheet.h"
 
 #include <QDir>
+#include <QFileDialog>
 #include <QPainter>
+#include <QQuickWindow>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QtConcurrentRun>
@@ -82,6 +84,20 @@ QVariantMap Exporter::defaults() const
         folder = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
     values["destination"] = QUrl::fromLocalFile(QFileInfo(folder).isDir() ? folder : QDir::homePath());
     return values;
+}
+
+void Exporter::chooseDocuments()
+{
+    // Qt Quick's fallback file dialog keeps only the last selection even in OpenFiles mode.
+    const auto folder = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
+    auto *picker = new QFileDialog(nullptr, "Choose documents", folder, "Folio documents (*.folio)");
+    picker->setAttribute(Qt::WA_DeleteOnClose);
+    picker->setFileMode(QFileDialog::ExistingFiles);
+    picker->winId();
+    picker->windowHandle()->setTransientParent(window());
+    connect(this, &QObject::destroyed, picker, &QWidget::close);
+    connect(picker, &QFileDialog::filesSelected, this, &Exporter::documentsChosen);
+    picker->open();
 }
 
 QString Exporter::prepare(WritingSheet *ink, const QList<int> &selection, const QStringList &paths)

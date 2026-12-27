@@ -2,7 +2,11 @@
 #include "sheet/writingsheet.h"
 #include "page/paper.h"
 
+#include <QFileDialog>
+#include <QFileSystemModel>
+#include <QListView>
 #include <QPainter>
+#include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QQmlComponent>
 #include <QQmlEngine>
@@ -16,6 +20,7 @@ private slots:
     void initTestCase()
     {
         QVERIFY(tmp.isValid());
+        QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
         Canvas::configureSurface();
         QCoreApplication::setOrganizationName("Folio tests");
         QSettings::setDefaultFormat(QSettings::IniFormat);
@@ -85,6 +90,44 @@ private slots:
         QCOMPARE(dialog->property("index").toInt(), 1);
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!panel->property("visible").toBool());
+    }
+
+    void chooseMultipleDocuments()
+    {
+        QTemporaryDir folder;
+        QVERIFY(folder.isValid());
+        const auto page = blankPage({{"size", "a8"}});
+        for (const auto *name : {"Alpha.folio", "Beta.folio"}) {
+            Document::File file;
+            QString error;
+            QVERIFY(Document::create(file, folder.filePath(name), page, error));
+            QVERIFY(Document::insert(file, 1, page, error));
+        }
+
+        QQmlApplicationEngine engine;
+        engine.loadFromModule("Folio", "Main");
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0));
+        QVERIFY(window && QTest::qWaitForWindowActive(window));
+        QTest::keyClick(window, Qt::Key_E, Qt::ControlModifier);
+        auto *exporter = window->findChild<Exporter *>();
+        QVERIFY(exporter);
+        exporter->chooseDocuments();
+        auto *picker = qobject_cast<QFileDialog *>(QApplication::activeModalWidget());
+        QVERIFY(picker);
+        QCOMPARE(picker->windowHandle()->transientParent(), window);
+        picker->setDirectory(folder.path());
+        picker->setViewMode(QFileDialog::List);
+        for (auto *view : picker->findChildren<QListView *>()) {
+            if (!qobject_cast<QFileSystemModel *>(view->model()))
+                continue;
+            QTRY_COMPARE(view->model()->rowCount(view->rootIndex()), 2);
+            QTest::keyClick(view, Qt::Key_A, Qt::ControlModifier);
+        }
+        QCOMPARE(picker->selectedFiles().size(), 2);
+        QVERIFY(QMetaObject::invokeMethod(picker, "accept"));
+        const auto plan = exporter->plan(1, {}, "pdf", "Collected", true, true, true);
+        QCOMPARE(plan.value("pages").toInt(), 4);
+        QCOMPARE(plan.value("order").toStringList().size(), 2);
     }
 
     void previewFollowsContentOnly()

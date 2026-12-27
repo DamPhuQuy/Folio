@@ -2,7 +2,7 @@
 #include "settings/settings.h"
 #include <QStandardPaths>
 #include <QFileOpenEvent>
-#include <QGuiApplication>
+#include <QApplication>
 #include <QTemporaryDir>
 #include <QPointer>
 #include <QIcon>
@@ -12,16 +12,16 @@
 #include <cstdio>
 #include <cstring>
 
-class FolioApplication : public QGuiApplication {
+class FolioApplication : public QApplication {
 public:
-    using QGuiApplication::QGuiApplication;
+    using QApplication::QApplication;
     QPointer<WritingSheet> sheet;
     QStringList requested;
 
     bool event(QEvent *event) override
     {
         if (event->type() != QEvent::FileOpen)
-            return QGuiApplication::event(event);
+            return QApplication::event(event);
         const auto path = static_cast<QFileOpenEvent *>(event)->file();
         if (sheet)
             sheet->openDocument(path);

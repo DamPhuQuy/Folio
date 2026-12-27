@@ -25,6 +25,7 @@ public:
     QString activity() const { return watcher.progressText(); }
 
     Q_INVOKABLE QVariantMap defaults() const;
+    Q_INVOKABLE void chooseDocuments();
     Q_INVOKABLE QString localPath(const QUrl &url) const { return url.toLocalFile(); }
     Q_INVOKABLE QString prepare(WritingSheet *ink, const QList<int> &selection, const QStringList &paths);
     Q_INVOKABLE QVariantMap plan(int scope, const QString &range, const QString &format, const QString &name,
@@ -36,6 +37,7 @@ public:
     Q_INVOKABLE void clear();
 
 signals:
+    void documentsChosen(const QStringList &paths);
     void statusChanged();
     void previewReady(const QString &error);
     void finished(const QString &summary, const QStringList &details, bool retry);

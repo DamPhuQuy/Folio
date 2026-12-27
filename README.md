@@ -42,7 +42,7 @@ Install these dependencies to build Folio and run its tests.
   (GCC 14+, Clang 17+ with a compatible standard library,
   or MSVC with `/std:c++latest`)
 - Qt 6.12.1+ with Quick, Quick Controls 2, Quick Dialogs, Quick Shapes,
-  Concurrent, Test and the GIF and JPEG image plugins
+  Widgets, Concurrent, Test and the GIF and JPEG image plugins
 - Development packages for SQLite 3.37+, zlib, libzip and giflib 5.1+
 
 On Linux, run these commands from the repository root.

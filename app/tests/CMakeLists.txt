@@ -25,7 +25,7 @@ folio_test(library library folio_library)
 folio_test(library page_store folio_library)
 folio_test(sharing exchange folio_sharing libzip::zip)
 folio_test(sharing export folio_sharing)
-folio_test(sharing exporter inkplugin ink folio_sharing)
+folio_test(sharing exporter inkplugin ink folio_sharing Qt6::Widgets)
 folio_test(replay recording folio_replay)
 
 folio_test(canvas ink inkplugin ink)

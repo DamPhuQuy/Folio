@@ -32,13 +32,15 @@ Item {
         configuring = true
         clean = editable
         batch = paths.length > 0
-        const defaults = exporter.defaults()
-        format.currentIndex = Math.max(0, formats.indexOf(defaults.format))
-        background.checked = defaults.background !== false
-        pattern.checked = defaults.pattern !== false
-        folder = defaults.destination
+        if (!dialog.visible) {
+            const defaults = exporter.defaults()
+            format.currentIndex = Math.max(0, formats.indexOf(defaults.format))
+            background.checked = defaults.background !== false
+            pattern.checked = defaults.pattern !== false
+            folder = defaults.destination
+            merge.checked = false
+        }
         collision.currentIndex = 0
-        merge.checked = false
         scope.model = selection.length ? ["Current page", "Whole document", "Selected pages", "Page range"]
                                        : ["Current page", "Whole document", "Page range"]
         scope.currentIndex = selection.length ? 2 : 1
@@ -62,14 +64,6 @@ Item {
     function flip(page) {
         index = page
         caption.text = plan.error ? "" : exporter.preview(index)
-    }
-
-    Files.FileDialog {
-        id: documents
-        title: "Choose documents"
-        nameFilters: ["Folio documents (*.folio)"]
-        fileMode: Files.FileDialog.OpenFiles
-        onAccepted: root.choose([], selectedFiles.map(file => exporter.localPath(file)))
     }
 
     Files.FolderDialog {
@@ -104,6 +98,7 @@ Item {
                             visible: !root.plan.error
                             anchors.fill: parent
                             anchors.margins: 12
+                            onDocumentsChosen: paths => root.choose([], paths)
                             onPreviewReady: (error) => {
                                 if (error && !root.plan.error) caption.text += " — " + error
                             }
@@ -161,7 +156,7 @@ Item {
                                 model: ["PDF", "PNG", "JPEG"]
                                 onActivated: root.refresh()
                             }
-                            ActionButton { text: "Choose documents…"; onClicked: documents.open() }
+                            ActionButton { text: "Choose documents…"; onClicked: exporter.chooseDocuments() }
                         }
                         ComboBox {
                             id: scope
