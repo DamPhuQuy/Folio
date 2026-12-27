@@ -10,4 +10,12 @@
 | Automated checks | [Testing a staged installation](AUTOMATION.md) |
 | Handwriting terminology | [Glossary](../GLOSSARY.md) |
 
+## Planned document workflow
+
+These Vietnamese documents describe the planned move from libraries to independent
+`.folio` files after v0.1.3. The guides above describe the current application.
+
+- [Đặc tả tài liệu và không gian viết · Q01–Q45](documents/SPEC.md)
+- [Kế hoạch triển khai và nghiệm thu · M0–M8](documents/PLAN.md)
+
 [Project overview](../README.md)

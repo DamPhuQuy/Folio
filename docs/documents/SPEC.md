@@ -2,7 +2,7 @@
 
 **Bản đặc tả 1 · 45 quyết định đã thống nhất · 27/12/2026**
 
-Đây là hành vi cần xây dựng sau **v0.1.3** (`524e337`). [Định dạng hiện hành](../FORMAT.md) vẫn mô tả các thư viện đang dùng.
+Đây là hành vi cần xây dựng sau **v0.1.3** (`524e337`). [Định dạng hiện hành](../FORMAT.md) vẫn mô tả các thư viện đang dùng. [Kế hoạch triển khai](PLAN.md) liên kết từng quyết định bên dưới với thay đổi mã và cách kiểm chứng.
 
 Người dùng có thể viết ngay, cất từng tài liệu ở nơi mình chọn và chuyển tài liệu sang máy khác để sửa tiếp. Khi quay lại trên máy đang dùng, Folio mở đúng vị trí gần nhất. Toàn bộ luồng này chạy cục bộ trên Linux, Windows và macOS. Giữ cách viết, áp lực bút, độ trong của mực tô sáng và khả năng đọc dữ liệu cũ.
 
@@ -122,4 +122,4 @@ Giữ [thiết kế Folio](../../DESIGN.md) với Nunito, gạch chân màu rư�
 
 Đo độ trễ tự động từ lúc gửi sự kiện tới khi Qt gửi khung hình. Ghi riêng kết quả bút thật. [Quy trình đo hiện tại](../NATIVE.md#verify-the-build) là điểm xuất phát. Các ngưỡng cho tính năng mới là **mục tiêu chưa đo**.
 
-Kiểm tra bắt buộc gồm ngắt tiến trình khi đang ghi, đầy đĩa, mất quyền ghi, thay đổi tệp từ ngoài, đối chiếu thư viện đã chuyển đổi, phục hồi từ sao lưu, kiểm tra bản chia sẻ sạch và mở cùng tài liệu trên cả ba hệ điều hành.
+Kiểm tra bắt buộc gồm ngắt tiến trình khi đang ghi, đầy đĩa, mất quyền ghi, thay đổi tệp từ ngoài, đối chiếu thư viện đã chuyển đổi, phục hồi từ sao lưu, kiểm tra bản chia sẻ sạch và mở cùng tài liệu trên cả ba hệ điều hành. [Kế hoạch kiểm chứng](PLAN.md) mô tả dữ liệu thử và kết quả cần lưu.
