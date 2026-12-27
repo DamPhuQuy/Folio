@@ -85,6 +85,24 @@ private slots:
         QCOMPARE(page.strokes.last().samples.first().point, QPointF(120, 100));
     }
 
+    void untrackedReplacementUsesAFullSnapshot()
+    {
+        QTemporaryDir tmp;
+        auto page = blankPage({{"size", "a8"}});
+        page.strokes[8].appendExact({22, 40}, 1);
+        Document::File file;
+        QString reason;
+        QVERIFY(Document::create(file, tmp.filePath("replace.folio"), page, reason));
+        WritingSheet ink;
+        QVERIFY(ink.openDocument(file.path));
+        page.strokes[8].color = Qt::red;
+        ink.loadPage(page);
+        QVERIFY(ink.putText(0, {50, 50}, {{"txt", "update"}, {"size", 16}}).isEmpty());
+        QVERIFY(ink.save());
+        QVERIFY(Document::load(ink.file(), 0, page, reason));
+        QCOMPARE(page.strokes[8].color, QColor(Qt::red));
+    }
+
     void mixedPageSurvivesEditingAndExchange()
     {
         QTemporaryDir tmp;

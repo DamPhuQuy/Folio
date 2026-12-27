@@ -82,7 +82,7 @@ signals:
     void edited();
     void editApplied(const QMap<int, Stroke> &before, const QMap<int, Stroke> &after);
     void textRequested(int id, QPointF point, const QJsonObject &style);
-    void pageLoaded();
+    void pageLoaded(bool storedIds);
     void recordingChanged();
 
 protected:

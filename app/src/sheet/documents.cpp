@@ -315,8 +315,9 @@ bool WritingSheet::saveAs(const QUrl &destination, bool onlyPage)
     tab.draft = false;
     tab.recovery = {};
     takeLock(tab);
-    if (fresh || changed)
+    if (sheet().packedCount && !check.strokes.contains(1))
         useSpacedIds();
+    changedInk.emplace();
     changed = false;
     continuous.stop();
     idle.stop();

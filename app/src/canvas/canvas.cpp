@@ -94,7 +94,7 @@ void Canvas::loadPage(Page page, bool storedIds)
     update();
     emit historyChanged();
     emit inkColorChanged();
-    emit pageLoaded();
+    emit pageLoaded(storedIds);
 }
 
 void Canvas::apply(const PageEdit &edit, bool reverse)

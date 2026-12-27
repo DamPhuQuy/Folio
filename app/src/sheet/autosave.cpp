@@ -10,12 +10,14 @@ void WritingSheet::setupAutosave()
 {
     idle.setSingleShot(true);
     continuous.setSingleShot(true);
-    connect(this, &Canvas::pageLoaded, this, [this] {
+    connect(this, &Canvas::pageLoaded, this, [this](bool storedIds) {
         changedInk.reset();
-        if (standalone())
+        if (standalone() && storedIds)
             changedInk.emplace();
     });
     connect(this, &Canvas::editApplied, this, [this](const auto &before, const QMap<int, Stroke> &after) {
+        if (!standalone())
+            return;
         // First edit inside an older packed run commits the new IDs and all affected rows together.
         const int last = sheet().packedCount * Page::idStride;
         if (last && ((!before.empty() && before.firstKey() <= last) || (!after.empty() && after.firstKey() <= last))) {
