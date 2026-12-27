@@ -1,0 +1,338 @@
+#include "document/document.h"
+#include "page/codec.h"
+#include "page/objects.h"
+#include "page/paint.h"
+#include "page/paper.h"
+#include "page/png.h"
+
+#include <QBuffer>
+#include <QPainter>
+#include <QProcess>
+#include <QTemporaryDir>
+#include <QtTest>
+#include <cstdlib>
+#include <memory>
+#include <sqlite3.h>
+
+namespace {
+using namespace Document;
+
+Page fixture()
+{
+    Page page = blankPage({{"size", "a8"}, {"template", "dotted10"}});
+    auto &ink = page.strokes[8];
+    ink.follow({22, 32}, {22, 32}, 0.5, 5, true, 0.2);
+    ink.follow({22, 32}, {40, 56}, 0.5, 5, true, 0.75);
+    ink.color.setAlphaF(0.24);
+    auto &line = page.strokes[18];
+    line.appendExact({13, 34}, 1.125);
+    line.appendExact({80, 34}, 1.125);
+    line.object = {{"kind", "line"}, {"fill", false}};
+    return page;
+}
+
+QImage rendered(const Page &page)
+{
+    auto image = page.background;
+    QPainter painter(&image);
+    painter.scale(1 / pageScale, 1 / pageScale);
+    paintObjects(painter, page.strokes);
+    painter.end();
+    return image;
+}
+
+bool execute(const QString &path, const char *sql)
+{
+    sqlite3 *db = nullptr;
+    const bool ok = sqlite3_open_v2(path.toUtf8(), &db, SQLITE_OPEN_READWRITE, nullptr) == SQLITE_OK &&
+                    sqlite3_exec(db, sql, nullptr, nullptr, nullptr) == SQLITE_OK;
+    if (!ok)
+        qWarning() << sqlite3_errmsg(db);
+    sqlite3_close(db);
+    return ok;
+}
+
+// Install hooks only in the test process. SQLite calls these on the real storage connections.
+int objects = 0, assets = 0;
+const char *simulate = nullptr;
+
+int observe(sqlite3 *db, char **, const sqlite3_api_routines *)
+{
+    if (simulate)
+        sqlite3_exec(db, simulate, nullptr, nullptr, nullptr);
+    sqlite3_update_hook(db, [](void *, int, const char *, const char *table, sqlite3_int64) {
+        objects += QByteArrayView(table) == "objects";
+        assets += QByteArrayView(table) == "assets";
+    }, nullptr);
+    if (qEnvironmentVariable("FOLIO_TEST_KILL") == "during") {
+        sqlite3_exec(db, "PRAGMA cache_size=4", nullptr, nullptr, nullptr);
+        sqlite3_trace_v2(db, SQLITE_TRACE_STMT, [](unsigned, void *, void *, void *text) {
+            if (QByteArrayView(static_cast<const char *>(text)).startsWith("UPDATE document SET revision"))
+                std::_Exit(47);
+            return 0;
+        }, nullptr);
+    }
+    return SQLITE_OK;
+}
+}
+
+class DocumentTests : public QObject {
+    Q_OBJECT
+private slots:
+    void initTestCase()
+    {
+        QCOMPARE(sqlite3_auto_extension(reinterpret_cast<void (*)()>(observe)), SQLITE_OK);
+    }
+
+    void roundTrip()
+    {
+        QTemporaryDir dir;
+        const auto path = dir.filePath("Một tài liệu.folio");
+        QString error;
+        File file;
+        file.metadata = {{"name", "Tiếng Việt"}};
+        auto page = fixture();
+        QVERIFY(replaceReplay(page.metadata, "saved recording"));
+        page.metadata += Png::chunk("sXYZ", "extension");
+        QVERIFY(makeObject(page.strokes[40], {{"txt", "Tiếng Việt"}, {"x", 32}, {"y", 120},
+                                             {"size", 28}, {"bold", true}, {"color", "#102030"}}));
+        QImage image(20, 30, QImage::Format_RGB32);
+        image.fill(Qt::red);
+        QBuffer encoded;
+        QVERIFY(encoded.open(QIODevice::WriteOnly));
+        QVERIFY(image.save(&encoded, "PNG"));
+        const auto data = QString::fromLatin1("data:image/png;base64," + encoded.data().toBase64());
+        QVERIFY(makeObject(page.strokes[66], {{"data", data}, {"x", 140}, {"y", 55}, {"w", 12}, {"h", 30}}));
+        QVERIFY2(create(file, path, page, error), qPrintable(error));
+        QVERIFY(!create(file, path, page, error));
+        QCOMPARE(QDir(dir.path()).entryList(QDir::Files | QDir::Hidden).size(), 1);
+        const auto standalone = dir.filePath("copy.folio");
+        QVERIFY(QFile::copy(path, standalone));
+        File moved;
+        QVERIFY2(Document::open(moved, standalone, error), qPrintable(error));
+        QCOMPARE(moved.metadata, file.metadata);
+        QCOMPARE(moved.pages, file.pages);
+        QVERIFY(moved.identity != file.identity);
+        Page check;
+        QVERIFY2(load(moved, 0, check, error), qPrintable(error));
+        QCOMPARE(check.strokes.keys(), page.strokes.keys());
+        QCOMPARE(check.metadata, page.metadata);
+        QCOMPARE(check.strokes[8].color, page.strokes[8].color);
+        QCOMPARE(check.strokes[8].samples[1].point, page.strokes[8].samples[1].point);
+        QCOMPARE(check.strokes[8].samples[1].radius, page.strokes[8].samples[1].radius);
+        QCOMPARE(check.strokes[8].samples[1].pressure, 0.75);
+        QCOMPARE(check.strokes[18].samples[0].pressure, -1.);
+        QCOMPARE(check.strokes[66].object["data"].toString(), data);
+        QCOMPARE(rendered(check), rendered(page));
+        auto next = check;
+        next.strokes[8].appendExact({50, 70}, 2, 0.8);
+        assets = objects = 0;
+        QVERIFY2(save(moved, 0, next, error), qPrintable(error));
+        QCOMPARE(objects, 1);
+        QCOMPARE(assets, 0);
+        QVERIFY2(load(file, 0, check, error), qPrintable(error));
+        QCOMPARE(check.strokes[8].samples.size(), 2);
+        QVERIFY(replaceReplay(next.metadata, {}));
+        next.strokes.remove(66);
+        QVERIFY2(save(moved, 0, next, error), qPrintable(error));
+        QVERIFY2(load(moved, 0, check, error), qPrintable(error));
+        QVERIFY(!check.strokes.contains(66));
+        QVERIFY(replayData(check.metadata).isEmpty());
+    }
+
+    void orderAndRollback()
+    {
+        QTemporaryDir dir;
+        QString error;
+        File file;
+        const auto first = fixture();
+        QImage image(32, 20, QImage::Format_RGB32);
+        image.fill(Qt::blue);
+        const auto second = blankPage({{"size", "a8"}, {"orientation", "landscape"}, {"template", "custom"}}, image);
+        QVERIFY2(create(file, dir.filePath("book.folio"), first, error), qPrintable(error));
+        QVERIFY(!Document::remove(file, 0, error));
+        QVERIFY2(insert(file, 1, second, error), qPrintable(error));
+        const auto ids = file.pages;
+        QCOMPARE(file.sizes.at(1), second.documentSize());
+        QVERIFY2(Document::move(file, 1, 0, error), qPrintable(error));
+        QCOMPARE(file.pages.at(0), ids.at(1));
+        QCOMPARE(file.sizes.at(0), second.documentSize());
+        QJsonObject paper;
+        QVERIFY2(Document::paper(file, 0, paper, error), qPrintable(error));
+        QCOMPARE(paper, second.paper);
+        Page check;
+        QVERIFY2(load(file, 0, check, error), qPrintable(error));
+        QCOMPARE(check.background, second.background);
+        QVERIFY2(Document::remove(file, 0, error), qPrintable(error));
+        QVERIFY2(insert(file, 1, second, error, ids.at(1)), qPrintable(error));
+        QCOMPARE(file.pages, ids);
+        auto broken = first;
+        broken.strokes[18].samples[1].radius = qQNaN();
+        const auto rev = file.revision;
+        QVERIFY(!arrange(file, {ids.first(), -1, -2}, {{-1, second}, {-2, broken}}, error));
+        QCOMPARE(file.pages, ids);
+        QCOMPARE(file.revision, rev);
+        QVERIFY2(load(file, 1, check, error), qPrintable(error));
+        QCOMPARE(check.background, second.background);
+        QVERIFY2(arrange(file, {-1, ids.first()}, {{-1, first}}, error), qPrintable(error));
+        QVERIFY(!ids.contains(file.pages.first()));
+        QVERIFY(!arrange(file, {ids.first(), ids.first()}, {}, error));
+    }
+
+    void staleWriterAndSnapshot()
+    {
+        QTemporaryDir dir;
+        QString error;
+        File file;
+        const auto page = fixture();
+        QVERIFY2(create(file, dir.filePath("original.folio"), page, error), qPrintable(error));
+        auto stale = file;
+        const auto dest = dir.filePath("backup.folio");
+        sqlite3 *writer = nullptr;
+        QCOMPARE(sqlite3_open_v2(file.path.toUtf8(), &writer, SQLITE_OPEN_READWRITE, nullptr), SQLITE_OK);
+        std::unique_ptr<sqlite3, decltype(&sqlite3_close)> guard(writer, &sqlite3_close);
+        QCOMPARE(sqlite3_exec(writer, "BEGIN IMMEDIATE; DELETE FROM pages", nullptr, nullptr, nullptr), SQLITE_OK);
+        QVERIFY2(Document::copy(file, dest, error), qPrintable(error));
+        guard.reset();
+        QVERIFY(!Document::copy(file, dest, error));
+        QVERIFY2(insert(file, 1, page, error), qPrintable(error));
+        QVERIFY(!save(stale, 0, page, error));
+        QVERIFY(!Document::copy(stale, dir.filePath("stale.folio"), error));
+        QVERIFY(QFile::remove(file.path));
+        QVERIFY(!save(file, 0, page, error));
+        QVERIFY(!QFileInfo::exists(file.path));
+        QVERIFY(QFile::rename(dest, stale.path));
+        QVERIFY(!save(stale, 0, page, error));
+        File opened;
+        QVERIFY2(Document::open(opened, stale.path, error), qPrintable(error));
+        QCOMPARE(opened.pages.size(), 1);
+        QCOMPARE(opened.revision, stale.revision);
+    }
+
+    void storageFailures()
+    {
+        QTemporaryDir dir;
+        QString error;
+        File file;
+        const auto page = fixture();
+        QVERIFY2(create(file, dir.filePath("book.folio"), page, error), qPrintable(error));
+        auto changed = page;
+        QVERIFY(replaceReplay(changed.metadata, QByteArray(1000000, 'X')));
+        for (const char *pragma : {"PRAGMA max_page_count=1", "PRAGMA query_only=ON"}) {
+            {
+                QScopedValueRollback guard(simulate, pragma);
+                QVERIFY(!save(file, 0, changed, error));
+                QVERIFY(!error.isEmpty());
+            }
+            QCOMPARE(file.revision, 1);
+            Page check;
+            QVERIFY2(load(file, 0, check, error), qPrintable(error));
+            QCOMPARE(check.metadata, page.metadata);
+        }
+        QVERIFY2(save(file, 0, changed, error), qPrintable(error));
+    }
+
+    void damagedPageAndVersion()
+    {
+        QTemporaryDir dir;
+        QString error;
+        File file;
+        const auto page = fixture();
+        const auto path = dir.filePath("damaged.folio");
+        QVERIFY2(create(file, path, page, error), qPrintable(error));
+        QVERIFY2(insert(file, 1, page, error), qPrintable(error));
+        QVERIFY(execute(path, "UPDATE objects SET samples=x'0102' WHERE page=1; PRAGMA user_version=2;"));
+        QVERIFY(!Document::open(file, path, error));
+        QVERIFY(!save(file, 1, page, error));
+        QVERIFY2(salvage(file, path, error), qPrintable(error));
+        QVERIFY(!save(file, 1, page, error));
+        Page check;
+        QVERIFY(!load(file, 0, check, error));
+        QVERIFY2(load(file, 1, check, error), qPrintable(error));
+        QCOMPARE(rendered(check), rendered(page));
+        QVERIFY(execute(path, "PRAGMA user_version=1; UPDATE pages SET width=2147483648 WHERE page=1; "
+                              "DELETE FROM objects WHERE page=2;"));
+        QVERIFY2(Document::open(file, path, error), qPrintable(error));
+        QVERIFY(!load(file, 0, check, error));
+        QVERIFY(!load(file, 1, check, error));
+        QVERIFY(execute(path, "PRAGMA application_id=0;"));
+        QVERIFY(!Document::open(file, path, error));
+        QVERIFY(!salvage(file, path, error));
+    }
+
+    void thousandPages()
+    {
+        QTemporaryDir dir;
+        QString error;
+        File file;
+        const auto page = fixture(), blank = blankPage({{"size", "a8"}});
+        QVERIFY2(create(file, dir.filePath("large.folio"), page, error), qPrintable(error));
+        QList<qint64> order = file.pages;
+        QMap<qint64, Page> insertions;
+        for (int i = 1; i < 1000; ++i) {
+            order.append(-i);
+            insertions.insert(-i, i == 500 || i == 999 ? page : blank);
+        }
+        QVERIFY2(arrange(file, order, insertions, error), qPrintable(error));
+        QElapsedTimer timer;
+        timer.start();
+        File reopened;
+        Page check;
+        QVERIFY2(Document::open(reopened, file.path, error), qPrintable(error));
+        QVERIFY2(load(reopened, 500, check, error), qPrintable(error));
+        const auto openMs = timer.restart();
+        QCOMPARE(check.strokes.size(), 2);
+        QCOMPARE(reopened.pages, file.pages);
+        QVERIFY2(Document::copy(reopened, dir.filePath("snapshot.folio"), error), qPrintable(error));
+        qInfo() << "1000 pages, open middle" << openMs << "ms, snapshot" << timer.elapsed() << "ms,"
+                << file.size << "bytes";
+    }
+
+    void interrupted()
+    {
+        QString error;
+        File file;
+        const auto page = fixture();
+        const auto point = qEnvironmentVariable("FOLIO_TEST_KILL");
+        if (!point.isEmpty()) {
+            QVERIFY(Document::open(file, qEnvironmentVariable("FOLIO_TEST_FILE"), error));
+            if (point == "before")
+                std::_Exit(47);
+            auto changed = page;
+            changed.strokes[18].appendExact({108, 40}, 1.125);
+            QVERIFY(replaceReplay(changed.metadata, QByteArray(1000000, 'R')));
+            QVERIFY2(save(file, 1, changed, error), qPrintable(error));
+            if (point == "after")
+                std::_Exit(47);
+            QFAIL("Did not reach the interruption point.");
+        }
+        for (QString phase : {"before", "during", "after"}) {
+            QTemporaryDir dir;
+            QVERIFY2(create(file, dir.filePath("interrupt.folio"), page, error), qPrintable(error));
+            QVERIFY2(insert(file, 1, page, error), qPrintable(error));
+            QProcess child;
+            auto env = QProcessEnvironment::systemEnvironment();
+            env.insert("FOLIO_TEST_FILE", file.path);
+            env.insert("FOLIO_TEST_KILL", phase);
+            child.setProcessEnvironment(env);
+            child.setProcessChannelMode(QProcess::MergedChannels);
+            child.start(QCoreApplication::applicationFilePath(), {"interrupted"});
+            QVERIFY(child.waitForFinished());
+            QVERIFY2(child.exitCode() == 47, child.readAll().constData());
+            if (phase == "during")
+                QVERIFY(QFileInfo::exists(file.path + "-journal"));
+            File recovered;
+            QVERIFY2(Document::open(recovered, file.path, error), qPrintable(error));
+            Page check;
+            QVERIFY2(load(recovered, 0, check, error), qPrintable(error));
+            QCOMPARE(rendered(check), rendered(page));
+            QVERIFY2(load(recovered, 1, check, error), qPrintable(error));
+            QCOMPARE(check.strokes[18].samples.size(), phase == "after" ? 3 : 2);
+            QCOMPARE(replayData(check.metadata).size(), phase == "after" ? 1000000 : 0);
+            QCOMPARE(recovered.revision, file.revision + (phase == "after"));
+        }
+    }
+};
+
+QTEST_MAIN(DocumentTests)
+#include "document_tests.moc"

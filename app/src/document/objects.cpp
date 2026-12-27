@@ -1,0 +1,292 @@
+#include "document/database.h"
+#include "page/objects_p.h"
+#include "page/paper.h"
+#include "page/png.h"
+
+#include <QJsonDocument>
+#include <QPainter>
+#include <QtEndian>
+#include <bit>
+#include <cmath>
+
+namespace Document {
+using namespace PageLimits;
+
+// Positive asset keys belong to image objects with the same ID.
+enum Asset { Metadata = -1, Raster = -2, Replay = -3 };
+static constexpr int maxObjects = 100'000, maxId = 1'000'000'000;
+static constexpr int sampleBytes = 4 * sizeof(double);
+
+static bool validSize(qint64 w, qint64 h, qint64 reduction)
+{
+    return w > 0 && w <= 16384 && h > 0 && h <= 16384 &&
+           quint64(w * h) <= maxPixels && (reduction == 1 || reduction == 2);
+}
+
+static bool valid(const Sample &sample)
+{
+    return std::abs(sample.point.x()) <= 1e6 && std::abs(sample.point.y()) <= 1e6 &&
+           sample.radius > 0 && sample.radius <= maxWidth &&
+           (sample.pressure == -1 || (sample.pressure >= 0 && sample.pressure <= 1));
+}
+
+static qint64 colorCode(QRgba64 c)
+{
+    return std::bit_cast<qint64>((quint64(c.red()) << 48) | (quint64(c.green()) << 32) |
+                                 (quint64(c.blue()) << 16) | c.alpha());
+}
+
+static bool validShape(const Stroke &s)
+{
+    return s.object.isEmpty() || (!s.object["kind"].toString().isEmpty() && s.samples.size() >= 2 &&
+                                  (!s.object.contains("fill") || s.object["fill"].isBool()));
+}
+
+static bool splitMetadata(const QByteArray &bytes, QMap<int, QByteArray> &assets, int &offset)
+{
+    QByteArray metadata;
+    for (auto rest = QByteArrayView(bytes); !rest.isEmpty();) {
+        const auto chunk = Png::nextChunk(rest);
+        if (chunk.isEmpty())
+            return false;
+        if (chunk.sliced(4, 4) == "sINK") {
+            if (offset >= 0)
+                return false;
+            offset = metadata.size();
+            assets.insert(Replay, chunk.toByteArray());
+        } else {
+            metadata.append(chunk);
+        }
+    }
+    if (!metadata.isEmpty())
+        assets.insert(Metadata, std::move(metadata));
+    return true;
+}
+
+static bool prune(Database &db, qint64 page, const auto &wanted, const char *select, const char *remove)
+{
+    Query rows(db, select);
+    if (!rows.start(page))
+        return false;
+    QList<int> obsolete;
+    while (rows.next()) {
+        const auto id = rows.number(0);
+        if (id < Replay || id > maxId || obsolete.size() > maxObjects)
+            return db.fail("Invalid object reference.");
+        if (!wanted.contains(int(id)))
+            obsolete.append(id);
+    }
+    Query erase(db, remove);
+    for (int id : std::as_const(obsolete))
+        if (!erase.run(page, id))
+            return false;
+    return db.error.isEmpty();
+}
+
+bool writeContents(Database &db, qint64 id, const Page &page)
+{
+    const auto paper = QJsonDocument(page.paper).toJson(QJsonDocument::Compact);
+    if (!validSize(page.background.width(), page.background.height(), page.reduction) ||
+        page.strokes.size() > maxObjects || paper.size() > maxSettings ||
+        page.metadata.size() + page.raster.size() > maxPage ||
+        ((page.flattened || page.paper["template"] == "custom") && page.raster.isEmpty()))
+        return db.fail("Invalid or oversized page.");
+
+    QMap<int, QByteArray> assets;
+    int replayOffset = -1;
+    if (!splitMetadata(page.metadata, assets, replayOffset))
+        return db.fail("Damaged page metadata or replay.");
+    if (!page.raster.isEmpty())
+        assets.insert(Raster, page.raster);
+
+    Query stroke(db, R"(
+        INSERT INTO objects VALUES(?,?,?,?,?,?,?)
+        ON CONFLICT(page,id) DO UPDATE SET
+            layer=excluded.layer,color=excluded.color,pencil=excluded.pencil,
+            description=excluded.description,samples=excluded.samples
+        WHERE (layer,color,pencil,description,samples) !=
+              (excluded.layer,excluded.color,excluded.pencil,excluded.description,excluded.samples)
+    )");
+    ObjectBudget budget;
+    qsizetype available = maxVectors;
+    for (auto it = page.strokes.cbegin(); it != page.strokes.cend(); ++it) {
+        const auto &s = *it;
+        if (it.key() <= 0 || it.key() > maxId || !s.color.isValid() ||
+            (!s.object.isEmpty() && !budget.take(s)))
+            return db.fail("Invalid page object or too many images.");
+        auto description = s.object;
+        if (s.isText() || s.isImage()) {
+            if (s.isText() == s.isImage() || s.picture.isNull() || !s.samples.isEmpty())
+                return db.fail("Invalid image or text.");
+            description["x"] = s.bounds.x() / pageScale;
+            description["y"] = s.bounds.y() / pageScale;
+            if (s.isImage()) {
+                description["w"] = s.bounds.width() / pageScale;
+                description["h"] = s.bounds.height() / pageScale;
+                assets.insert(it.key(), description.take("data").toString().toLatin1());
+            }
+        } else if (s.samples.isEmpty() || !validShape(s)) {
+            return db.fail("Invalid stroke or shape.");
+        }
+
+        const auto json = QJsonDocument(description).toJson(QJsonDocument::Compact);
+        available -= json.size() + s.samples.size() * sampleBytes;
+        if (available < 0 || json.size() > maxSettings)
+            return db.fail("Too much ink on one page.");
+        QByteArray data(s.samples.size() * sampleBytes, Qt::Uninitialized);
+        auto *out = data.data();
+        for (const auto &sample : s.samples) {
+            if (!valid(sample))
+                return db.fail("Invalid ink sample.");
+            for (double n : {sample.point.x(), sample.point.y(), sample.radius, sample.pressure}) {
+                qToLittleEndian(std::bit_cast<quint64>(n), out);
+                out += sizeof(double);
+            }
+        }
+        if (!stroke.run(id, it.key(), s.layer(), colorCode(s.color.rgba64()), s.pencil, json, data))
+            return false;
+    }
+
+    Query asset(db, "INSERT INTO assets VALUES(?,?,?) ON CONFLICT(page,id) DO UPDATE "
+                    "SET data=excluded.data WHERE data!=excluded.data");
+    for (auto it = assets.cbegin(); it != assets.cend(); ++it) {
+        if (it->isEmpty())
+            return db.fail("Missing image data.");
+        if (!asset.run(id, it.key(), *it))
+            return false;
+    }
+
+    return prune(db, id, page.strokes, "SELECT id FROM objects WHERE page=?", "DELETE FROM objects WHERE page=? AND id=?") &&
+           prune(db, id, assets, "SELECT id FROM assets WHERE page=?", "DELETE FROM assets WHERE page=? AND id=?") &&
+           Query(db, "UPDATE pages SET paper=?,width=?,height=?,reduction=?,flattened=?,"
+                     "object_count=?,asset_count=?,replay_offset=? WHERE page=?")
+               .run(paper, page.background.width(), page.background.height(), page.reduction, page.flattened,
+                    page.strokes.size(), assets.size(), replayOffset, id) &&
+           (sqlite3_changes(db.db) == 1 || db.fail("Cannot find the page to update."));
+}
+
+static bool readAssets(Database &db, qint64 id, int count, QMap<int, QByteArray> &assets)
+{
+    Query q(db, "SELECT id,data FROM assets WHERE page=?");
+    if (!q.start(id))
+        return false;
+    qsizetype remaining = maxPage, images = ObjectBudget{}.chars;
+    while (q.next()) {
+        const auto key = q.number(0);
+        if (key < Replay || key == 0 || key > maxId || assets.size() >= count || assets.contains(key))
+            return db.fail("Invalid image reference.");
+        auto data = q.bytes(1, key > 0 ? images : remaining);
+        if (data.isEmpty())
+            return db.fail("Missing or oversized image, replay or page metadata.");
+        (key > 0 ? images : remaining) -= data.size();
+        assets.insert(key, std::move(data));
+    }
+    return db.error.isEmpty() && (assets.size() == count || db.fail("Missing page assets."));
+}
+
+static bool readInk(Stroke &s, QByteArrayView data, ObjectBudget &budget)
+{
+    if (data.isEmpty() || data.size() % sampleBytes || s.isImage() || s.isText())
+        return false;
+    const auto number = [](const char *p) { return std::bit_cast<double>(qFromLittleEndian<quint64>(p)); };
+    s.samples.reserve(data.size() / sampleBytes);
+    for (auto *p = data.data(); p < data.end(); p += sampleBytes) {
+        Sample sample{{number(p), number(p + 8)}, number(p + 16), number(p + 24)};
+        if (!valid(sample) || (!s.samples.isEmpty() && s.samples.constLast().point == sample.point))
+            return false;
+        s.appendExact(sample.point, sample.radius, sample.pressure);
+    }
+    return validShape(s) && budget.take(s);
+}
+
+static bool readObjects(Database &db, qint64 id, int count, QMap<int, QByteArray> &assets, Page &page)
+{
+    Query q(db, "SELECT id,layer,color,pencil,description,samples FROM objects WHERE page=? ORDER BY id");
+    if (!q.start(id))
+        return false;
+    ObjectBudget budget;
+    qsizetype available = maxVectors;
+    while (q.next()) {
+        const auto key = q.number(0), layer = q.number(1), pencil = q.number(3);
+        const auto rgba = quint64(q.number(2));
+        if (key <= 0 || key > maxId || layer < 0 || layer > 2 || (pencil != 0 && pencil != 1) ||
+            page.strokes.size() >= count || page.strokes.contains(key))
+            return db.fail("Invalid object ID, layer or style.");
+        auto json = q.bytes(4, std::min<qsizetype>(maxSettings, available));
+        available -= json.size();
+        auto samples = q.bytes(5, available);
+        available -= samples.size();
+        const auto desc = QJsonDocument::fromJson(json);
+        if (!db.error.isEmpty() || !desc.isObject())
+            return db.fail("Invalid or oversized object data.");
+        Stroke s;
+        s.object = desc.object();
+        s.color = QColor::fromRgba64(rgba >> 48, rgba >> 32, rgba >> 16, rgba);
+        s.pencil = pencil;
+        if (layer == 1) {
+            if (!readInk(s, samples, budget))
+                return db.fail("Damaged ink samples or geometry.");
+        } else {
+            if (layer == 0)
+                s.object["data"] = QString::fromLatin1(assets.take(key));
+            if (!samples.isEmpty() || s.layer() != layer || !readObject(s, s.object, budget))
+                return db.fail("Damaged image or text object.");
+        }
+        page.strokes.insert(key, std::move(s));
+    }
+    return db.error.isEmpty() && ((page.strokes.size() == count && assets.isEmpty()) || db.fail("Broken object references."));
+}
+
+bool readContents(Database &db, qint64 id, Page &page)
+{
+    Query q(db, "SELECT paper,width,height,reduction,flattened,object_count,asset_count,replay_offset "
+                "FROM pages WHERE page=?");
+    if (!q.row(id))
+        return false;
+    const auto paper = QJsonDocument::fromJson(q.bytes(0, maxSettings));
+    const auto w = q.number(1), h = q.number(2), scale = q.number(3), flat = q.number(4);
+    const auto objects = q.number(5), count = q.number(6), offset = q.number(7);
+    if (!db.error.isEmpty() || !paper.isObject() || !validSize(w, h, scale) || (flat != 0 && flat != 1) ||
+        objects < 0 || objects > maxObjects || count < 0 || count > ObjectBudget{}.images + 3)
+        return db.fail("Invalid page dimensions, settings or object count.");
+    page.paper = paper.object();
+    page.reduction = scale;
+    page.flattened = flat;
+    QMap<int, QByteArray> assets;
+    if (!readAssets(db, id, count, assets))
+        return false;
+    page.metadata = assets.take(Metadata);
+    page.raster = assets.take(Raster);
+    const auto replay = assets.take(Replay);
+    if (offset < -1 || offset > page.metadata.size() || (offset == -1) != replay.isEmpty())
+        return db.fail("Invalid replay reference.");
+    if (!replay.isEmpty())
+        page.metadata.insert(offset, replay);
+    for (auto rest = QByteArrayView(page.metadata); !rest.isEmpty();) {
+        const auto pos = page.metadata.size() - rest.size();
+        const auto chunk = Png::nextChunk(rest);
+        if (chunk.isEmpty() || (chunk.sliced(4, 4) == "sINK") != (pos == offset) ||
+            (pos == offset && chunk.size() != replay.size()))
+            return db.fail("Corrupt replay or page metadata.");
+    }
+
+    const QSize size(w, h);
+    if (!page.raster.isEmpty()) {
+        const auto raster = Png::decode(page.raster);
+        if (raster.isNull())
+            return db.fail("Corrupt page background.");
+        if (raster.size() == size && (flat || !raster.hasAlphaChannel())) {
+            page.background = raster;
+        } else if (!flat) {
+            page.background = paperImage(page.paper, size * scale);
+            if (!page.background.isNull())
+                QPainter(&page.background).drawImage(0, 0, raster);
+        }
+    } else if (!flat) {
+        page.background = paperImage(page.paper, size * scale);
+    }
+    if (page.background.size() != size)
+        return db.fail("Missing or invalid paper background.");
+    return readObjects(db, id, objects, assets, page);
+}
+}

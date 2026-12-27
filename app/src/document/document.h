@@ -1,0 +1,31 @@
+#pragma once
+
+#include "page/page.h"
+
+namespace Document {
+struct File {
+    QString path;
+    QList<qint64> pages;
+    QList<QSize> sizes;
+    qint64 revision = 0;
+    QString id;
+    qint64 modified = 0;
+    qint64 size = 0;
+    QByteArray identity;
+    QJsonObject metadata;
+    bool salvageOnly = false;
+};
+
+QByteArray identity(const QString &path);
+bool open(File &file, const QString &path, QString &error);
+bool salvage(File &file, const QString &path, QString &error);
+bool create(File &file, const QString &path, const Page &page, QString &error);
+bool load(const File &file, int index, Page &page, QString &error);
+bool paper(const File &file, int index, QJsonObject &settings, QString &error);
+bool save(File &file, int index, const Page &page, QString &error);
+bool insert(File &file, int index, const Page &page, QString &error, qint64 restoreId = 0);
+bool remove(File &file, int index, QString &error);
+bool move(File &file, int from, int to, QString &error);
+bool arrange(File &file, QList<qint64> order, const QMap<qint64, Page> &insertions, QString &error);
+bool copy(const File &file, const QString &dest, QString &error);
+}
