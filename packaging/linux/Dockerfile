@@ -1,18 +1,20 @@
-FROM ubuntu:22.04 AS build
+FROM ubuntu:24.04 AS build
 ARG DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential cmake ninja-build libzip-dev zipcmp zipmerge ziptool libgif-dev zlib1g-dev \
+    g++-14 ninja-build libzip-dev zipcmp zipmerge ziptool libgif-dev zlib1g-dev \
     libgl1-mesa-dev libegl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-0 libfontconfig1 \
     libdbus-1-3 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 \
-    libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libx11-xcb1 libsm6 libglib2.0-0 \
+    libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libx11-xcb1 libsm6 libglib2.0-0t64 \
     libwayland-client0 libwayland-cursor0 libwayland-egl1 libwayland-server0 \
-    fonts-dejavu-core python3-pip ca-certificates curl file imagemagick desktop-file-utils \
+    fonts-dejavu-core python3-venv ca-certificates curl file imagemagick desktop-file-utils \
     && rm -rf /var/lib/apt/lists/*
-RUN pip install --no-cache-dir aqtinstall==3.3.0
+ENV PATH=/opt/tools/bin:${PATH} CXX=g++-14
+RUN python3 -m venv /opt/tools && pip install --no-cache-dir aqtinstall==3.3.0 cmake==4.5.1
 
-RUN aqt install-qt linux desktop 6.8.3 linux_gcc_64 -O /opt/Qt \
+ARG QT_VERSION=6.12.1
+RUN aqt install-qt linux desktop "$QT_VERSION" linux_gcc_64 -O /opt/Qt \
     --archives qtbase qtdeclarative qtsvg qtwayland icu
-ENV QT_ROOT=/opt/Qt/6.8.3/gcc_64 LANG=C.UTF-8
+ENV QT_ROOT=/opt/Qt/${QT_VERSION}/gcc_64 LANG=C.UTF-8
 ENV PATH=${QT_ROOT}/bin:${PATH} CMAKE_PREFIX_PATH=${QT_ROOT} LD_LIBRARY_PATH=${QT_ROOT}/lib
 
 WORKDIR /src
@@ -34,15 +36,15 @@ RUN curl -fL --retry 3 https://github.com/linuxdeploy/linuxdeploy/releases/downl
     && chmod +x /usr/local/bin/linuxdeploy*
 COPY packaging/linux/folio.desktop LICENSE ./
 RUN mkdir -p /dist /AppDir/usr/share/doc/folio \
-    && cp LICENSE ICU-LICENSE app/resources/nunito/OFL.txt "$QT_ROOT"/sbom/*-6.8.3.spdx /usr/share/common-licenses/*GPL-3 /AppDir/usr/share/doc/folio/ \
+    && cp LICENSE ICU-LICENSE app/resources/nunito/OFL.txt "$QT_ROOT"/sbom/*-"$QT_VERSION".spdx /usr/share/common-licenses/*GPL-3 /AppDir/usr/share/doc/folio/ \
     && convert app/resources/folio.png -resize 256x256 folio.png \
     && version=$(/AppDir/usr/bin/folio --version) \
     && APPIMAGE_EXTRACT_AND_RUN=1 EXTRA_QT_MODULES=waylandcompositor QML_SOURCES_PATHS=/src/app/qml \
-       EXTRA_PLATFORM_PLUGINS="libqoffscreen.so;libqwayland-egl.so;libqwayland-generic.so" \
+       EXTRA_PLATFORM_PLUGINS="libqoffscreen.so;libqwayland.so" \
        LDAI_RUNTIME_FILE=/tmp/runtime LDAI_OUTPUT="/dist/Folio-${version#Folio }-x86_64.AppImage" \
        linuxdeploy --appdir /AppDir -d folio.desktop -i folio.png --plugin qt --output appimage
 
-FROM ubuntu:22.04 AS verify
+FROM ubuntu:24.04 AS verify
 # Use the desktop's OpenGL dispatcher so it matches the installed graphics driver.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libgl1 libegl1 libopengl0 libfontconfig1 libxkbcommon0 libdbus-1-3 fonts-dejavu-core

@@ -5,12 +5,18 @@ library management, paper templates, replay and export on Linux, Windows and mac
 
 ## Build and run
 
-Use a C++20 compiler, CMake 3.21 or newer and Qt 6.5 or newer with Quick,
+Use CMake 4.3 or newer, a compiler with C++26 mode and Qt 6.12.1 or newer with Quick,
 Quick Controls 2, Quick Shapes, Quick Dialogs, Concurrent and Qt Test.
 Install the zlib, libzip and giflib (5.1 or newer) development packages and
 Qt's JPEG and GIF image plugins. Qt PDF enables extra export tests that
 render the finished document. The commands below run from the
 repository root. Use a Qt installation that includes its QML runtime modules.
+
+CMake selects C++26 on GCC 14+, Clang 17+ and Apple Clang 16+. For MSVC,
+use the latest Visual Studio toolset with `/std:c++latest`. Compiler support
+for individual C++26 library features varies between platforms.
+The [Qt 6.12 platform requirements](https://doc.qt.io/qt-6/supported-platforms.html)
+include Xcode 16 or later and macOS 14.4 or later for Mac builds.
 
 ```sh
 cmake -S app -B out/app -DCMAKE_BUILD_TYPE=Release

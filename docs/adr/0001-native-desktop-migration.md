@@ -1,6 +1,6 @@
 # Desktop targets
 
-Folio uses the same C++20 application for Linux, Windows and macOS.
+Folio uses the same C++ application for Linux, Windows and macOS.
 Each platform builds and tests the same writing surface, controls and file handlers.
 
 The first reference setup is a GAOMON GM156 HD with OpenTabletDriver on Linux

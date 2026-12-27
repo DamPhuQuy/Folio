@@ -27,19 +27,20 @@ On an x86-64 machine with Docker BuildKit, run this from the repository root.
 docker build -f packaging/linux/Dockerfile --output type=local,dest=out/dist .
 ```
 
-The build runs CTest, bundles Qt with Folio and runs `--smoke-test` in a
-separate Ubuntu 22.04 image without Qt. The AppImage and SHA-256 checksum
+The build uses GCC 14 and CMake 4.5.1 on Ubuntu 24.04. It runs CTest,
+bundles Qt with Folio and runs `--smoke-test` in a separate Ubuntu 24.04
+image without Qt. The AppImage and SHA-256 checksum
 land in `out/dist/`. Run the AppImage with `--version` to check its version
 without starting the GUI.
 
-The AppImage dynamically links Qt 6.8.3. Its [source archives](https://download.qt.io/archive/qt/6.8/6.8.3/submodules/)
+The AppImage dynamically links Qt 6.12.1. Its [source archives](https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/)
 cover qtbase, qtdeclarative, qtsvg and qtwayland. To inspect the bundled
 licenses and Qt component lists, use `--appimage-extract` and open
 `squashfs-root/usr/share/doc/folio/`.
 
 ## Windows and macOS
 
-The workflow builds with Qt 6.8.3 and uses vcpkg for libzip, giflib and
+The workflow builds with Qt 6.12.1 and uses vcpkg for libzip, giflib and
 zlib. The [packaging script](../packaging/desktop.sh) stages Folio with
 its Qt dependencies. The Windows job extracts the portable ZIP and runs
 the startup check with the Qt SDK removed from the search path. Each Mac

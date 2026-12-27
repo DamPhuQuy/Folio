@@ -41,8 +41,9 @@ to build it locally.
 
 Install these dependencies to build Folio and run its tests.
 
-- CMake 3.21+ and a C++20 compiler
-- Qt 6.5+ with Quick, Quick Controls 2, Quick Dialogs, Quick Shapes,
+- CMake 4.3+ and a compiler with C++26 mode (GCC 14+, Clang 17+,
+  Apple Clang 16+ or MSVC with `/std:c++latest`)
+- Qt 6.12.1+ with Quick, Quick Controls 2, Quick Dialogs, Quick Shapes,
   Concurrent, Test and the GIF and JPEG image plugins
 - Development packages for zlib, libzip and giflib 5.1+
 
