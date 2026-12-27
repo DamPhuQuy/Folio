@@ -12,10 +12,16 @@ void WritingSheet::setupAutosave()
     continuous.setSingleShot(true);
     connect(this, &Canvas::pageLoaded, this, [this] {
         changedInk.reset();
-        if (standalone() && !sheet().renumbered)
+        if (standalone())
             changedInk.emplace();
     });
-    connect(this, &Canvas::editApplied, this, [this](const auto &, const QMap<int, Stroke> &after) {
+    connect(this, &Canvas::editApplied, this, [this](const auto &before, const QMap<int, Stroke> &after) {
+        // First edit inside an older packed run commits the new IDs and all affected rows together.
+        const int last = sheet().packedCount * Page::idStride;
+        if (last && ((!before.empty() && before.firstKey() <= last) || (!after.empty() && after.firstKey() <= last))) {
+            useSpacedIds();
+            changedInk.reset();
+        }
         // Deletions are reconciled against all surviving IDs in the same transaction.
         if (changedInk)
             for (auto it = after.cbegin(); it != after.cend(); ++it)
@@ -68,6 +74,8 @@ void WritingSheet::startSave()
                                                     previous = session().recovery]() mutable {
             Write result;
             QString &error = result.error;
+            // Appending ink must not rewrite thousands of imported strokes on the way to the next page.
+            page.restorePackedIds();
             const bool ok = file.path.isEmpty()
                 ? Document::create(file, draftPath("Draft"), page, error)
                 : Document::save(file, index, page, error, ink ? &*ink : nullptr);

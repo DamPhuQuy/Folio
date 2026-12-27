@@ -67,12 +67,20 @@ void Canvas::loadPage(Page page, bool storedIds)
         setGuide(NoGuide, {});
     delete std::exchange(laser, nullptr);
     history = {};
-    if (page.strokes.size() >= cacheThreshold) {
-        // Older conversions used 1..N. Never change IDs referenced by session history.
-        const bool packed = page.strokes.firstKey() == 1 && page.strokes.lastKey() == page.strokes.size();
-        if (!storedIds || (packed && !hasStrokeHistory())) {
-            page.spaceStrokeIds();
-            page.renumbered = storedIds;
+    if (page.strokes.size() >= cacheThreshold && !storedIds) {
+        page.spaceStrokeIds(page.strokes.size());
+    } else if (storedIds && page.strokes.size() >= cacheThreshold && page.strokes.firstKey() == 1) {
+        // Old conversions can have a packed prefix followed by newly appended, already spaced strokes.
+        auto it = page.strokes.cbegin();
+        int count = 0;
+        while (it != page.strokes.cend() && it.key() == count + 1) {
+            ++it;
+            ++count;
+        }
+        if (count >= cacheThreshold && (it == page.strokes.cend() || it.key() > count * idStride) &&
+            !hasStrokeHistory(count * idStride)) {
+            page.spaceStrokeIds(count);
+            page.packedCount = count;
         }
     }
     current = std::move(page);

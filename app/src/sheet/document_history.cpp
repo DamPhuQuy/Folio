@@ -54,12 +54,14 @@ bool WritingSheet::canRedo() const
     return standalone() ? !readOnly() && !session().future.empty() : Canvas::canRedo();
 }
 
-bool WritingSheet::hasStrokeHistory() const
+bool WritingSheet::hasStrokeHistory(int through) const
 {
     const auto page = file().pages.value(number);
     for (const auto *stack : {&session().past, &session().future})
         for (const auto &change : *stack)
-            if (change.page == page && change.before.isEmpty())
+            if (change.page == page && change.before.isEmpty() &&
+                ((!change.edit.before.empty() && change.edit.before.firstKey() <= through) ||
+                 (!change.edit.after.empty() && change.edit.after.firstKey() <= through)))
                 return true;
     return false;
 }

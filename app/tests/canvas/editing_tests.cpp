@@ -150,7 +150,7 @@ private slots:
                     loaded.strokes.insert(loaded.strokes.size() + 1, stroke);
                 s.canvas.loadPage(std::move(loaded), pass == 2);
             }
-            QCOMPARE(s.canvas.sheet().renumbered, pass == 2);
+            QCOMPARE(s.canvas.sheet().packedCount, pass == 2 ? 151 : 0);
             s.stroke({95, 40}, {95, 90});
             QCOMPARE(s.canvas.sheet().strokes.size(), 152);
             QCOMPARE(replay.recording().frames.constLast().changed.size(), 2);

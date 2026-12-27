@@ -91,7 +91,8 @@ protected:
     void finishStroke();
     Presets presets;
     virtual bool editable() const { return true; }
-    virtual bool hasStrokeHistory() const { return false; }
+    virtual bool hasStrokeHistory(int) const { return false; }
+    void useSpacedIds() { current.packedCount = 0; }
     virtual QString record(const PageEdit &edit) { history.commit(edit); return {}; }
     void replayEdit(const PageEdit &edit, bool reverse);
     void itemChange(ItemChange change, const ItemChangeData &data) override;

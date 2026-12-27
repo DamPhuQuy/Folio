@@ -315,6 +315,8 @@ bool WritingSheet::saveAs(const QUrl &destination, bool onlyPage)
     tab.draft = false;
     tab.recovery = {};
     takeLock(tab);
+    if (fresh || changed)
+        useSpacedIds();
     changed = false;
     continuous.stop();
     idle.stop();

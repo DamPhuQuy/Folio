@@ -135,7 +135,7 @@ private slots:
         cut();
         QCOMPARE(ink.sheet().strokes.lastKey(), 128);
         QVERIFY(ink.goTo(1));
-        QVERIFY(ink.sheet().renumbered);
+        QCOMPARE(ink.sheet().packedCount, 128);
         ink.undo();
         QCOMPARE(ink.pageIndex(), 0);
         QCOMPARE(ink.sheet().strokes.size(), 127);
@@ -152,6 +152,49 @@ private slots:
         QCOMPARE(ink.sheet().strokes[127 * Page::idStride].bounds, page.strokes[127].bounds);
         ink.redo();
         QCOMPARE(ink.sheet().strokes.size(), 129);
+    }
+
+    void appendingToPackedInkKeepsExistingRowsUntilACut()
+    {
+        auto page = blankPage({{"size", "a8"}});
+        page.strokes[1].appendExact({32, 42}, 1);
+        page.strokes[1].appendExact({176, 42}, 1);
+        for (int id = 2; id <= 128; ++id)
+            page.strokes[id].appendExact({28, 100}, 1);
+        Document::File file;
+        QString error;
+        QVERIFY(Document::create(file, path("append").toLocalFile(), page, error));
+        QVERIFY(Document::insert(file, 1, blankPage({{"size", "a8"}}), error));
+        QQuickWindow window;
+        WritingSheet ink(window.contentItem());
+        window.resize(440, 420);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QVERIFY(ink.openDocument(file.path));
+        QTest::mouseClick(&window, Qt::LeftButton, {}, {80, 145});
+        QVERIFY(ink.goTo(1));
+        Page disk;
+        QVERIFY(Document::load(ink.file(), 0, disk, error));
+        QCOMPARE(disk.strokes.size(), 129);
+        QCOMPARE(disk.strokes.firstKey(), 1);
+        QVERIFY(disk.strokes.contains(128));
+        QCOMPARE(disk.strokes.lastKey(), 129 * Page::idStride);
+        ink.undo();
+        QCOMPARE(ink.pageIndex(), 0);
+        QCOMPARE(ink.sheet().packedCount, 128);
+        QCOMPARE(ink.sheet().strokes.size(), 128);
+        ink.redo();
+        ink.setTool(Canvas::Eraser);
+        QVERIFY(ink.setProperty("segmentEraser", true));
+        QTest::mouseClick(&window, Qt::LeftButton, {}, {100, 42});
+        QCOMPARE(ink.sheet().packedCount, 0);
+        QVERIFY(ink.goTo(1));
+        QVERIFY(Document::load(ink.file(), 0, disk, error));
+        QCOMPARE(disk.strokes.size(), 130);
+        QCOMPARE(disk.strokes.firstKey(), Page::idStride);
+        ink.undo();
+        QCOMPARE(ink.sheet().strokes.size(), 129);
+        QCOMPARE(ink.sheet().strokes.first().bounds, page.strokes.first().bounds);
     }
 
     void continuousInputNeverPersistsHalfAStroke()
