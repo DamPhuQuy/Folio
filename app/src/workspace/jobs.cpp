@@ -30,6 +30,7 @@ Workspace::Workspace(QObject *parent) : QObject(parent), settings("Folio", QCore
 
 Workspace::~Workspace()
 {
+    scanStop.request_stop();
     cancellation.request_stop();
     jobs.waitForDone();
 }

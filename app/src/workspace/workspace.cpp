@@ -22,7 +22,7 @@ struct Tree {
 };
 
 Tree list(const QStringList &pins, const QStringList &recent, const QStringList &drafts,
-          const QStringList &favorites, const QStringList &expanded, const QString &query)
+          const QStringList &favorites, const QStringList &expanded, const QString &query, std::stop_token stop)
 {
     Tree tree;
     QSet<QString> found;
@@ -31,6 +31,8 @@ Tree list(const QStringList &pins, const QStringList &recent, const QStringList 
             tree.rows.append(QVariantMap{{"heading", name}});
     };
     auto item = [&](const QString &path, int depth, bool folder = false) {
+        if (stop.stop_requested())
+            return;
         const QFileInfo info(path);
         const auto id = folder ? QByteArray{} : Document::identity(path);
         if (!id.isEmpty())
@@ -62,6 +64,8 @@ Tree list(const QStringList &pins, const QStringList &recent, const QStringList 
     for (auto it = pins.crbegin(); it != pins.crend(); ++it)
         stack.append({*it, 0});
     while (!stack.isEmpty()) {
+        if (stop.stop_requested())
+            return {};
         const auto [path, depth] = stack.takeLast();
         if (!QFileInfo(path).isDir() && depth != 0) {
             if (document(path))
@@ -74,9 +78,12 @@ Tree list(const QStringList &pins, const QStringList &recent, const QStringList 
         tree.watch << path;
         const auto children = QDir(path).entryInfoList(
             QDir::AllEntries | QDir::NoDotAndDotDot | QDir::NoSymLinks, QDir::Name | QDir::IgnoreCase | QDir::DirsFirst);
-        for (auto it = children.crbegin(); it != children.crend(); ++it)
+        for (auto it = children.crbegin(); it != children.crend(); ++it) {
+            if (stop.stop_requested())
+                return {};
             if (!it->isJunction() && (it->isDir() || document(it->fileName())))
                 stack.append({it->filePath(), depth + 1});
+        }
     }
     tree.watch.removeDuplicates();
     return tree;
@@ -141,12 +148,15 @@ void Workspace::refresh()
     if (!browsing)
         return;
     if (scanning) {
+        scanStop.request_stop();
         rescan = true;
         return;
     }
     scanning = true;
-    QtConcurrent::run(list, pins, recent, drafts, favorites, expanded, query).then(this, [this](Tree tree) {
-        if (!rescan) {
+    scanStop = {};
+    auto scan = QtConcurrent::run(list, pins, recent, drafts, favorites, expanded, query, scanStop.get_token());
+    scan.then(this, [this](Tree tree) {
+        if (!scanStop.stop_requested()) {
             rows = std::move(tree.rows);
             const auto old = watcher.directories();
             if (!old.isEmpty())
@@ -174,6 +184,20 @@ void Workspace::browse(const QString &search)
     browsing = true;
     query = search.trimmed();
     refresh();
+}
+
+void Workspace::stopBrowsing()
+{
+    browsing = rescan = false;
+    scanStop.request_stop();
+    const auto folders = watcher.directories();
+    if (!folders.isEmpty())
+        watcher.removePaths(folders);
+    query.clear();
+    if (!rows.isEmpty()) {
+        rows.clear();
+        emit entriesChanged();
+    }
 }
 
 void Workspace::expand(const QString &path)

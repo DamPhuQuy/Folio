@@ -27,13 +27,17 @@ Item {
     anchors.bottom: parent.bottom
     width: shown ? panel.width : 0
     z: 15
+    onVisibleChanged: if (!visible && shown) dismiss()
 
     function dismiss() {
+        delay.stop()
         shown = false
         selected = []
+        workspace.stopBrowsing()
         dismissed()
     }
     function show(onlyDrafts) {
+        delay.stop()
         draftsOnly = onlyDrafts
         find.clear()
         workspace.browse("")

@@ -276,7 +276,9 @@ private slots:
         auto *explorer = window->findChild<QObject *>("explorer");
         auto *panel = window->findChild<QQuickItem *>("explorerPanel");
         auto *settingsDialog = window->findChild<QObject *>("backupDialog");
-        QVERIFY(explorer && panel && settingsDialog);
+        auto *workspace = window->findChild<Workspace *>("workspace");
+        auto *search = window->findChild<QQuickItem *>("explorerSearch");
+        QVERIFY(explorer && panel && settingsDialog && workspace && search);
         window->resize(750, 480);
         QTest::keyClick(window, Qt::Key_B, Qt::ControlModifier);
         QTRY_VERIFY(panel->isVisible());
@@ -284,12 +286,45 @@ private slots:
         QVERIFY(explorer->setProperty("pinned", true));
         QVERIFY(explorer->property("inset").toReal() >= 264);
         QVERIFY(!explorer->property("blockingInput").toBool());
+        QTRY_VERIFY(!workspace->entries().isEmpty());
+        QTest::keyClick(window, Qt::Key_X);
+        QVERIFY(!search->property("text").toString().isEmpty());
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!panel->isVisible());
+        QVERIFY(workspace->entries().isEmpty());
+        QSignalSpy changes(workspace, &Workspace::entriesChanged);
+        QVERIFY(!changes.wait(250)); // Esc was pressed before the 120 ms search delay.
         QVERIFY(QMetaObject::invokeMethod(explorer, "settings"));
         QTRY_VERIFY(settingsDialog->property("visible").toBool());
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!settingsDialog->property("visible").toBool());
+    }
+
+    void stopSearchKeepsCurrentFileWatch()
+    {
+        QTemporaryDir tmp;
+        Workspace workspace;
+        const auto root = QFileInfo(tmp.path()).canonicalFilePath();
+        workspace.pin(QUrl::fromLocalFile(root));
+        const auto path = workspace.create(root, "Original", false);
+        QVERIFY(!path.isEmpty());
+        QVERIFY(workspace.setProperty("current", path));
+        workspace.browse("Original.folio");
+        QTRY_COMPARE(workspace.entries().size(), 1);
+        workspace.browse("");
+        workspace.stopBrowsing();
+        QSignalSpy changes(&workspace, &Workspace::entriesChanged);
+        QSignalSpy moved(&workspace, &Workspace::moved);
+        const auto target = root + "/Moved.folio";
+        QVERIFY(QFile::rename(path, target));
+        QTRY_COMPARE(moved.size(), 1);
+        QCOMPARE(moved.first().at(1).toString(), target);
+        QVERIFY(workspace.entries().isEmpty());
+        QVERIFY(changes.isEmpty());
+        workspace.browse("Moved.folio");
+        QTRY_COMPARE(workspace.entries().size(), 1);
+        QCOMPARE(workspace.entries().first().toMap()["path"].toString(), target);
+        workspace.unpin(root);
     }
 
     void explorer()

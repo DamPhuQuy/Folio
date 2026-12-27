@@ -32,6 +32,7 @@ public:
     Q_INVOKABLE void recordOpen(const QString &path);
     Q_INVOKABLE void recordSave(const QString &path);
     Q_INVOKABLE void browse(const QString &query);
+    Q_INVOKABLE void stopBrowsing();
     Q_INVOKABLE void expand(const QString &path);
     Q_INVOKABLE void pin(const QUrl &url);
     Q_INVOKABLE void unpin(const QString &path);
@@ -88,5 +89,6 @@ private:
     QHash<QString, QByteArray> identities;
     QHash<QString, QDateTime> pending;
     bool converting = false, backingUp = false, browsing = false, scanning = false, rescan = false;
+    std::stop_source scanStop{std::nostopstate};
     std::stop_source cancellation;
 };
