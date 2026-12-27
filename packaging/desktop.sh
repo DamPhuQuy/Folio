@@ -9,7 +9,7 @@ version=$(sed -n 's/^CMAKE_PROJECT_VERSION:STATIC=//p' out/app/CMakeCache.txt | 
 name="Folio-$version-$PLATFORM"
 mkdir -p out/dist out/check out/stage/licenses
 cp LICENSE app/resources/nunito/OFL.txt out/stage/licenses/
-for port in libzip giflib zlib; do
+for port in libzip giflib zlib sqlite3; do
     cp "$vcpkg_root/installed/$TRIPLET/share/$port/copyright" "out/stage/licenses/$port-LICENSE"
 done
 for license in GPL-3.0-only.txt LGPL-3.0-only.txt; do
