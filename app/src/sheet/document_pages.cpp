@@ -245,13 +245,14 @@ bool WritingSheet::transferPages(const QList<int> &pages, const QString &path)
     return true;
 }
 
-
 bool WritingSheet::eventFilter(QObject *watched, QEvent *event)
 {
     if ((event->type() == QEvent::TabletPress || event->type() == QEvent::MouseButtonPress) &&
-        standalone() && isEnabled() && isVisible() && pageCount() > 1 && !writing()) {
+        standalone() && isEnabled() && isVisible() && !writing()) {
         const auto point = static_cast<QSinglePointEvent *>(event)->position();
-        if (!contains(mapFromScene(point)))
+        if (inputExclusion && inputExclusion->isVisible() && inputExclusion->contains(inputExclusion->mapFromScene(point)))
+            return false;
+        if (pageCount() > 1 && !contains(mapFromScene(point)))
             emit outsidePress(point);
     }
     return Canvas::eventFilter(watched, event);

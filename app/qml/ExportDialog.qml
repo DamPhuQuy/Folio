@@ -9,6 +9,7 @@ Item {
     id: root
     anchors.fill: parent
     required property WritingSheet ink
+    readonly property alias progressItem: progress
     readonly property bool running: exporter.running
     readonly property bool merged: merge.visible && merge.checked
     property bool batch
@@ -27,7 +28,7 @@ Item {
             showProgress()
             return
         }
-        progress.close()
+        progress.visible = false
         configuring = true
         clean = editable
         batch = paths.length > 0
@@ -49,7 +50,7 @@ Item {
     }
 
     function shareCopy() { choose([], [], true) }
-    function showProgress() { progress.open() }
+    function showProgress() { progress.visible = true }
     function refresh() {
         if (configuring || !dialog.visible || running) return
         plan = exporter.plan(scope.custom ? 3 : scope.currentIndex, range.text, clean ? "folio" : formats[format.currentIndex],
@@ -286,14 +287,14 @@ Item {
         }
     }
 
-    Popup {
+    // Modal overlays suspend the pen. Keep progress in the window's normal item tree.
+    Pane {
         id: progress
         objectName: "exportProgress"
-        parent: Overlay.overlay
+        visible: false
         x: parent.width - width - 16
         y: parent.height - height - 16
         width: 460
-        closePolicy: Popup.NoAutoClose
         background: Rectangle { color: dialog.palette.window; radius: 8; border.color: dialog.palette.mid }
         contentItem: ColumnLayout {
             ProgressBar { Layout.fillWidth: true; visible: root.running; value: exporter.progress }
@@ -309,7 +310,7 @@ Item {
                 ActionButton {
                     visible: !root.running
                     text: "Dismiss"
-                    onClicked: { progress.close(); exporter.clear() }
+                    onClicked: { progress.visible = false; exporter.clear() }
                 }
             }
         }

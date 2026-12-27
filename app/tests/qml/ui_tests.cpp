@@ -45,7 +45,9 @@ private slots:
         QTRY_VERIFY(!ink->isEnabled());
         QTest::keyClick(window, Qt::Key_E);
         QCOMPARE(ink->tool(), 2);
-        QTest::keyClick(window, Qt::Key_Escape);
+        auto *saveDialog = window->findChild<QObject *>("saveDocumentDialog");
+        QVERIFY(saveDialog && saveDialog->property("visible").toBool());
+        QVERIFY(QMetaObject::invokeMethod(saveDialog, "reject"));
         QTRY_VERIFY(ink->isEnabled());
         auto *menu = window->findChild<QQuickItem *>("libraryButton");
         QVERIFY(menu);
@@ -54,6 +56,88 @@ private slots:
         QTRY_VERIFY(!ink->isEnabled());
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(ink->isEnabled());
+    }
+
+    void standaloneWindowAndContinuousPages()
+    {
+        QQmlApplicationEngine engine;
+        engine.loadFromModule("Folio", "Main");
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window && QTest::qWaitForWindowActive(window));
+        auto *ink = window->findChild<WritingSheet *>("ink");
+        auto *view = window->findChild<QQuickItem *>("pageView");
+        auto *tabs = window->findChild<QQuickItem *>("tabs");
+        auto *panel = window->findChild<QObject *>("pagesPanel");
+        QVERIFY(ink && view && tabs && panel && !tabs->isVisible());
+        auto rect = [&](const char *name) {
+            auto *item = window->findChild<QQuickItem *>(name);
+            return item && item->isVisible() ? item->mapRectToScene(item->boundingRect()) : QRectF{};
+        };
+        for (int width : {750, 1000, 1080, 1180}) {
+            window->resize(width, 480);
+            QTRY_VERIFY(rect("exportButton").right() <= width && rect("exportButton").right() > width - 32);
+            qreal right = 0;
+            for (auto *name : {"libraryButton", "documentMenu", "calligraphy", "pen", "highlighter",
+                               "eraser", "selectInk", "guidesButton", "insertButton", "colorButton",
+                               "undo", "redo", "replayButton", "saveButton", "exportButton"}) {
+                const auto box = rect(name);
+                QVERIFY2(box.width() >= 30 && box.height() >= 30 && box.left() >= right, name);
+                right = box.right();
+            }
+            if (qEnvironmentVariableIsSet("FOLIO_SCREENSHOTS"))
+                window->grabWindow().save(qEnvironmentVariable("FOLIO_SCREENSHOTS") + "/" + QString::number(width) + ".png");
+        }
+        window->resize(1180, 800);
+        QTest::keyClick(window, Qt::Key_N, Qt::ControlModifier);
+        QTRY_VERIFY(tabs->isVisible());
+        QCOMPARE(ink->tabIndex(), 1);
+        QTest::keyClick(window, Qt::Key_Tab, Qt::ControlModifier);
+        QTRY_COMPARE(ink->tabIndex(), 0);
+        QTest::keyClick(window, Qt::Key_W, Qt::ControlModifier);
+        QTRY_VERIFY(!tabs->isVisible());
+        QVERIFY(ink->setPaper({{"size", "a8"}, {"orientation", "portrait"}}, {}).isEmpty());
+        QVERIFY2(ink->addPage(), qPrintable(ink->error()));
+        QVERIFY(ink->goTo(0));
+        QTRY_COMPARE(view->property("contentY").toReal(), 0.);
+        const auto next = view->mapToScene({view->width() / 2, ink->height() * ink->scale() + 80}).toPoint();
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, next);
+        QCOMPARE(ink->pageIndex(), 1);
+        QCOMPARE(ink->sheet().strokes.size(), 1);
+        QVERIFY(QLineF(ink->mapToScene(ink->sheet().strokes.first().samples.first().point), next).length() < 2);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, rect("pageActions").center().toPoint());
+        QTRY_VERIFY(panel->property("visible").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!panel->property("visible").toBool());
+        const auto path = ink->filePath();
+        QVERIFY(window->close());
+        WritingSheet restored;
+        QVERIFY(restored.openDocument(path));
+        QCOMPARE(restored.pageIndex(), 1);
+        QCOMPARE(restored.sheet().strokes.size(), 1);
+    }
+
+    void exportProgressDoesNotSuspendThePen()
+    {
+        QTemporaryDir tmp;
+        QQmlApplicationEngine engine;
+        engine.loadFromModule("Folio", "Main");
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0));
+        QVERIFY(window && QTest::qWaitForWindowActive(window));
+        auto *ink = window->findChild<WritingSheet *>("ink");
+        auto *button = window->findChild<QQuickItem *>("confirmExport");
+        auto *panel = window->findChild<QQuickItem *>("exportProgress");
+        QVERIFY(ink && button && panel);
+        QTest::keyClick(window, Qt::Key_E, Qt::ControlModifier);
+        QTRY_VERIFY(button->isVisible() && button->isEnabled());
+        QVERIFY(panel->parentItem()->setProperty("folder", QUrl::fromLocalFile(tmp.path())));
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          button->mapToScene(button->boundingRect().center()).toPoint());
+        QTRY_VERIFY(panel->isVisible() && ink->isEnabled());
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, ink->mapToScene({45, 60}).toPoint());
+        QCOMPARE(ink->sheet().strokes.size(), 1);
+        QTRY_VERIFY(!ink->modified());
+        QTRY_VERIFY(!QDir(tmp.path()).entryList({"*.pdf", "*.jpg", "*.png"}, QDir::Files).isEmpty());
     }
 
     void workspaceControlsStayReachable()
@@ -355,12 +439,7 @@ private slots:
         QTRY_VERIFY(replay->isVisible());
         auto *store = window->findChild<QQuickItem *>("storeReplay");
         auto *confirm = window->findChild<QObject *>("confirmReplay");
-        QVERIFY(store && confirm && !store->isEnabled());
-        QTest::keyClick(window, Qt::Key_Escape);
-        QTRY_VERIFY(ink->isEnabled());
-        QTemporaryDir tmp;
-        QVERIFY(ink->createLibrary(QUrl::fromLocalFile(tmp.path()), "Demo"));
-        click(play);
+        QVERIFY(store && confirm && ink->draft());
         QTRY_VERIFY(store->isVisible() && store->isEnabled());
         click(store);
         QTRY_VERIFY(confirm->property("visible").toBool());
@@ -368,6 +447,11 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(confirm, "accept"));
         QTRY_VERIFY(ink->isEnabled());
         QVERIFY2(replay->property("hasOriginal").toBool(), qPrintable(ink->error()));
+        QTemporaryDir tmp;
+        QVERIFY(ink->saveAs(QUrl::fromLocalFile(tmp.filePath("Replay.folio"))));
+        QVERIFY(ink->newDocument());
+        QVERIFY(ink->activateTab(0));
+        QVERIFY(replay->property("hasOriginal").toBool());
     }
 
     void writingSurvivesAutosaveAndPageChanges()
@@ -389,9 +473,9 @@ private slots:
             QVERIFY(ink->modified());
             QVERIFY(!ink->openLibrary(QUrl::fromLocalFile(tmp.path())));
             QCOMPARE(ink->sheet().strokes.size(), 1);
-            QVERIFY(!window->close());
-            QTest::keyClick(window, Qt::Key_Escape);
-            QTRY_VERIFY(ink->isEnabled());
+            QVERIFY(!ink->filePath().isEmpty());
+            QVERIFY(QFileInfo::exists(ink->filePath()));
+            QVERIFY(ink->draft());
             QVERIFY2(ink->createLibrary(QUrl::fromLocalFile(tmp.path()), "Tập viết"), qPrintable(ink->error()));
             root = QUrl::fromLocalFile(ink->folder());
             QVERIFY(!ink->modified());
