@@ -265,15 +265,22 @@ bool paper(const File &file, int index, QJsonObject &settings, QString &error)
 static bool edit(File &file, QString &error, auto change)
 {
     auto next = file;
+    const auto moved = QStringLiteral("The document moved or disappeared while saving. Save your changes to a new file.");
     {
         Database db(error);
-        if (!db.begin(file, true) || !change(db, next) || !error.isEmpty() ||
-            !db.exec("UPDATE document SET revision=revision+1 WHERE singleton=1") ||
-            !db.exec("COMMIT"))
+        if (!db.begin(file, true) || !change(db, next) || !error.isEmpty())
+            return false;
+        if (identity(file.path) != file.identity)
+            return db.fail(moved);
+        if (!db.exec("UPDATE document SET revision=revision+1 WHERE singleton=1") || !db.exec("COMMIT"))
             return false;
     }
     ++next.revision;
     stamp(next);
+    if (next.identity != file.identity) {
+        error = moved;
+        return false;
+    }
     file = std::move(next);
     return true;
 }

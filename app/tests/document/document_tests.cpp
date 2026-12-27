@@ -55,6 +55,7 @@ bool execute(const QString &path, const char *sql)
 // Install hooks only in the test process. SQLite calls these on the real storage connections.
 int objects = 0, assets = 0;
 const char *simulate = nullptr;
+QString moveDuringSave;
 
 int observe(sqlite3 *db, char **, const sqlite3_api_routines *)
 {
@@ -63,6 +64,8 @@ int observe(sqlite3 *db, char **, const sqlite3_api_routines *)
     sqlite3_update_hook(db, [](void *, int, const char *, const char *table, sqlite3_int64) {
         objects += QByteArrayView(table) == "objects";
         assets += QByteArrayView(table) == "assets";
+        if (!moveDuringSave.isEmpty() && QByteArrayView(table) == "objects")
+            QFile::rename(moveDuringSave, moveDuringSave + ".moved");
     }, nullptr);
     if (qEnvironmentVariable("FOLIO_TEST_KILL") == "during") {
         sqlite3_exec(db, "PRAGMA cache_size=4", nullptr, nullptr, nullptr);
@@ -231,6 +234,27 @@ private slots:
         }
         QVERIFY2(save(file, 0, changed, error), qPrintable(error));
     }
+
+#ifdef Q_OS_UNIX
+    void movedWhileSaving()
+    {
+        QTemporaryDir dir;
+        QString error;
+        File file;
+        auto page = fixture();
+        const auto path = dir.filePath("active.folio");
+        QVERIFY2(create(file, path, page, error), qPrintable(error));
+        QScopedValueRollback guard(moveDuringSave, path);
+        page.strokes[8].appendExact({100, 100}, 2);
+        QVERIFY(!save(file, 0, page, error));
+        QVERIFY(!error.isEmpty());
+        QVERIFY(!QFileInfo::exists(path));
+        QVERIFY2(Document::open(file, path + ".moved", error), qPrintable(error));
+        QCOMPARE(file.revision, 1);
+        QVERIFY2(load(file, 0, page, error), qPrintable(error));
+        QCOMPARE(page.strokes[8].samples.size(), 2);
+    }
+#endif
 
     void damagedPageAndVersion()
     {
