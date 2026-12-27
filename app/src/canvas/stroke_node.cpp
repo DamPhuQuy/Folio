@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstring>
 #include <numbers>
 #include <utility>
 #include <vector>
@@ -85,6 +86,18 @@ class Highlight : public QSGNode {
     QRectF previousTip;
     qsizetype settled = 0;
 
+    static bool matches(const QImage &pixels, QPoint offset, const QImage &patch)
+    {
+        if (patch.isNull() || pixels.format() != QImage::Format_ARGB32_Premultiplied
+            || pixels.format() != patch.format() || !pixels.rect().contains(QRect(offset, patch.size())))
+            return false;
+        for (int y = 0; y < patch.height(); ++y)
+            if (std::memcmp(pixels.constScanLine(offset.y() + y) + offset.x() * 4,
+                            patch.constScanLine(y), patch.width() * 4) != 0)
+                return false;
+        return true;
+    }
+
 public:
     void sync(const Stroke &stroke, QQuickWindow *window, const QRectF &page, bool writing)
     {
@@ -136,7 +149,7 @@ public:
                 auto image = patch == rect ? stable : stable.copy(QRect(offset * 2, patch.size() * 2));
                 fill(image, patch.topLeft(), tip);
                 auto scaled = image.scaled(patch.size(), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
-                if (node->rect() == rect && pixels.copy(QRect(offset, patch.size())) == scaled)
+                if (node->rect() == rect && matches(pixels, offset, scaled))
                     continue;
                 if (patch == rect) {
                     pixels = std::move(scaled);
