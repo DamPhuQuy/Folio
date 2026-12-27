@@ -1,4 +1,5 @@
 #include "sharing/export.h"
+#include "page/objects.h"
 #include "library/catalog.h"
 #include "library/page_store.h"
 #include "sharing/save_file.h"
@@ -6,6 +7,7 @@
 #include <QJsonArray>
 #include <QPainter>
 #include <QPdfWriter>
+#include <QRegion>
 
 namespace {
 QPageLayout layout(const QJsonObject &paper, QSize raster)
@@ -21,6 +23,112 @@ QPageLayout layout(const QJsonObject &paper, QSize raster)
                                                          : raster.width() > raster.height();
     return {size, landscape ? QPageLayout::Landscape : QPageLayout::Portrait, {}};
 }
+
+bool paintPage(QPainter &painter, Page page, const QRectF &sheet, Output::Paper paper)
+{
+    const auto k = pageScale * page.reduction;
+    const auto size = page.background.size();
+    const QRectF bounds({}, QSizeF(size) * k);
+
+    // A PDF reader can extract clipped paths, text, and entire image streams.
+    // Composite lower objects that touch a cover, and anything crossing the page edge.
+    QRegion above;
+    QList<Stroke> vectors;
+    for (int layer : {2, 1}) {
+        auto it = page.strokes.end();
+        while (it != page.strokes.begin()) {
+            const auto &stroke = *--it;
+            if (stroke.layer() != layer)
+                continue;
+            const auto r = stroke.maxRadius;
+            const auto box = stroke.bounds.adjusted(-r, -r, r, r);
+            if (!bounds.intersects(box) || !stroke.color.alpha()) {
+                it = page.strokes.erase(it);
+                continue;
+            }
+            const auto rect = box.toAlignedRect();
+            const bool visible = bounds.contains(box) && !above.intersects(rect);
+            if (!visible || stroke.color.alpha() == 255)
+                above += rect;
+            if (visible) {
+                vectors.prepend(stroke);
+                it = page.strokes.erase(it);
+            }
+        }
+    }
+    auto base = Output::flatten(page, paper);
+    if (base.isNull())
+        return false;
+    if (!vectors.isEmpty() && (!page.strokes.isEmpty() || !page.raster.isEmpty() || page.flattened)) {
+        // Remove the pixels underneath opaque vector marks from the embedded raster too.
+        QImage mask(size, QImage::Format_ARGB32_Premultiplied);
+        if (mask.isNull())
+            return false;
+        mask.fill(Qt::transparent);
+        QPainter cover(&mask);
+        cover.setRenderHint(QPainter::Antialiasing);
+        cover.setRenderHint(QPainter::SmoothPixmapTransform);
+        cover.scale(1 / k, 1 / k);
+        for (const auto &stroke : std::as_const(vectors))
+            if (stroke.color.alpha() == 255)
+                stroke.paint(cover);
+        cover.end();
+        for (int y = 0; y < mask.height(); ++y) {
+            const auto *row = reinterpret_cast<const QRgb *>(mask.constScanLine(y));
+            auto *target = reinterpret_cast<QRgb *>(base.scanLine(y));
+            for (int x = 0; x < mask.width(); ++x)
+                if (qAlpha(row[x]) == 255)
+                    target[x] = row[x];
+        }
+    }
+
+    QRectF target({}, QSizeF(size).scaled(sheet.size(), Qt::KeepAspectRatio));
+    target.moveCenter(sheet.center());
+    painter.save();
+    painter.setRenderHint(QPainter::LosslessImageRendering);
+    painter.drawImage(target, base);
+    painter.translate(target.topLeft());
+    painter.scale(target.width() / bounds.width(), target.height() / bounds.height());
+    for (const auto &stroke : std::as_const(vectors)) {
+        if (stroke.isText()) {
+            painter.save();
+            painter.translate(stroke.bounds.topLeft());
+            painter.scale(pageScale, pageScale);
+            drawTextObject(painter, stroke.object, stroke.color);
+            painter.restore();
+        } else {
+            stroke.paint(painter);
+        }
+    }
+    painter.restore();
+    return true;
+}
+}
+
+QString Output::pdf(QFile &file, int count, const std::function<QString(int, Page &)> &load, Paper paper)
+{
+    if (count < 1)
+        return "Choose at least one page.";
+    QPdfWriter writer(&file);
+    writer.setResolution(300);
+    QPainter painter;
+    for (int n = 0; n < count; ++n) {
+        Page page;
+        const auto error = load(n, page);
+        if (!error.isEmpty())
+            return QString("Cannot read page %1. %2").arg(n + 1).arg(error);
+        if (page.background.isNull() || !writer.setPageLayout(layout(page.paper, page.background.size())))
+            return QString("Cannot prepare PDF page %1.").arg(n + 1);
+        if (n == 0 ? !painter.begin(&writer) : !writer.newPage())
+            return QString("Cannot write PDF page %1.").arg(n + 1);
+        if (!paintPage(painter, std::move(page), {0., 0., qreal(writer.width()), qreal(writer.height())}, paper))
+            return QString("Cannot paint PDF page %1.").arg(n + 1);
+        if (file.error() != QFile::NoError)
+            return file.errorString();
+    }
+    if (!painter.end())
+        return "Cannot finish the PDF.";
+    return {};
 }
 
 QString Output::pdf(const Library::Book &book, int row, const QString &destination)
@@ -28,30 +136,11 @@ QString Output::pdf(const Library::Book &book, int row, const QString &destinati
     const auto pages = Library::noteAt(book, row).pages;
     if (pages.isEmpty() || pages.size() > 9999)
         return "Choose a note to export.";
-    return saveNewFile(destination, [&](QFile &file) -> QString {
-        QPdfWriter writer(&file);
-        writer.setResolution(300);
-        QPainter painter;
-        for (int n = 0; n < pages.size(); ++n) {
-            Page page;
+    return saveNewFile(destination, [&](QFile &file) {
+        return pdf(file, pages.size(), [&](int n, Page &page) {
             QString error;
-            if (!Library::loadPage(book, row, n, page, error))
-                return QString("Cannot read page %1. %2").arg(n + 1).arg(error);
-            const auto image = flatten(page);
-            if (image.isNull() || !writer.setPageLayout(layout(page.paper, image.size())))
-                return QString("Cannot prepare PDF page %1.").arg(n + 1);
-            if (n == 0 ? !painter.begin(&writer) : !writer.newPage())
-                return QString("Cannot write PDF page %1.").arg(n + 1);
-            painter.setRenderHint(QPainter::LosslessImageRendering);
-            const QRectF sheet(0, 0, writer.width(), writer.height());
-            QRectF target({}, QSizeF(image.size()).scaled(sheet.size(), Qt::KeepAspectRatio));
-            target.moveCenter(sheet.center());
-            painter.drawImage(target, image);
-            if (file.error() != QFile::NoError)
-                return file.errorString();
-        }
-        if (!painter.end())
-            return "Cannot finish the PDF.";
-        return {};
+            Library::loadPage(book, row, n, page, error);
+            return error;
+        });
     });
 }

@@ -1,10 +1,11 @@
 #include "sharing/export.h"
 #include "page/paint.h"
+#include "page/paper.h"
 #include "sharing/save_file.h"
 
 #include <QPainter>
 
-QImage Output::flatten(const Page &page)
+QImage Output::flatten(const Page &page, Paper paper)
 {
     // A fresh raster keeps source image metadata and covered objects out of shared files.
     QImage image(page.background.size(), QImage::Format_RGB32);
@@ -14,7 +15,24 @@ QImage Output::flatten(const Page &page)
     image.setDotsPerMeterX(qRound(4000 / (pageScale * page.reduction)));
     image.setDotsPerMeterY(image.dotsPerMeterX());
     QPainter painter(&image);
-    painter.drawImage(QPoint(), page.background);
+    const bool custom = page.paper["template"] == "custom";
+    // Locked imports contain writing in their background. Never discard it with the paper.
+    if ((paper.background && paper.pattern) || page.flattened || (!custom && !page.raster.isEmpty())
+        || (custom && paper.background)) {
+        painter.drawImage(QPoint(), page.background);
+    } else if (paper.background || paper.pattern) {
+        auto settings = page.paper;
+        if (!paper.background)
+            settings["bg"] = "#ffffff";
+        if (!paper.pattern || custom)
+            settings["template"] = "blank";
+        if (!paper.pattern)
+            settings["borderLines"] = false;
+        const auto background = paperImage(settings, page.documentSize());
+        if (background.isNull())
+            return {};
+        painter.drawImage(QPoint(), background);
+    }
     painter.setRenderHint(QPainter::Antialiasing);
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
     painter.scale(1 / (pageScale * page.reduction), 1 / (pageScale * page.reduction));

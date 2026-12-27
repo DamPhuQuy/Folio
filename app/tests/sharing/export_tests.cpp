@@ -1,5 +1,6 @@
 #include "sharing/export.h"
 #include "page/objects.h"
+#include "page/paper.h"
 
 #include <QBuffer>
 #include <QTemporaryDir>
@@ -23,6 +24,63 @@ class ExportTests : public QObject {
     }
 
 private slots:
+    void paperOptions()
+    {
+        const auto page = blankPage({{"size", "a8"}, {"bg", "yellow"}});
+        QCOMPARE(Output::flatten(page), page.background);
+        const auto plain = Output::flatten(page, {true, false});
+        QCOMPARE(plain.pixelColor(120, 55), QColor(Qt::yellow));
+        const auto lines = Output::flatten(page, {false, true});
+        QCOMPARE(lines.pixelColor(10, 10), QColor(Qt::white));
+        QVERIFY(lines.pixelColor(120, 55) != QColor(Qt::white));
+        QCOMPARE(Output::flatten(page, {false, false}).pixelColor(120, 55), QColor(Qt::white));
+    }
+
+#ifdef QT_PDF_LIB
+    void pdfKeepsOnlyVisibleContent()
+    {
+        QTemporaryDir tmp;
+        auto page = blankPage({{"size", "a8"}, {"template", "blank"}, {"borderLines", false}});
+        page.metadata = "private recording";
+        const auto photo = QString::fromLatin1("data:image/png;base64," + solidPng(Qt::magenta).toBase64());
+        QVERIFY(makeObject(page.strokes[1], {{"x", 100}, {"y", 100}, {"w", 100}, {"h", 100}, {"data", photo}}));
+        auto &cover = page.strokes[2];
+        cover.object = {{"kind", "rectangle"}, {"fill", true}};
+        cover.color = Qt::blue;
+        for (auto pt : {QPointF(80, 80), QPointF(220, 80), QPointF(220, 220), QPointF(80, 220), QPointF(80, 80)})
+            cover.append(pt * pageScale, 1);
+        auto &ink = page.strokes[3];
+        ink.color = QColor(255, 0, 0, 128);
+        for (auto pt : {QPointF(100, 300), QPointF(300, 500), QPointF(100, 500), QPointF(300, 300)})
+            ink.append(pt * pageScale, 6);
+        QVERIFY(makeObject(page.strokes[4], {{"txt", "hidden"}, {"x", 50}, {"y", 600}, {"size", 48}, {"color", "blue"}}));
+        QVERIFY(makeObject(page.strokes[5], {{"txt", "Tiếng Việt"}, {"x", 50}, {"y", 600}, {"size", 48}, {"color", "black"}}));
+        QVERIFY(makeObject(page.strokes[6], {{"txt", "off page"}, {"x", 600}, {"y", 710}, {"size", 48}, {"color", "red"}}));
+        QFile file(tmp.filePath("visible.pdf"));
+        QVERIFY(file.open(QFile::WriteOnly));
+        QCOMPARE(Output::pdf(file, 1, [&](int, Page &out) { out = page; return QString(); }), QString());
+        file.close();
+        QPdfDocument doc(nullptr);
+        QCOMPARE(doc.load(file.fileName()), QPdfDocument::Error::None);
+        const auto text = doc.getAllText(0).text();
+        QVERIFY2(text.contains("Tiếng Việt"), qPrintable(text));
+        QVERIFY(!text.contains("hidden"));
+        QVERIFY(!text.contains("off page"));
+        const auto flat = doc.render(0, page.background.size());
+        QCOMPARE(flat.pixelColor(150, 150), QColor(Qt::blue));
+        const auto green = flat.pixelColor(200, 400).green();
+        QVERIFY(green > 120 && green < 136);
+        if (!QStandardPaths::findExecutable("pdfimages").isEmpty()) {
+            QCOMPARE(QProcess::execute("pdfimages", {"-png", file.fileName(), tmp.filePath("pic")}), 0);
+            const auto images = QDir(tmp.path()).entryList({"pic-*.png"});
+            QCOMPARE(images.size(), 1);
+            const QImage base(tmp.filePath(images.first()));
+            QCOMPARE(base.pixelColor(150, 150), QColor(Qt::blue));
+            QCOMPARE(base.pixelColor(200, 400), QColor(Qt::white));
+        }
+    }
+#endif
+
     void imagesShowAllLayersWithoutPrivateData()
     {
         QTemporaryDir tmp;

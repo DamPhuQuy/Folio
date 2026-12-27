@@ -32,6 +32,46 @@ static QImage pictureImage(const QString &data, ObjectBudget &budget)
     return std::move(image).convertToFormat(QImage::Format_ARGB32_Premultiplied);
 }
 
+namespace {
+struct TextLayout {
+    QFont font{QStringList{"Segoe UI", "Noto Sans", "sans-serif"}};
+    QStringList lines;
+    qreal step, ascent;
+    QRect rect;
+
+    explicit TextLayout(const QJsonObject &entry)
+    {
+        const auto size = entry["size"].toDouble();
+        font.setPixelSize(qRound(size));
+        font.setWeight(entry["bold"].toBool() ? QFont::DemiBold : QFont::Normal);
+        font.setItalic(entry["italic"].toBool());
+        font.setUnderline(entry["underline"].toBool());
+        const QFontMetricsF metrics(font);
+        lines = entry["txt"].toString().split('\n');
+        step = size * 1.25;
+        ascent = metrics.ascent();
+        QRectF bounds(0, 0, 1, lines.size() * step);
+        for (qsizetype i = 0; i < lines.size(); ++i)
+            bounds |= metrics.boundingRect(lines.at(i)).translated(0, i * step + ascent);
+        rect = bounds.toAlignedRect();
+    }
+
+    void draw(QPainter &painter, QColor color) const
+    {
+        painter.translate(-rect.topLeft());
+        painter.setFont(font);
+        painter.setPen(color);
+        for (qsizetype i = 0; i < lines.size(); ++i)
+            painter.drawText(QPointF(0, i * step + ascent), lines.at(i));
+    }
+};
+}
+
+void drawTextObject(QPainter &painter, const QJsonObject &entry, QColor color)
+{
+    TextLayout(entry).draw(painter, color);
+}
+
 QImage textImage(const QJsonObject &entry, QColor color, ObjectBudget &budget)
 {
     const auto text = entry["txt"].toString();
@@ -42,30 +82,15 @@ QImage textImage(const QJsonObject &entry, QColor color, ObjectBudget &budget)
     for (const auto key : {"bold", "italic", "underline"})
         if (entry.contains(key) && !entry[key].isBool())
             return {};
-    QFont font(QStringList{"Segoe UI", "Noto Sans", "sans-serif"});
-    font.setPixelSize(qRound(size));
-    font.setWeight(entry["bold"].toBool() ? QFont::DemiBold : QFont::Normal);
-    font.setItalic(entry["italic"].toBool());
-    font.setUnderline(entry["underline"].toBool());
-    const QFontMetricsF metrics(font);
-    const auto lines = text.split('\n');
-    const auto step = size * 1.25;
-    QRectF bounds(0, 0, 1, lines.size() * step);
-    for (qsizetype i = 0; i < lines.size(); ++i)
-        bounds |= metrics.boundingRect(lines.at(i)).translated(0, i * step + metrics.ascent());
-    const auto rect = bounds.toAlignedRect();
-    if (!budget.take(rect.size()))
+    const TextLayout layout(entry);
+    if (!budget.take(layout.rect.size()))
         return {};
-    QImage image(rect.size(), QImage::Format_ARGB32_Premultiplied);
+    QImage image(layout.rect.size(), QImage::Format_ARGB32_Premultiplied);
     if (image.isNull())
         return {};
     image.fill(Qt::transparent);
     QPainter painter(&image);
-    painter.translate(-rect.topLeft());
-    painter.setFont(font);
-    painter.setPen(color);
-    for (qsizetype i = 0; i < lines.size(); ++i)
-        painter.drawText(QPointF(0, i * step + metrics.ascent()), lines.at(i));
+    layout.draw(painter, color);
     return image;
 }
 
