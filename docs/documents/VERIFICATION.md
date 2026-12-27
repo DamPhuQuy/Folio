@@ -2,6 +2,8 @@
 
 Ngày 27/12/2026 · [Đặc tả Q01–Q45](SPEC.md) · [Kế hoạch M0–M8](PLAN.md)
 
+Xem [kết quả sau khi sửa](PERFORMANCE.md) cho Undo, độ trễ bút, CPU, RAM và xuất tệp.
+
 **Trạng thái phát hành còn mở.** Đã tích hợp M0–M7 và chạy phần Linux của M8.
 Mã ứng dụng được kiểm tra ở `0d140ad`. Bản đối chứng là v0.1.3
 (`524e337`). Các bài chạy dùng dữ liệu tạm. Chưa chuyển thư viện cá nhân.
