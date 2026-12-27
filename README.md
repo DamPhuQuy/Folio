@@ -26,9 +26,9 @@ not been notarized by Apple. Your operating system may block the first launch.
 On Linux, run these commands in the download folder, using your version.
 
 ```sh
-sha256sum -c Folio-0.1.3-x86_64.AppImage.sha256
-chmod +x Folio-0.1.3-x86_64.AppImage
-./Folio-0.1.3-x86_64.AppImage
+sha256sum -c Folio-0.2.0-x86_64.AppImage.sha256
+chmod +x Folio-0.2.0-x86_64.AppImage
+./Folio-0.2.0-x86_64.AppImage
 ```
 
 Folio uses your desktop's OpenGL libraries. If Ubuntu
@@ -61,8 +61,9 @@ first command. For other platforms, see the
 
 ## Write and save your first note
 
-These steps describe the development build. Released v0.1.3 uses
-[legacy libraries](docs/FORMAT.md#library-layout) and cannot open `.folio`.
+Folio 0.2.0 saves each note as a `.folio` document. If you're upgrading,
+[convert your old library](#open-an-existing-library) and keep the originals.
+Folio 0.1.3 and earlier cannot open `.folio` documents.
 
 1. Start writing. After the first completed edit Folio saves a local draft.
 2. Press `Ctrl+S` (`⌘S` on macOS) and choose a name and location. Each
@@ -71,6 +72,8 @@ These steps describe the development build. Released v0.1.3 uses
    duplicate or move pages. Undo follows edits across pages.
 4. Press `Ctrl+B` to browse drafts, recent files and pinned folders.
    Use `Ctrl+K` to find a document. Open another file with `Ctrl+O`.
+5. Open **Settings** with `Ctrl+,` (`⌘,` on macOS) to try pen settings,
+   choose a theme or cursor, and set up local backups.
 
 ## Open an existing library
 
