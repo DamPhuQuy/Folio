@@ -301,7 +301,7 @@ bool readContents(Database &db, qint64 id, Page &page)
         if (raster.size() == size && (flat || !raster.hasAlphaChannel())) {
             page.background = raster;
         } else if (!flat) {
-            page.background = paperImage(page.paper, size * scale);
+            page.background = paperImage(page.paper, size * scale).convertToFormat(QImage::Format_RGB32);
             if (!page.background.isNull())
                 QPainter(&page.background).drawImage(0, 0, raster);
         }

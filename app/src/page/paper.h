@@ -2,6 +2,7 @@
 
 #include "page/page.h"
 
+bool samePaperImage(const QImage &a, const QImage &b);
 QSize paperSize(const QJsonObject &paper);
 QImage paperImage(const QJsonObject &paper, QSize size, const QImage &custom = {});
 Page blankPage(const QJsonObject &paper = {}, const QImage &custom = {});

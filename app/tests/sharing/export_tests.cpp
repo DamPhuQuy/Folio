@@ -224,7 +224,7 @@ private slots:
     void paperOptions()
     {
         const auto page = blankPage({{"size", "a8"}, {"bg", "yellow"}});
-        QCOMPARE(Output::flatten(page), page.background);
+        QCOMPARE(Output::flatten(page), page.background.convertToFormat(QImage::Format_RGB32));
         const auto plain = Output::flatten(page, {true, false});
         QCOMPARE(plain.pixelColor(120, 55), QColor(Qt::yellow));
         const auto lines = Output::flatten(page, {false, true});
@@ -343,6 +343,27 @@ private slots:
         QVERIFY(!Output::image({}, invalid).isEmpty());
         QVERIFY(!QFileInfo::exists(invalid));
         QVERIFY(!Output::image(page, tmp.filePath("image.txt")).isEmpty());
+    }
+
+    void pdfReusesOnlyMatchingRuleColors()
+    {
+        QTemporaryDir tmp;
+        const auto path = tmp.filePath("rules.pdf");
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        const QStringList colors{"#fff2dd", "#fff2dd", "#223344"};
+        QCOMPARE(Output::pdf(file, colors.size(), [&](int i, Page &page) {
+            page = blankPage({{"size", "a8"}, {"template", "blank"}, {"borderLines", false}, {"bg", colors[i]}});
+            return QString{};
+        }), QString());
+        file.close();
+#ifdef QT_PDF_LIB
+        QPdfDocument pdf(nullptr);
+        QCOMPARE(pdf.load(path), QPdfDocument::Error::None);
+        QCOMPARE(pdf.pageCount(), colors.size());
+        for (int i = 0; i < colors.size(); ++i)
+            QCOMPARE(pdf.render(i, {100, 100}).pixelColor(50, 50), QColor(colors[i]));
+#endif
     }
 
     void pdfFollowsPageOrderAndPaper()

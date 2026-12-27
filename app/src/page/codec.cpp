@@ -98,7 +98,7 @@ bool readPage(const QByteArray &png, const QJsonObject &paper, Page &page, QStri
             if (!base.isNull() && base.size() == rasterSize && (loaded.flattened || !base.hasAlphaChannel()))
                 loaded.background = base;
             else if (!base.isNull()) {
-                loaded.background = paperImage(settings, rasterSize * loaded.reduction);
+                loaded.background = paperImage(settings, rasterSize * loaded.reduction).convertToFormat(QImage::Format_RGB32);
                 if (!loaded.background.isNull())
                     QPainter(&loaded.background).drawImage(0, 0, base);
             }

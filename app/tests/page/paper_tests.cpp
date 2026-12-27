@@ -20,6 +20,47 @@ private slots:
         QVERIFY(dark.background.pixelColor(27, 10).red() > dark.background.pixelColor(119, 10).red());
     }
 
+    void samePaperRequiresBothPaletteAndPixels()
+    {
+        const auto paper = paperImage({}, {602, 825});
+        auto copy = paper.copy();
+        QVERIFY(samePaperImage(paper, copy));
+        copy.setColor(0, qRgb(13, 47, 65));
+        QVERIFY(!samePaperImage(paper, copy));
+        copy.setColor(0, paper.color(0));
+        copy.setPixel(30, 40, 2);
+        QVERIFY(!samePaperImage(paper, copy));
+        QVERIFY(!samePaperImage(paper, {}));
+        const auto rgb = paper.convertToFormat(QImage::Format_RGB32);
+        QVERIFY(samePaperImage(rgb, rgb.copy()));
+    }
+
+    void ruledPixelsMatchTrueColorPainting()
+    {
+        for (const auto size : {QSize(602, 825), QSize(857, 602)}) {
+            for (bool dark : {false, true}) {
+                const QColor bg = dark ? QColor("#162345") : QColor("#fff2e0");
+                for (const int step : {0, 55, 27}) {
+                    const auto paper = paperImage({{"bg", bg.name()},
+                        {"template", !step ? "blank" : step == 55 ? "ruled" : "ruled10"}}, size);
+                    QVERIFY(paper.sizeInBytes() <= (size.width() + 3) * size.height());
+                    QImage reference(size, QImage::Format_RGB32);
+                    reference.fill(bg.rgb());
+                    QPainter painter(&reference);
+                    const QColor line = dark ? QColor(232, 238, 248, 41)
+                        : step == 55 ? QColor(65, 168, 253, 102) : QColor(121, 128, 134, 76);
+                    for (int y = step; step && y < size.height(); y += step)
+                        painter.fillRect(0, y - 1, size.width(), 2, line);
+                    const QColor margin = dark ? QColor(255, 178, 201, 148) : QColor(196, 114, 141);
+                    for (auto x : {119, size.width() - 121})
+                        painter.fillRect(x, 0, 2, size.height(), margin);
+                    painter.end();
+                    QCOMPARE(paper.convertToFormat(QImage::Format_RGB32), reference);
+                }
+            }
+        }
+    }
+
     void largePaperPreservesDocumentCoordinates()
     {
         for (const auto &size : {QString("a0"), QString("a1")}) {

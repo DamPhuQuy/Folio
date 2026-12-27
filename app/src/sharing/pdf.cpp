@@ -1,5 +1,6 @@
 #include "sharing/export.h"
 #include "page/objects.h"
+#include "page/paper.h"
 #include "library/catalog.h"
 #include "library/page_store.h"
 #include "sharing/save_file.h"
@@ -72,7 +73,13 @@ bool paintPage(QPainter &painter, Page page, const QRectF &sheet, Output::Paper 
     // Reuse the PDF image stream on repeated paper, also on sheets with only exposed vectors.
     const bool reusable = page.strokes.isEmpty() && page.raster.isEmpty() && !page.flattened
                           && paper.background && paper.pattern;
-    auto base = reusable && page.background == previous ? previous : Output::flatten(page, paper);
+    QImage base;
+    if (reusable && samePaperImage(page.background, previous))
+        base = previous;
+    else if (reusable && page.background.format() == QImage::Format_Indexed8)
+        base = page.background;
+    else
+        base = Output::flatten(page, paper);
     if (base.isNull())
         return false;
     if (reusable)

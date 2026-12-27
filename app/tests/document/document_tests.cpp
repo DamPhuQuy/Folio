@@ -33,7 +33,7 @@ Page fixture()
 
 QImage rendered(const Page &page)
 {
-    auto image = page.background;
+    auto image = page.background.convertToFormat(QImage::Format_RGB32);
     QPainter painter(&image);
     painter.scale(1 / pageScale, 1 / pageScale);
     paintObjects(painter, page.strokes);
@@ -222,7 +222,9 @@ private slots:
         Page loaded;
         QVERIFY(load(file, 0, loaded, error));
         QCOMPARE(loaded.strokes.keys(), page.strokes.keys());
-        QCOMPARE(rendered(loaded), rendered(page));
+        const auto actual = rendered(loaded);
+        QVERIFY(actual != loaded.background.convertToFormat(QImage::Format_RGB32));
+        QCOMPARE(actual, rendered(page));
         const auto revision = file.revision;
         page.strokes[1032].samples.first().radius = -1;
         QVERIFY(!save(file, 0, page, error, &changed));
