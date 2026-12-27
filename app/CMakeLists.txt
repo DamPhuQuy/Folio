@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(Folio LANGUAGES CXX)
+project(Folio VERSION 0.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -47,6 +47,7 @@ target_link_libraries(ink
     PRIVATE Qt6::QuickControls2 Qt6::QuickDialogs2 Qt6::Concurrent folio_sharing)
 
 qt_add_executable(folio WIN32 MACOSX_BUNDLE src/main.cpp)
+target_compile_definitions(folio PRIVATE FOLIO_VERSION="${PROJECT_VERSION}")
 target_link_libraries(folio PRIVATE inkplugin ink)
 set_target_properties(folio PROPERTIES
     MACOSX_BUNDLE_BUNDLE_NAME Folio

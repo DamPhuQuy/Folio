@@ -31,3 +31,5 @@ if(TARGET Qt6::Pdf)
 endif()
 
 add_test(NAME dependencies COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_SOURCE_DIR}/dependencies.cmake")
+add_test(NAME version COMMAND folio --version)
+set_tests_properties(version PROPERTIES PASS_REGULAR_EXPRESSION "Folio ${PROJECT_VERSION}")

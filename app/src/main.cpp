@@ -5,12 +5,19 @@
 #include <QImageWriter>
 #include <QQmlApplicationEngine>
 #include <QSettings>
+#include <cstdio>
+#include <cstring>
 
 int main(int argc, char **argv)
 {
+    if (argc == 2 && std::strcmp(argv[1], "--version") == 0) {
+        std::puts("Folio " FOLIO_VERSION);
+        return EXIT_SUCCESS;
+    }
     QGuiApplication app(argc, argv);
     Canvas::configureSurface();
     app.setOrganizationName("Folio");
+    app.setApplicationVersion(FOLIO_VERSION);
     app.setApplicationDisplayName("Folio");
     app.setWindowIcon(QIcon(":/qt/qml/Folio/folio.png"));
     QQmlApplicationEngine engine;
