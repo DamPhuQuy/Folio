@@ -7,7 +7,7 @@
 #include <limits>
 
 namespace Library {
-bool checkIndex(Book &book, QString &error, const QString &source)
+bool checkIndex(Book &book, QString &error, const QString &source, QStringList *damaged)
 {
     auto items = book.index["items"].toArray();
     const int next = book.index["nextId"].toInt();
@@ -56,8 +56,12 @@ bool checkIndex(Book &book, QString &error, const QString &source)
                     || name.contains(':') || name.contains(QChar::Null) || seen.contains(key))
                     return fail(error, "Unsafe or duplicate page name in index.");
                 seen.insert(key);
-                if (!copyLegacyPage(source, name, book, target, error))
-                    return false;
+                if (!copyLegacyPage(source, name, book, target, error)) {
+                    if (!damaged)
+                        return false;
+                    damaged->append(error);
+                    error.clear();
+                }
                 page.remove("blank");
             }
             page["file"] = target;

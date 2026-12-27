@@ -3,5 +3,6 @@
 #include "library/library.h"
 
 namespace Library {
-bool checkIndex(Book &book, QString &error, const QString &source = {});
+bool checkIndex(Book &book, QString &error, const QString &source = {},
+                QStringList *damaged = nullptr);
 }

@@ -36,7 +36,7 @@ static bool readEntry(zip_t *zip, const QString &name, qint64 &remaining, QByteA
     return true;
 }
 
-bool importNote(Library::Book &book, const QString &source, QString &error)
+bool importNote(Library::Book &book, const QString &source, QString &error, QStringList *damaged)
 {
     error.clear();
     const QFileInfo info(source);
@@ -96,10 +96,16 @@ bool importNote(Library::Book &book, const QString &source, QString &error)
                 !readEntry(zip.get(), name.toString(), remaining, bytes))
                 return fail(error, QString("Missing, corrupt or oversized page %1.").arg(pages.size() + 1));
             Page decoded;
-            if (!readPage(bytes, paper.toObject(), decoded, error) ||
-                !Library::savePng(book, file, bytes, error, true))
-                return false;
-            created.append(path);
+            if (!readPage(bytes, paper.toObject(), decoded, error)) {
+                if (!damaged)
+                    return false;
+                damaged->append(QString("Page %1 — %2").arg(pages.size() + 1).arg(error));
+                error.clear();
+            } else {
+                if (!Library::savePng(book, file, bytes, error, true))
+                    return false;
+                created.append(path);
+            }
         }
         pages.append(page);
     }
