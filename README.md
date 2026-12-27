@@ -66,8 +66,10 @@ first command. For other platforms, see the
 2. Press `Ctrl+S` (`⌘S` on macOS), name the note and choose a parent folder.
    The app creates a `Folio` folder, adding a number if needed. It saves
    subsequent edits automatically and reopens the library next time.
-3. Use **+ Page** to continue the note or **+ Note** to start another.
-   Choose **Library → Page paper…** to switch to blank, dotted or graph paper.
+3. Choose **Add page** in the right margin to continue the note or
+   **New note** beside the title to start another. Click the title to switch notes.
+   Open **Library** with the books icon at the top left and choose
+   **Page paper…** to switch to blank, dotted or graph paper.
 
 Press `H` to highlight or `S` to select and move strokes. Press `E` to
 switch between the eraser and your last pen. The eraser removes whole

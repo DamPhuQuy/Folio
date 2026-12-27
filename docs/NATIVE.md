@@ -38,12 +38,17 @@ macOS, CMake runs Qt deployment when installing the executable or app bundle.
 
 ## Save and reopen notes
 
-1. Write on the initial temporary sheet. Click **Save sheet…** or press
+The tool with the red underline is active. Open **Library** with the books
+icon at the top left. The controls in the right margin change pages and zoom.
+
+1. Write on the temporary sheet. Click **Save sheet…** (**Save** in a
+   narrow window) or press
    `Ctrl+S` (`⌘S` on macOS), give the note a name and choose a parent folder.
    The app creates a **Folio** directory there. If that name
    exists, it picks the next available number.
-2. Use **+ Note** and **+ Page** to add notes and pages. The selector shows
-   each note's folder path. Scroll to see the rest of the paper.
+2. Click the note title to see the notes and their folder paths. Use
+   **New note** beside the title or **Add page** below the page arrows.
+   Scroll to see the rest of the paper.
 3. After 700 ms of inactivity the app saves a snapshot in the background.
    **Save**, switching pages and closing the window wait for the latest changes.
    If a write fails, keep the window open, restore access and press **Save**.
@@ -57,7 +62,7 @@ macOS, CMake runs Qt deployment when installing the executable or app bundle.
 
 Choose **Library → New folder…** and pick its parent. Use **Move note…**
 to place the current note there and **Rename note…** to change its title.
-**+ Note** creates a note in the current note's folder. Two folders can
+**New note** creates a note in the current note's folder. Two folders can
 contain notes with the same title. Moving or renaming a note keeps its
 page files, the current view and undo history.
 
@@ -229,7 +234,7 @@ the note leaves its file on disk.
   strokes to select them together. Drag inside the selection to move it,
   press `Esc` to clear it or cancel a drag, or press `Delete` to remove it.
   Moving, resizing or deleting a group takes one undo step per action.
-- Use **−** and **+** beside the zoom percentage, or hold `Ctrl` (`⌘` on
+- Use **−** and **+** below and above the zoom percentage, or hold `Ctrl` (`⌘` on
   macOS) and scroll over the page. Click the percentage or press `Ctrl+0`
   to reset. Scrollbars let you reach the edges of a magnified page.
 - Undo with `Ctrl+Z` and redo with `Ctrl+Y` or `Ctrl+Shift+Z`. On macOS use
