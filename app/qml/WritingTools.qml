@@ -152,6 +152,7 @@ RowLayout {
         text: "Guides"
         hint: "Ruler, protractor and laser pointer"
         path: "M2 15 L15 2 L22 9 L9 22 Z M6 11 L9 14 M9 8 L11 10 M12 5 L15 8"
+        down: pressed || guides.visible
         onClicked: guides.open()
         FolioMenu {
             id: guides
@@ -181,6 +182,7 @@ RowLayout {
             "M4 20L20 4", "M4 20L20 4 M10 4H20V14", "M3 5H21V19H3Z",
             "M3 12 A9 7 0 1 0 21 12 A9 7 0 1 0 3 12", "M5 8V4H19V8 M12 4V20 M8 20H16"
         ][tools.ink.tool - InkCanvas.Line]
+        down: pressed || insertMenu.visible
         onClicked: insertMenu.open()
         FolioMenu {
             id: insertMenu
@@ -337,6 +339,7 @@ RowLayout {
         hint: "Replay this page"
         path: "M7 4 L20 12 L7 20 Z"
         enabled: tools.replay.available || tools.replay.hasRecording
+        down: pressed || replayMenu.visible
         onClicked: {
             if (tools.replay.hasRecording && (tools.replay.available || !tools.replay.hasOriginal)) replayMenu.open()
             else tools.playRequested(tools.replay.hasOriginal)

@@ -17,7 +17,7 @@ ToolButton {
     Accessible.name: text
     Accessible.description: hint
     ToolTip.text: hint
-    ToolTip.visible: hovered && hint !== "" && (!showName || hint !== text)
+    ToolTip.visible: hovered && !down && hint !== "" && (!showName || hint !== text)
     ToolTip.delay: 550
 
     contentItem: Item {

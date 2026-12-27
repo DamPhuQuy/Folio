@@ -9,7 +9,7 @@ ToolButton {
     required property InkCanvas ink
     objectName: "colorButton"
     Accessible.name: "Ink color " + colorButton.ink.inkColor
-    ToolTip.visible: hovered
+    ToolTip.visible: hovered && !colorPicker.visible
     ToolTip.text: "Choose ink color"
     ToolTip.delay: 600
     padding: 7

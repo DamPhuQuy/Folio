@@ -37,6 +37,7 @@ Column {
         font.pixelSize: text.length > 7 ? 11 : 13
         hint: bar.hasLibrary ? "Manage page " + (bar.ink.pageIndex + 1) + " of " + bar.ink.pageCount : "Page paper"
         Accessible.name: hint
+        down: pressed || pageMenu.visible
         onClicked: bar.hasLibrary ? pageMenu.open() : bar.paperRequested()
         FolioMenu {
             id: pageMenu

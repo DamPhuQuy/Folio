@@ -66,6 +66,7 @@ Item {
             font.pixelSize: 17
             horizontalPadding: 6
             path: "M3 4H7V20H3Z M10 4V20 M13 5L17 4 21 19 17 20Z M3 8H7"
+            down: pressed || libraryMenu.visible
             onClicked: libraryMenu.open()
             FolioMenu {
                 id: libraryMenu
@@ -105,7 +106,7 @@ Item {
             currentIndex: bar.ink.noteIndex
             Accessible.name: "Current note"
             Accessible.description: bar.status
-            ToolTip.visible: hovered
+            ToolTip.visible: hovered && !down
             ToolTip.delay: 600
             ToolTip.text: currentText + "\n" + bar.status
             popup.width: Math.max(295, width)
