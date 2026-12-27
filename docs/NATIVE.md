@@ -7,7 +7,7 @@ library management, paper templates, replay and export on Linux, Windows and mac
 
 Use CMake 4.3 or newer, a compiler with C++26 mode and Qt 6.12.1 or newer with Quick,
 Quick Controls 2, Quick Shapes, Quick Dialogs, Concurrent and Qt Test.
-Install the zlib, libzip and giflib (5.1 or newer) development packages and
+Install the SQLite (3.37 or newer), zlib, libzip and giflib (5.1 or newer) development packages and
 Qt's JPEG and GIF image plugins. Qt PDF enables extra export tests that
 render the finished document. The commands below run from the
 repository root. Use a Qt installation that includes its QML runtime modules.
@@ -39,73 +39,77 @@ cmake --install out/app --config Release --prefix "$PWD/out/stage"
 ```
 
 The startup check loads the interface and Folio icon, then checks GIF decoding
-and JPEG reading and writing. It exits before opening a library. On Windows and
+and JPEG reading and writing. It saves and reopens a temporary document. On Windows and
 macOS, CMake runs Qt deployment when installing the executable or app bundle.
 
 ## Save and reopen notes
 
-The tool with the red underline is active. Open **Library** with the books
-icon at the top left. The controls in the right margin change pages and zoom.
+This guide covers the standalone document build. Keep v0.1.3 and its
+library if you need to return to the old version. Older releases cannot
+read the new files. They will only show the edits in the original library.
 
-1. Write on the temporary sheet. Click **Save sheet…** (**Save** in a
-   narrow window) or press
-   `Ctrl+S` (`⌘S` on macOS), give the note a name and choose a parent folder.
-   The app creates a **Folio** directory there. If that name
-   exists, it picks the next available number.
-2. Click the note title to see the notes and their folder paths. Use
-   **New note** beside the title or **Add page** below the page arrows.
-   Scroll to see the rest of the paper.
-3. After 700 ms of inactivity the app saves a snapshot in the background.
-   **Save**, switching pages and closing the window wait for the latest changes.
-   If a write fails, keep the window open, restore access and press **Save**.
-   Undo and redo history belong to the current open page.
-4. Folio remembers the last native library, including libraries saved under
-   the previous app name. To open another one, choose
-   **Library → Open native library…** and select the folder containing
-   `native.json`. Only one native window can edit a library at a time.
+- Write on the blank sheet. After the first edit, Folio requests a local
+  recovery draft. Use **Files and drafts** to return to it. Closing a tab
+  or canceling the save dialog keeps the draft.
+- Choose **Save** to name a draft and place it in an existing folder.
+  **Save As…** changes the active file after verifying the copy. Pick a new
+  name. Two documents may have the same name in different folders.
+- Folio saves after 700 ms of inactivity and periodically while writing.
+  An unfinished stroke waits for pen lift. Use Save to flush now.
+- A second window opens the same document read-only. If the original is
+  replaced or disappears, keep the window open. Check the status above
+  the page, reconnect the drive and retry or save a copy. A recovery
+  draft holds the affected page. It cannot reconstruct other pages on
+  a disconnected drive. Use **Save page…** to keep that one page in a
+  new document. Reload keeps a saved recovery draft.
+- After a crash, open the original with Folio in the same folder as its
+  journal. Close normally before copying just the `.folio` file elsewhere.
 
 ### Organize notes
 
-Choose **Library → New folder…** and pick its parent. Use **Move note…**
-to place the current note there and **Rename note…** to change its title.
-**New note** creates a note in the current note's folder. Two folders can
-contain notes with the same title. Moving or renaming a note keeps its
-page files, the current view and undo history.
+Use `Ctrl+B` to browse files, pin folders and open drafts. Pinning the
+sidebar reserves space beside the page. Unpinning a folder leaves its
+contents on disk. Use `Ctrl+K` to search by name or path. On macOS use
+Command for the corresponding editing shortcuts.
+
+Open any document with `Ctrl+O` or pass its path to the executable. A
+folder's **New Document** creates a file there. `Ctrl+N` always starts a
+draft. Use `Ctrl+Tab` or `Ctrl+Shift+Tab` to switch, `Ctrl+W` to close
+and `Ctrl+Shift+T` to reopen the last closed file.
 
 ### Organize pages
 
-Click the page counter between the navigation arrows. **Duplicate page**
-inserts an independent copy after the current page. **Move page earlier**
-and **Move page later** keep the same page open. **Remove page…** asks for
-confirmation and keeps at least one page in the note. The removed page's
-PNG stays on disk. There is no undo for page removal. Older builds can reject libraries after pages are reordered or removed.
+Scroll vertically or click the page counter and turn off **Continuous**.
+Use the checkboxes in the page grid to select multiple pages. Drag to
+reorder. Undo applies to edits and page operations across the document.
+Moving every page leaves a blank source page. Undoing a transfer restores
+the source and leaves the verified copy at the destination to protect later
+edits there. If a selection would exhaust undo memory, move fewer pages
+at a time. Check both files after an interrupted transfer.
 
 ### Bring existing notes across
 
-- Finish saving the source library. Choose **Library → Import older library…**,
-  select the folder containing `index.json` and `Scribble/`, then choose a
-  destination outside it. Import copies indexed pages and preserves folder
-  names, page order and metadata. If the main index is missing or unreadable,
-  the importer tries `index.json.bak`. Changes never sync back to the source.
-- Marker, pen, pencil, calligraphy and highlighter strokes, supported shapes, text
-  and pictures stay individually editable on supported pages. The highlighter
-  uses round tips. Text metrics depend on the installed fonts.
-  **Original locked** means the original picture is the background. This
-  happens for raster pages, unsupported styles and content outside the
-  decoder limits. New items on top stay editable. Imported Pencil strokes
-  keep their pressure variation and opacity. The native editor draws
-  smooth tips without a graphite texture. If an earlier native
-  build already saved the page with its original ink locked, import the
-  original note as a separate copy to recover those vectors.
-- With a native library open, use **Library → Import .wcanvas…** or
-  **Library → Export → Editable .wcanvas…** for individual notes. Export to a new filename with
-  space for both the temporary files and the archive.
-- Pages are limited to 200 MiB and 40 megapixels per decoded image.
-  New pages start on ruled Letter paper.
+From the document title menu, choose **Convert old library…** for a
+`native.json` or `index.json` library. Choose a destination outside the
+source. Use **Import .wcanvas…** for an archive. **Recover file…**
+attempts to read a damaged document into a separate copy. Inspect the
+report for renamed files, locked images or missing pages before relying
+on the result. Keep the source and any previous backups.
+
+### Back up and restore
+
+Use **Settings and backups…** to choose the default folder and a backup
+destination. Local version history and automatic backups are separate.
+The default local budget is 2 GiB. Checkpoints are spaced 15 minutes
+apart when edits occur. After seven days history keeps one per day
+through day 30. Drafts have their own storage. Automatic backup is
+opt-in and defaults to seven daily, four weekly and three monthly
+restore points. Restore into a different location, open the result and
+check it before retiring the original.
 
 ## Change paper
 
-Choose **Library → Page paper…** on a temporary or saved sheet. The page
+Choose **Page paper…** from the document title menu on a temporary or saved sheet. The page
 counter menu also opens the dialog. Choose Letter, Legal, Tabloid or A0–A8,
 portrait or landscape, a background color, and optional margin lines. The
 patterns include ruled, blank, dots, graph, isometric, math, music and to-do.
@@ -168,22 +172,18 @@ traces stay out of the note, undo history, replay and exports.
 
 ## Share a page or note
 
-Use **Library → Export** and choose a new filename outside the library's
-`Scribble` folder. Existing files are never overwritten.
+Choose **Export** beside Save or press `Ctrl+E`. Select PDF, PNG or JPEG,
+then check the scope, paper, file names and destination in the preview.
+Use a range such as `1–5, 8, 12–15` or select pages in the grid first.
+Export a folder from its context menu. Keep both files on a collision,
+skip the item or explicitly replace it. Cancel leaves completed files in
+place. A merged PDF needs every input. Check the summary before retrying.
 
-- **Page as PNG…** and **Page as JPEG…** save the entire current page at
-  its stored raster resolution. Choose PNG for sharp writing or JPEG for
-  photos. JPEG uses quality 92.
-- **Copy page as picture** puts the full page on the system clipboard.
-  Image export and copying include unsaved writing, even on a temporary
-  sheet. On Wayland, paste before closing the app unless a clipboard
-  manager keeps the image available.
-- **Note as PDF…** saves the current note in page order, including blank
-  pages. Each page is an image on the corresponding paper size. Text in the
-  PDF cannot be selected.
-- Image files, clipboard pictures and PDFs omit recordings, source metadata
-  and editing data. Choose **Editable .wcanvas…** to share editable objects
-  and saved recordings.
+**Copy page as picture** puts a rendered page on the clipboard.
+**Share editable copy…** removes saved replay and rebuilds the file
+from current objects. A recipient can still move objects that cover
+other text or pictures. For confidential content, remove the objects
+before sharing or send a flattened PNG or JPEG.
 
 ## Replay
 
@@ -193,7 +193,7 @@ first frame includes earlier edits. Switching pages or closing the app
 clears this session history. Normal saves and autosave leave any saved
 recording unchanged.
 
-1. Save the sheet in a library. Open **Replay this session** and choose
+1. Open **Replay this session** and choose
    **Save replay to page…**. Confirm to store one GIF on this page. The
    longest side is at most 1280 pixels. A failed save keeps the prior GIF.
 2. **Play saved recording** plays the stored version. The player accepts
@@ -204,8 +204,7 @@ recording unchanged.
 
 **Recordings can reveal deleted writing, text or pictures.** A saved
 recording stays until removed or replaced. Removing it leaves the open
-session, duplicate pages and earlier exports intact. Removing a page from
-the note leaves its file on disk.
+session, duplicate pages and earlier exports intact. Older backups may also contain recordings.
 
 ## Try writing
 
@@ -271,6 +270,12 @@ redirects logs on Linux, set `QT_FORCE_STDERR_LOGGING=1`.
 On Linux the last line reports total CPU time across all benchmark threads
 and peak resident memory (RSS) for the process. Compare Release builds on
 the same machine with the same rendering backend and display scale.
+
+Use `--documents` for the synthetic 1,000-page file and ten open tabs.
+Use `--resume-documents` for 1, 2 and 5 second pauses. Repeat with
+`--export`, `--backup` and both flags to measure background work.
+See the [Linux verification report](documents/VERIFICATION.md) for
+the development build and its comparison with v0.1.3.
 
 Use `--resume-ui` to measure the full writing window with a temporary library.
 Calligraphy, Pen and Highlighter each repeat the same gesture after pauses of
@@ -542,8 +547,8 @@ missed the target with 1,000 strokes.
 
 ## Known limits
 
-Use the page controls to move between pages. The editor displays one page at
-a time. Clipboard sharing copies a rendered page image. Imported styles and
+Continuous scrolling shows neighboring pages as previews. Touch a page
+to edit it. Clipboard sharing copies a rendered page image. Imported styles and
 textures may look different, especially on pages with a protected background.
 
 Physical tablet feel requires a separate check on the target device. The timing

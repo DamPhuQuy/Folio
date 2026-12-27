@@ -1,9 +1,43 @@
-# Folio note format
+# Folio document format
 
-Back up the whole library to keep folders and page order. Use **.wcanvas**
-to share one editable note with its saved replays. Export PNG, JPEG or PDF
-to share just the visible page content. Those exports render fresh images
-without editable objects, replay data or undo history.
+## Standalone document
+
+The development build uses one SQLite database per `.folio` file.
+The first schema has application ID `0x464f4c49` and user version `1`.
+Open normally with Folio before copying after an unexpected exit. SQLite
+can need its rollback journal. On clean close, the document is portable
+as a single file. **Save As** takes a consistent snapshot of an open
+document. Recovery writes to a new file and never upgrades the source.
+
+| Strict table | Contents |
+| --- | --- |
+| `document` | One row containing a UUID, revision, page count and metadata |
+| `pages` | Stable integer page ID, zero-based position, paper, dimensions, reduction, locked background flag, object and asset counts, replay offset |
+| `objects` | Ordered object IDs within each page, layer, color, pencil flag, JSON description and binary samples |
+| `assets` | Images at positive object IDs, metadata at −1, background at −2 and saved replay at −3 |
+
+Each sample stores x, y, radius and pressure as four little-endian
+binary64 values. Pressure −1 means unknown. An imported radius is kept
+even when no pressure was recorded. Page numbers reflect display order.
+Undo entries reference stable IDs. A missing page row is an error during
+normal use. Recovery uses the recorded page count to preserve gaps.
+
+The reader limits the index to 1,000,000 pages and a page to 100,000
+objects. Per-page budgets include 64 MiB of editable vector data and
+200 MiB for raster, metadata and replay. See [object validation](../app/src/document/objects.cpp)
+for the image and sample limits. The archive size limit below only
+applies to legacy exchange archives.
+
+SQL writes use a rollback journal and a transaction. The writer checks
+the identity and revision before saving. Object upserts skip equal rows.
+The app stores view state, drafts, recovery copies and local checkpoints
+outside ordinary documents. A full copy can retain replay or unused
+database space. **Share editable copy** builds a fresh file from active
+objects. It omits replay but includes objects hidden under other objects.
+For visible content use PDF, PNG or JPEG.
+
+The following sections describe legacy sources accepted by the converter
+and the readers retained for compatibility with v0.1.3.
 
 ## Library layout
 
@@ -134,6 +168,6 @@ can include `project` and `tool`. A null file represents a blank page.
 For compatibility, export renames `wcVe` to `sVec` and recomputes its CRC.
 Strict PNG readers can reject the lowercase third letter in `sVec`.
 
-Import accepts manifest versions 0 and 1 and creates a new note in the
-root folder. The limits are 9,999 pages, 200 MiB per entry, 1 GiB for the
+The converter accepts manifest versions 0 and 1 and creates a standalone
+document in a separate destination. The limits are 9,999 pages, 200 MiB per entry, 1 GiB for the
 archive and 1 GiB for the total uncompressed manifest and referenced pages.

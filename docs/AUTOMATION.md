@@ -10,6 +10,13 @@ cmake --install out/app --config Release --prefix out/stage
 ```
 
 Run the installed program with `--smoke-test` and check for exit code zero.
+The check loads QML, checks the image formats and exercises creation, saving,
+reopening and decoding of a temporary SQLite document. Use a fresh profile
+when testing file associations. Windows accepts paths through Open With,
+macOS declares the document type in the bundle, and the Linux desktop
+entry accepts a local path via `%f`. The Linux install includes a shared MIME
+definition in `share/mime/packages`. An AppImage by itself leaves desktop
+registration to the user or their integration tool.
 
 | Platform | Command |
 | --- | --- |
@@ -40,7 +47,7 @@ licenses and Qt component lists, use `--appimage-extract` and open
 
 ## Windows and macOS
 
-The workflow builds with Qt 6.12.1 and uses vcpkg for libzip, giflib and
+The workflow builds with Qt 6.12.1 and uses vcpkg for SQLite 3.37+, libzip, giflib and
 zlib. The [packaging script](../packaging/desktop.sh) stages Folio with
 its Qt dependencies. The Windows job extracts the portable ZIP and runs
 the startup check with the Qt SDK removed from the search path. Each Mac

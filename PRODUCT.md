@@ -7,7 +7,7 @@
 adaptive
 
 Folio is a native Qt desktop app for Linux, Windows and macOS. The same
-writing and library workflows run on all three systems, with platform
+writing and document workflows run on all three systems, with platform
 conventions for shortcuts and file dialogs.
 
 ## Users
@@ -34,10 +34,11 @@ without redrawing the rest.
 
 ## Operating Context
 
-Writers can use a temporary sheet before choosing a name or storage
-location. The first save creates a local library. Folio then autosaves
-changes and reopens the last library on launch. Writers organize pages
-into notes and notes into folders.
+Writers start on a blank page. The first edit creates a local recovery
+draft. Save lets them choose a name and folder for a standalone `.folio`
+document. Subsequent edits save in the background. On launch Folio opens
+the requested document or resumes the last one. Folders reflect the
+writer’s actual files.
 
 The stylus is the primary input. Keep everyday tasks usable with a mouse
 and keyboard shortcuts, including switching tools, undoing an edit,
@@ -45,13 +46,13 @@ zooming and saving.
 
 ## Capabilities and Constraints
 
-- A page can hold ink, text, pictures and shapes. Its PNG carries a
-  visible preview and the data Folio needs to edit supported objects.
+- A page can hold ink, text, pictures and shapes. A versioned SQLite file
+  keeps editable objects, paper, referenced images and saved replay together.
 - Import older libraries into a separate copy. Preserve the source. When
   a page has a readable preview but unsupported ink data, keep the preview
   as a protected background and let writers add editable marks above it.
-- PNG, JPEG and PDF exports share visible work. An editable `.wcanvas`
-  archive can include a saved replay that reveals deleted content.
+- PNG, JPEG and PDF exports share visible work. An editable copy
+  exposes covered objects. A full save can contain recorded edits.
   Make that distinction clear before people share a note.
 
 ## Product Principles

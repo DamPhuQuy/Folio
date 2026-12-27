@@ -94,7 +94,10 @@ components:
 
 The white sheet takes up most of the window. A short wine underline marks the active tool. The writer can glance up to check the pen and return to the same spot on the page.
 
-The title opens the note list. Page and zoom controls sit in the right margin so the bottom of the window stays available for writing.
+The title opens document actions. The files button toggles the sidebar.
+The sidebar starts hidden. Its temporary view closes when a file opens.
+Pinning it reserves a resizable area. Show tabs only with two or more
+documents. Page and zoom controls sit in the right margin so the bottom of the window stays available for writing.
 
 **Key characteristics**
 
@@ -122,7 +125,7 @@ Use plum for icons and text, muted plum for status and placeholders, and inactiv
 
 Use the bundled Nunito for the frame. Keep Qt’s native line metrics and spacing. The scale follows the task.
 
-- **Titles** use bold for dialogs and semibold for the temporary sheet and saved note. A note title drops to 14 px when the library area is narrower than 185 px.
+- **Titles** use bold for dialogs and semibold for the temporary sheet and saved note. Elide long titles and expose the path in a tooltip.
 - **Controls** use medium weight. Save and the pen width use semibold. Set status beneath the note title and center counters in the margin.
 - **Text editing** uses an 18 px preview. The size field controls text on the page independently.
 
@@ -147,7 +150,7 @@ Draw icons on a 24 px square with 1.8 px strokes and round caps and joins. Use 1
 - **Writing tools** fill the header height. The underline expands from 16 px to the tool width in 95 ms with Qt’s OutExpo easing. Change settings in place after the divider.
 - **Actions** start transparent. Use a 2 px plum border for keyboard focus. Disabled icons use 46% of their normal tint. Save uses white on wine and darkens on hover and press.
 - **Menus** use 6 px of padding and show unavailable entries at 52% opacity.
-- **Notes** open from the saved title in a list at least 295 px wide. Show the current note in semibold. Highlight the row under the pointer in wine on blush. Truncate long titles on the right and keep the full title and status in the tooltip.
+- **Documents** open from pinned folders, recent files or quick search. Show the current note in semibold. Highlight the row under the pointer in wine on blush. Truncate long titles on the right and keep the full title and status in the tooltip.
 - **Ink settings** pair a 24 px color sample with the width slider and a millimetre value. The picker offers two rows of six swatches with a wine ring for focus or selection. It blocks drawing while keeping the sheet at full brightness for color comparison.
 - **Page controls** center vertically in the right margin. A 30 px rule separates navigation from zoom. The count opens page actions and the percentage resets zoom.
 - **Dialogs** use a wrapped title, 20 px inset and right-aligned actions. The text editor changes its 1 px neutral border to 2 px wine on focus. Keep validation errors beside the field.
@@ -157,9 +160,9 @@ Draw icons on a 24 px square with 1.8 px strokes and round caps and joins. Use 1
 ### Do
 
 - **Do** keep the writing tools in one 56 px row down to 750 × 480.
-- **Do** place New note beside the saved title and Add page beside page navigation.
+- **Do** keep Export beside Save and Add page beside page navigation. Collapse Export to its icon below 1180 px.
 
 ### Don't
 
-- **Don't** put actions inside the rows of the note list.
+- **Don't** hide document actions behind nested menus.
 - **Don't** cover the writing area with a permanent library panel or footer.

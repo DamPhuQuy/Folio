@@ -45,7 +45,7 @@ Install these dependencies to build Folio and run its tests.
   Apple Clang 16+ or MSVC with `/std:c++latest`)
 - Qt 6.12.1+ with Quick, Quick Controls 2, Quick Dialogs, Quick Shapes,
   Concurrent, Test and the GIF and JPEG image plugins
-- Development packages for zlib, libzip and giflib 5.1+
+- Development packages for SQLite 3.37+, zlib, libzip and giflib 5.1+
 
 On Linux, run these commands from the repository root.
 
@@ -61,45 +61,31 @@ first command. For other platforms, see the
 
 ## Write and save your first note
 
-1. Write on the temporary sheet. **Calligraphy** starts at 0.6 mm.
-   Upstrokes stay fine and pressure broadens downstrokes. Choose **Pen**
-   for a fixed width.
-2. Press `Ctrl+S` (`⌘S` on macOS), name the note and choose a parent folder.
-   The app creates a `Folio` folder, adding a number if needed. It saves
-   subsequent edits automatically and reopens the library next time.
-3. Choose **Add page** in the right margin to continue the note or
-   **New note** beside the title to start another. Click the title to switch notes.
-   Open **Library** with the books icon at the top left and choose
-   **Page paper…** to switch to blank, dotted or graph paper.
+These steps describe the development build. Released v0.1.3 uses
+[legacy libraries](docs/FORMAT.md#library-layout) and cannot open `.folio`.
 
-Press `H` to highlight or `S` to select and move strokes. Press `E` to
-switch between the eraser and your last pen. The eraser removes whole
-strokes by default. Choose **Segment** to erase just part of a stroke.
+1. Start writing. After the first completed edit Folio saves a local draft.
+2. Press `Ctrl+S` (`⌘S` on macOS) and choose a name and location. Each
+   document is one `.folio` file. Subsequent edits save in the background.
+3. Use the right margin to add pages. Click the page counter to rearrange,
+   duplicate or move pages. Undo follows edits across pages.
+4. Press `Ctrl+B` to browse drafts, recent files and pinned folders.
+   Use `Ctrl+K` to find a document. Open another file with `Ctrl+O`.
 
 ## Open an existing library
 
-- For a folder containing `native.json`, choose **Library → Open native library…**.
-- For an older folder containing `index.json` and `Scribble/`, choose
-  **Library → Import older library…** and pick a destination outside the
-  source folder. Folio works on a separate copy and leaves the original intact.
+Use the document title menu and **Convert old library…** for folders
+containing `native.json` or `index.json`. Choose a separate destination.
+Use **Import .wcanvas…** for archives. Check the conversion report and
+keep the originals. See [recovery and backups](docs/NATIVE.md#save-and-reopen-notes).
 
 ## Share a page or note
 
-Choose **Library → Export**. You can share a page before saving the sheet.
-Save the note in a library to export it as a PDF or `.wcanvas` file.
-
-| What to share | Export option |
-| --- | --- |
-| The current page | PNG, JPEG or **Copy page as picture** |
-| All pages in order | **Note as PDF…** |
-| An editable note with saved replays | **Editable .wcanvas…** |
-
-**Saved replays can reveal deleted writing, text and pictures.** PDF, PNG
-and JPEG exports include only the visible page content.
-
-To import a `.wcanvas` file, open the destination library and choose
-**Library → Import .wcanvas…**. To back up all your notes, copy the
-[entire library folder](docs/FORMAT.md#library-layout).
+**Export** (`Ctrl+E`) creates PDF, PNG or JPEG files. **Share editable copy…**
+builds a new document without recorded replays or deleted objects.
+Recipients can move a layer to reveal objects beneath it. Share a rendered
+image instead when obscured material must stay private. **Save As…**
+retains the complete document, including any saved recordings.
 
 ## Verify the default build
 
