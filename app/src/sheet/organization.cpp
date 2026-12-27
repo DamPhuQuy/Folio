@@ -1,6 +1,7 @@
 #include "sheet/writingsheet.h"
 #include "library/catalog.h"
 #include "library/pages.h"
+#include <QFileInfo>
 
 QStringList WritingSheet::titles() const
 {
@@ -27,6 +28,8 @@ int WritingSheet::folderIndex() const
 
 QString WritingSheet::noteTitle() const
 {
+    if (standalone())
+        return draft() ? QString("Untitled") : QFileInfo(filePath()).completeBaseName();
     return Library::noteAt(book, row).title;
 }
 
@@ -37,7 +40,7 @@ int WritingSheet::noteIndex() const
 
 int WritingSheet::pageCount() const
 {
-    return row < 0 ? 1 : Library::noteAt(book, row).pages.size();
+    return standalone() ? qMax(1, int(file().pages.size())) : Library::noteAt(book, row).pages.size();
 }
 
 bool WritingSheet::add(const QString &name, bool newNote)
@@ -54,10 +57,12 @@ bool WritingSheet::add(const QString &name, bool newNote)
 }
 
 bool WritingSheet::addNote(const QString &name) { return add(name, true); }
-bool WritingSheet::addPage() { return add({}, false); }
+bool WritingSheet::addPage() { return standalone() ? editPages({number}, "add") : add({}, false); }
 
 bool WritingSheet::movePage(int destinationIndex)
 {
+    if (standalone())
+        return editPages({number}, "move", destinationIndex);
     if (row < 0 || destinationIndex < 0 || destinationIndex >= pageCount())
         return fail("No such page.");
     if (!save())
@@ -71,6 +76,8 @@ bool WritingSheet::movePage(int destinationIndex)
 
 bool WritingSheet::duplicatePage()
 {
+    if (standalone())
+        return editPages({number}, "duplicate");
     if (row < 0)
         return fail("Create a library first.");
     if (!save())
@@ -86,6 +93,8 @@ bool WritingSheet::duplicatePage()
 
 bool WritingSheet::removePage()
 {
+    if (standalone())
+        return editPages({number}, "remove");
     if (pageCount() <= 1)
         return fail("Keep at least one page in the note.");
     if (!save())
