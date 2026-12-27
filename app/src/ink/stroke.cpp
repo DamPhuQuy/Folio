@@ -13,14 +13,14 @@ qreal penRadius(qreal widthMm, bool calligraphy, qreal pressure)
     return widthMm * unitsPerMm * factor / 2;
 }
 
-void Stroke::append(QPointF point, qreal radius)
+void Stroke::append(QPointF point, qreal radius, qreal pressure)
 {
     if (!samples.isEmpty())
         radius = std::lerp(samples.constLast().radius, radius, 0.55);
-    appendExact(point, radius);
+    appendExact(point, radius, pressure);
 }
 
-void Stroke::appendExact(QPointF point, qreal radius)
+void Stroke::appendExact(QPointF point, qreal radius, qreal pressure)
 {
     maxRadius = std::max(maxRadius, radius);
     if (samples.isEmpty()) {
@@ -29,12 +29,13 @@ void Stroke::appendExact(QPointF point, qreal radius)
         auto &last = samples.last();
         if (point == last.point) {
             last.radius = radius;
+            last.pressure = pressure;
             return;
         }
         bounds.setCoords(std::min(point.x(), bounds.left()), std::min(point.y(), bounds.top()),
                          std::max(point.x(), bounds.right()), std::max(point.y(), bounds.bottom()));
     }
-    samples.append({point, radius});
+    samples.append({point, radius, pressure});
 }
 
 static qreal nibOpening(QPointF travel)
@@ -54,10 +55,12 @@ void Stroke::follow(QPointF previous, QPointF target, qreal widthMm, quint64 ela
         // Pin turns before measuring the nib so the first return sample gets the new direction.
         if (Ink::sharpTurn(lag, step) &&
             (QPointF::dotProduct(lag, step) < 0 || Ink::distanceSquared(previous, last.point, target) > 1))
-            append(previous, last.radius);
+            append(previous, last.radius, last.pressure);
     }
 
-    auto radius = penRadius(widthMm, calligraphy, pressure);
+    if (!(pressure >= 0 && pressure <= 1))
+        pressure = -1;
+    auto radius = penRadius(widthMm, calligraphy, pressure < 0 ? 0.5 : pressure);
     if (calligraphy && !samples.isEmpty()) {
         auto travel = target - samples.constLast().point;
         if (travel.isNull() && samples.size() > 1)
@@ -79,7 +82,7 @@ void Stroke::follow(QPointF previous, QPointF target, qreal widthMm, quint64 ela
         }
     }
     if (samples.isEmpty() || target == previous) {
-        append(target, radius);
+        append(target, radius, pressure);
         return;
     }
 
@@ -88,5 +91,5 @@ void Stroke::follow(QPointF previous, QPointF target, qreal widthMm, quint64 ela
     const auto distance = std::hypot(trail.x(), trail.y());
     if (distance > maxTrail)
         trail *= maxTrail / distance;
-    append(target - trail, radius);
+    append(target - trail, radius, pressure);
 }

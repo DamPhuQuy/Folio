@@ -19,14 +19,11 @@ QByteArrayView replayData(QByteArrayView metadata)
     return {};
 }
 
-bool replaceReplay(QByteArray &png, QByteArray &metadata, const QByteArray &gif)
+bool replaceReplay(QByteArray &metadata, const QByteArray &gif)
 {
-    if (png.size() < 45 || png.size() > maxPage || !png.startsWith(signature) ||
-        QByteArrayView(png).sliced(12, 4) != "IHDR")
+    if (metadata.size() > maxPage)
         return false;
-    // Preserve the original pixels and editable payload, even for legacy pages.
-    const auto recordingSize = gif.isEmpty() ? 0 : gif.size() + 12;
-    QByteArray image(signature), extra;
+    QByteArray extra;
     for (auto rest = QByteArrayView(metadata); !rest.isEmpty();) {
         const auto full = nextChunk(rest);
         if (full.isEmpty())
@@ -34,6 +31,26 @@ bool replaceReplay(QByteArray &png, QByteArray &metadata, const QByteArray &gif)
         if (full.sliced(4, 4) != "sINK")
             extra.append(full.data(), full.size());
     }
+    if (!gif.isEmpty()) {
+        if (extra.size() + gif.size() + 12 > maxPage)
+            return false;
+        appendChunk(extra, "sINK", gif);
+    }
+    metadata.swap(extra);
+    return true;
+}
+
+bool replaceReplay(QByteArray &png, QByteArray &metadata, const QByteArray &gif)
+{
+    if (png.size() < 45 || png.size() > maxPage || !png.startsWith(signature) ||
+        QByteArrayView(png).sliced(12, 4) != "IHDR")
+        return false;
+    // Preserve the original pixels and editable payload, even for legacy pages.
+    auto extra = metadata;
+    if (!replaceReplay(extra, gif))
+        return false;
+    const auto recordingSize = gif.isEmpty() ? 0 : gif.size() + 12;
+    QByteArray image(signature);
     for (auto rest = QByteArrayView(png).sliced(8); !rest.isEmpty();) {
         const auto full = nextChunk(rest);
         if (full.isEmpty())
@@ -42,10 +59,7 @@ bool replaceReplay(QByteArray &png, QByteArray &metadata, const QByteArray &gif)
         if (tag == "IEND") {
             if (full.size() != 12 || !rest.isEmpty() || image.size() + recordingSize + 12 > maxPage)
                 return false;
-            if (!gif.isEmpty()) {
-                appendChunk(image, "sINK", gif);
-                extra.append(QByteArrayView(image).last(recordingSize));
-            }
+            image.append(QByteArrayView(extra).last(recordingSize));
             image.append(full.data(), full.size());
             png.swap(image);
             metadata.swap(extra);

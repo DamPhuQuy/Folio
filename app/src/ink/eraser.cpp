@@ -76,7 +76,7 @@ std::optional<QList<Stroke>> Stroke::cut(QPointF from, QPointF to, qreal eraserR
         if (start)
             part.appendExact(start->point, start->radius);
         for (auto i = first; i < end; ++i)
-            part.appendExact(samples[i].point, samples[i].radius);
+            part.appendExact(samples[i].point, samples[i].radius, samples[i].pressure);
         if (tip)
             part.appendExact(tip->point, tip->radius);
     };

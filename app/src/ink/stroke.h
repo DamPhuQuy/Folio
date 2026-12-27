@@ -12,6 +12,7 @@ class QPainter;
 struct Sample {
     QPointF point;
     qreal radius;
+    qreal pressure = -1; // Unknown for mouse input and legacy diameter samples.
 };
 
 struct Stroke {
@@ -27,11 +28,11 @@ struct Stroke {
     bool isImage() const { return object.contains(QLatin1StringView("data")); }
     int layer() const { return isImage() ? 0 : isText() ? 2 : 1; }
 
-    void append(QPointF point, qreal radius);
-    void appendExact(QPointF point, qreal radius);
+    void append(QPointF point, qreal radius, qreal pressure = -1);
+    void appendExact(QPointF point, qreal radius, qreal pressure = -1);
     void paint(QPainter &painter) const;
     void follow(QPointF previous, QPointF target, qreal widthMm, quint64 elapsedMs,
-                bool calligraphy = false, qreal pressure = 0.5);
+                bool calligraphy = false, qreal pressure = -1);
     bool hit(QPointF from, QPointF to, qreal eraserRadius) const;
     std::optional<QList<Stroke>> cut(QPointF from, QPointF to, qreal eraserRadius) const;
 };

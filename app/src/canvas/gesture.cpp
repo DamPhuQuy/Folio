@@ -150,7 +150,7 @@ void Canvas::settleTip(QPointF point)
 {
     auto &stroke = current.strokes[nextId];
     if (stroke.samples.constLast().point != point) {
-        stroke.append(point, stroke.samples.constLast().radius);
+        stroke.append(point, stroke.samples.constLast().radius, previousPressure);
         dirty.insert(nextId);
         update();
     }

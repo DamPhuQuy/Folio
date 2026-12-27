@@ -85,7 +85,8 @@ bool readVectors(const QByteArray &bytes, bool native, Page &page, bool requireB
                 factor = type == "calligraphy" ? (1 + 2 * p) / 3 : p > 0 ? 0.35 + 1.3 * p : 1;
             if (stroke.pencil)
                 factor *= pencilScale;
-            stroke.appendExact(QPointF(x, y) * pageScale, width * factor * pageScale / 2);
+            stroke.appendExact(QPointF(x, y) * pageScale, width * factor * pageScale / 2,
+                               !diameter && !shape && pressure.isDouble() ? p : -1);
         }
         if (shape && (stroke.samples.size() < 2 || !budget.take(stroke)))
             return false;

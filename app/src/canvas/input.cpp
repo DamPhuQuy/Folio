@@ -33,7 +33,7 @@ bool Canvas::eventFilter(QObject *, QEvent *event)
     if (active != Tablet)
         hasPressure = e->device()->hasCapability(QInputDevice::Capability::Pressure);
     hasPressure |= p > 0 && p < 1;
-    const auto pressure = hasPressure ? p : 0.5;
+    const auto pressure = hasPressure ? p : -1;
     if (type == QEvent::TabletPress && e->button() == Qt::LeftButton && active != Mouse) {
         if (active == Tablet)
             finish(previous);
@@ -70,19 +70,19 @@ bool Canvas::eventFilter(QObject *, QEvent *event)
 void Canvas::mousePressEvent(QMouseEvent *event)
 {
     if (active == None)
-        begin(Mouse, event->position(), 0.5, event->timestamp());
+        begin(Mouse, event->position(), -1, event->timestamp());
 }
 
 void Canvas::mouseMoveEvent(QMouseEvent *event)
 {
     if (active == Mouse)
-        move(event->position(), 0.5, event->timestamp());
+        move(event->position(), -1, event->timestamp());
 }
 
 void Canvas::mouseReleaseEvent(QMouseEvent *event)
 {
     if (active == Mouse)
-        finish(event->position(), 0.5, event->timestamp());
+        finish(event->position(), -1, event->timestamp());
 }
 
 void Canvas::mouseUngrabEvent()
