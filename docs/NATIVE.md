@@ -69,7 +69,8 @@ read the new files. They will only show the edits in the original library.
 
 Use `Ctrl+B` to browse files, pin folders and open drafts. Pinning the
 sidebar reserves space beside the page. Unpinning a folder leaves its
-contents on disk. Use `Ctrl+K` to search by name or path. On macOS use
+contents on disk. Use `Ctrl+K` to search by name or path. Clear the search
+with the × in the field or close the sidebar with `Esc`. On macOS use
 Command for the corresponding editing shortcuts.
 
 Open any document with `Ctrl+O` or pass its path to the executable. A
@@ -223,8 +224,11 @@ session, duplicate pages and earlier exports intact. Older backups may also cont
   ring stays visible throughout the stroke.
 - **Highlighter** (`H`) starts at 4 mm and 24% opacity. Double back over a
   word without lifting to keep the color even. Lift and highlight again to
-  make it darker. Use the color dot for presets or a custom color. Each
-  writing tool remembers its own color for the session.
+  make it darker.
+- Tap a color on the toolbar to switch ink. The arrow opens the full
+  palette and **Custom color…**. On narrow windows or with a custom ink,
+  tap the current color dot to open the palette. Drag the tapered slider
+  to change stroke width. Each pen remembers its own color and width.
 - All three writing tools mark the page on contact. The ink follows with
   a 9 ms smoothing time constant and trails the latest sample by at most four
   page pixels. After 18 ms without movement, or immediately on lift, the
