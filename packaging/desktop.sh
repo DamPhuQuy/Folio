@@ -2,12 +2,6 @@
 set -euo pipefail
 
 vcpkg_root=${VCPKG_INSTALLATION_ROOT:-/usr/local/share/vcpkg}
-vcpkg install --triplet "$TRIPLET" 'libzip[core]' giflib zlib
-cmake -S app -B out/app -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_TOOLCHAIN_FILE="$vcpkg_root/scripts/buildsystems/vcpkg.cmake" \
-    -DVCPKG_TARGET_TRIPLET="$TRIPLET" -DCMAKE_INSTALL_BINDIR=.
-cmake --build out/app --config Release --parallel 4
-ctest --test-dir out/app -C Release --output-on-failure --no-tests=error
 cmake --install out/app --config Release --prefix "$PWD/out/stage"
 
 version=$(sed -n 's/^CMAKE_PROJECT_VERSION:STATIC=//p' out/app/CMakeCache.txt | tr -d '\r')

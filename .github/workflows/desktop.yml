@@ -32,6 +32,8 @@ jobs:
             qt: clang_64
             triplet: x64-osx
     runs-on: ${{ matrix.runner }}
+    env:
+      TRIPLET: ${{ matrix.triplet }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,12 +49,26 @@ jobs:
           arch: ${{ matrix.qt }}
           archives: qtbase qtdeclarative qtsvg qttools
           cache: true
-      - name: Build, test and package the desktop app
+      - name: Install native libraries
+        if: runner.os != 'Linux'
+        shell: bash
+        run: vcpkg install --triplet "$TRIPLET" 'libzip[core]' giflib zlib
+      - name: Build the desktop app
+        if: runner.os != 'Linux'
+        shell: bash
+        run: |
+          cmake -S app -B out/app -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE="${VCPKG_INSTALLATION_ROOT:-/usr/local/share/vcpkg}/scripts/buildsystems/vcpkg.cmake" \
+            -DVCPKG_TARGET_TRIPLET="$TRIPLET" -DCMAKE_INSTALL_BINDIR=.
+          cmake --build out/app --config Release --parallel 4
+      - name: Run the desktop tests
+        if: runner.os != 'Linux'
+        run: ctest --test-dir out/app -C Release --output-on-failure --no-tests=error --timeout 120
+      - name: Package and smoke-test the desktop app
         if: runner.os != 'Linux'
         shell: bash
         env:
           PLATFORM: ${{ matrix.platform }}
-          TRIPLET: ${{ matrix.triplet }}
         run: bash packaging/desktop.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

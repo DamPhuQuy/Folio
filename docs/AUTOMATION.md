@@ -39,8 +39,8 @@ licenses and Qt component lists, use `--appimage-extract` and open
 
 ## Windows and macOS
 
-The [desktop packaging script](../packaging/desktop.sh) builds with Qt
-6.8.3 and uses vcpkg for libzip, giflib and zlib. CMake stages Folio with
+The workflow builds with Qt 6.8.3 and uses vcpkg for libzip, giflib and
+zlib. The [packaging script](../packaging/desktop.sh) stages Folio with
 its Qt dependencies. The Windows job extracts the portable ZIP and runs
 the startup check with the Qt SDK removed from the search path. Each Mac
 job creates a disk image, mounts it read-only, checks the bundle signature
