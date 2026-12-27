@@ -396,6 +396,7 @@ private slots:
             root = QUrl::fromLocalFile(ink->folder());
             QVERIFY(!ink->modified());
             QCOMPARE(ink->titles(), QStringList{"Tập viết"});
+            QTRY_COMPARE(window->title(), QStringLiteral("Tập viết — Folio"));
             WritingSheet other;
             QVERIFY(!other.openLibrary(root));
             tap(120);
@@ -429,6 +430,9 @@ private slots:
             QCOMPARE(ink->sheet().strokes.size(), 3);
             QVERIFY(ink->addNote("New note"));
             QCOMPARE(ink->noteIndex(), 1);
+            QTRY_COMPARE(window->title(), QStringLiteral("New note — Folio"));
+            QVERIFY(ink->renameNote("Revised"));
+            QTRY_COMPARE(window->title(), QStringLiteral("Revised — Folio"));
             QVERIFY(window->close());
         }
         WritingSheet reopened;

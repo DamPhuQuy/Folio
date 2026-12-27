@@ -13,6 +13,7 @@ Item {
     signal failed(string reason)
 
     readonly property bool hasLibrary: ink.folder.length > 0
+    readonly property alias currentTitle: notes.currentText
     Timer { id: copyNotice; interval: 2500 }
     property bool closeAfterSave: false
 

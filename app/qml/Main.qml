@@ -5,7 +5,7 @@ import QtQuick.Dialogs as Files
 
 ApplicationWindow {
     id: window
-    title: library.hasLibrary ? view.sheet.titles[view.sheet.noteIndex] + " — Folio" : "Folio"
+    title: library.hasLibrary ? library.currentTitle + " — Folio" : "Folio"
     visible: true
     width: 1180
     height: 800
