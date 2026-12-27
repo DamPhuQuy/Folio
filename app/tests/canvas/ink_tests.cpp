@@ -185,7 +185,7 @@ private slots:
         engine.loadFromModule("Folio", "Main");
         QVERIFY(!engine.rootObjects().isEmpty());
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
-        QVERIFY(window && QTest::qWaitForWindowActive(window));
+        QVERIFY(window && showForCapture(*window));
         auto *ink = window->findChild<Canvas *>("ink");
         auto *view = window->findChild<QQuickItem *>("pageView");
         QVERIFY(ink && view);
@@ -367,7 +367,8 @@ private slots:
             node.sync(stroke, &s.window, {0, 0, 1024, 1024}, false);
             tiles = node.firstChild()->childCount();
         }, Qt::ConnectionType(Qt::DirectConnection | Qt::SingleShotConnection));
-        s.window.update();
+        // Trigger synchronization even if the compositor has paused frame callbacks.
+        QVERIFY(!s.window.grabWindow().isNull());
         // Four diagonal tiles and two neighbours at each of three crossings.
         QTRY_COMPARE(tiles.load(), 10);
     }
