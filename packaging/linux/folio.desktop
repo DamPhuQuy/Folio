@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Folio
+Comment=Write and organize handwritten notes
+Exec=folio
+Icon=folio
+Terminal=false
+Categories=Office;Education;
