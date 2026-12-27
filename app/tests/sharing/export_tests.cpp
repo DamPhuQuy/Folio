@@ -1,3 +1,5 @@
+#include "sharing/batch.h"
+#include "page/png.h"
 #include "sharing/export.h"
 #include "page/objects.h"
 #include "page/paper.h"
@@ -24,6 +26,163 @@ class ExportTests : public QObject {
     }
 
 private slots:
+    void rangesAndDraft()
+    {
+        QCOMPARE(Output::range("1–3, 5, 3, 8-9", 9), QList<int>({0, 1, 2, 4, 7, 8}));
+        for (const auto text : {"", "0", "-1", "1,", "1-2-3", "2-1", "4–", "9, 10"})
+            QVERIFY(Output::range(text, 9).isEmpty());
+
+        QTemporaryDir tmp;
+        Output::Source draft;
+        draft.current = 0;
+        draft.live = blankPage({{"size", "a8"}});
+        draft.name = "Draft";
+        draft.pages = {0};
+        Output::Batch job{{draft}, tmp.path(), "jpg"};
+        QCOMPARE(Output::run(job).written, QStringList{tmp.filePath("Draft.jpg")});
+        QCOMPARE(Output::run(job).written, QStringList{tmp.filePath("Draft (1).jpg")});
+        job.collision = Output::Skip;
+        QCOMPARE(Output::run(job).skipped, QStringList{tmp.filePath("Draft.jpg")});
+        job.collision = Output::Replace;
+        job.sources[0].live = blankPage({{"size", "a8"}, {"bg", "red"}});
+        QCOMPARE(Output::run(job).written, QStringList{tmp.filePath("Draft.jpg")});
+        QVERIFY(QImage(tmp.filePath("Draft.jpg")).pixelColor(10, 10).green() < 10);
+        job.format = "pdf";
+        QCOMPARE(Output::run(job).written, QStringList{tmp.filePath("Draft.pdf")});
+    }
+
+    void snapshotAndCancel()
+    {
+        QTemporaryDir tmp;
+        QString error;
+        Document::File source;
+        const auto red = blankPage({{"size", "a8"}, {"bg", "red"}});
+        const auto blue = blankPage({{"size", "a8"}, {"bg", "blue"}});
+        QVERIFY(Document::create(source, tmp.filePath("Bài 3.folio"), red, error));
+        for (int i = 1; i < 3; ++i)
+            QVERIFY(Document::insert(source, i, red, error));
+        Output::Batch job{Output::collect({source.path}), tmp.path(), "png"};
+        job.sources[0].pages = {0, 2};
+        job.sources[0].live = blue;
+        job.sources[0].current = 0;
+        bool changed = false;
+        const auto report = Output::run(job, [&](int done, const QString &) {
+            if (!changed && done == 1)
+                changed = Document::save(source, 2, blue, error);
+            return true;
+        });
+        QVERIFY2(changed, qPrintable(error));
+        QCOMPARE(report.errors, QStringList());
+        QCOMPARE(report.written.size(), 2);
+        const auto first = tmp.filePath("Bài 3/Bài 3-001.png");
+        const auto last = tmp.filePath("Bài 3/Bài 3-003.png");
+        QCOMPARE(report.written, QStringList({first, last}));
+        QCOMPARE(QImage(first).pixelColor(10, 10), QColor(Qt::blue));
+        QCOMPARE(QImage(last).pixelColor(10, 10), QColor(Qt::red));
+
+        job.sources[0].file = source;
+        job.collision = Output::Replace;
+        const auto canceled = Output::run(job, [](int done, const QString &) { return done < 2; });
+        QVERIFY(canceled.canceled);
+        QCOMPARE(canceled.written, QStringList{first});
+        QCOMPARE(QImage(last).pixelColor(10, 10), QColor(Qt::red));
+        QVERIFY(QDir(tmp.filePath("Bài 3")).entryList({".folio-*"}, QDir::Dirs | QDir::Hidden).isEmpty());
+    }
+
+    void partialBatchAndMergedFailure()
+    {
+        QTemporaryDir tmp;
+        QDir root(tmp.path());
+        QVERIFY(root.mkpath("One/Week"));
+        QVERIFY(root.mkpath("Two/Week"));
+        const auto page = blankPage({{"size", "a8"}});
+        Document::File file;
+        QString error;
+        for (const auto dir : {"One", "Two"})
+            QVERIFY(Document::create(file, tmp.filePath(QString(dir) + "/Week/Lesson.folio"), page, error));
+        const auto broken = tmp.filePath("Missing.folio");
+        QVERIFY(QFile(broken).open(QFile::WriteOnly));
+        Output::Batch job{Output::collect({tmp.path()}), tmp.path()};
+        const auto report = Output::run(job);
+        QCOMPARE(report.written, QStringList({tmp.filePath("One/Week/Lesson.pdf"), tmp.filePath("Two/Week/Lesson.pdf")}));
+        QCOMPARE(report.errors.size(), 1);
+        QCOMPARE(report.failed.size(), 1);
+
+        job.mergedName = "All";
+        job.collision = Output::Replace;
+        QFile old(tmp.filePath("All.pdf"));
+        QVERIFY(old.open(QFile::WriteOnly));
+        QCOMPARE(old.write("original"), 8);
+        old.close();
+        auto merge = Output::run(job);
+        QCOMPARE(merge.failed.size(), 3);
+        QVERIFY(merge.written.isEmpty());
+        QVERIFY(old.open(QFile::ReadOnly));
+        QCOMPARE(old.readAll(), QByteArray("original"));
+        old.close();
+        QVERIFY(QFile::remove(broken));
+        QVERIFY(Document::create(file, broken, page, error));
+        for (auto &item : merge.failed)
+            item.refresh();
+        job.sources = merge.failed;
+        QCOMPARE(Output::run(job).written, QStringList{old.fileName()});
+#ifdef QT_PDF_LIB
+        QPdfDocument pdf(nullptr);
+        QCOMPARE(pdf.load(old.fileName()), QPdfDocument::Error::None);
+        QCOMPARE(pdf.pageCount(), 3);
+#endif
+        job.sources = report.failed;
+        job.sources.first().refresh();
+        job.mergedName.clear();
+        QCOMPARE(Output::run(job).written, QStringList{tmp.filePath("Missing.pdf")});
+    }
+
+    void editableCopyRebuildsCurrentAssets()
+    {
+        QTemporaryDir tmp;
+        auto page = blankPage({{"size", "a8"}, {"private", "old content"}});
+        page.metadata += Png::chunk("sINK", "old content") + Png::chunk("wcOl", "old content") + Png::chunk("wcRs", "old content");
+        auto bytes = solidPng(Qt::red);
+        bytes.insert(bytes.size() - 12, Png::chunk("sINK", "old content"));
+        const auto photo = QString::fromLatin1("data:image/png;base64," + bytes.toBase64());
+        QVERIFY(makeObject(page.strokes[1], {{"x", 10}, {"y", 10}, {"w", 210}, {"h", 160}, {"data", photo}}));
+        QVERIFY(makeObject(page.strokes[2], {{"txt", "Việt"}, {"x", 20}, {"y", 70}, {"size", 36}, {"color", "blue"},
+                                             {"unknown", "old content"}}));
+        page.strokes[3].append({20, 20}, 2);
+        page.strokes[3].append({100, 20}, 2);
+        Document::File source;
+        source.metadata["name"] = "old content";
+        QString error;
+        QVERIFY(Document::create(source, tmp.filePath("Original.folio"), page, error));
+        QVERIFY(Document::insert(source, 1, page, error));
+        Output::Batch job{Output::collect({source.path}), tmp.path(), "folio"};
+        job.sources[0].name = "Shared";
+        const auto result = Output::run(job);
+        QCOMPARE(result.errors, QStringList());
+        QCOMPARE(result.written.size(), 1);
+        QFile file(result.written.first());
+        QVERIFY(file.open(QFile::ReadOnly));
+        QVERIFY(!file.readAll().contains("old content"));
+        file.close();
+        Document::File clean;
+        QVERIFY(Document::open(clean, file.fileName(), error));
+        QVERIFY(clean.id != source.id);
+        QCOMPARE(clean.pages.size(), 2);
+        Page out;
+        QVERIFY(Document::load(clean, 1, out, error));
+        QCOMPARE(Output::flatten(out), Output::flatten(page));
+        QVERIFY(out.metadata.isEmpty());
+        QCOMPARE(out.strokes[2].object["txt"].toString(), "Việt");
+        QCOMPARE(out.strokes[3].samples.size(), 2);
+        const auto data = out.strokes[1].object["data"].toString().section(',', 1).toLatin1();
+        QVERIFY(!QByteArray::fromBase64(data).contains("old content"));
+        out.strokes.remove(3);
+        QVERIFY(Document::save(clean, 1, out, error));
+        QVERIFY(Document::load(source, 1, out, error));
+        QCOMPARE(out.strokes.size(), 3);
+        QVERIFY(out.metadata.contains("old content"));
+    }
+
     void paperOptions()
     {
         const auto page = blankPage({{"size", "a8"}, {"bg", "yellow"}});
