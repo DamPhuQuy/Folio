@@ -41,7 +41,7 @@ Mỗi bước đánh số là một commit dự kiến, kèm kiểm thử cho h�
 
 1. **Một cửa sổ.** Đăng ký QML trong [app/CMakeLists.txt](../../app/CMakeLists.txt). Nối [DocumentBar](../../app/qml/DocumentBar.qml), [Explorer](../../app/qml/Explorer.qml) và phím tắt vào cùng hộp thoại. Chuyển nội dung [Storage & Recovery](../../app/qml/BackupDialog.qml) sang một trang, giữ xem lịch sử, phục hồi bản sao và sao lưu thủ công. Dùng tùy chọn Reduce motion cho ca lưu và mở lại đầu tiên.
 2. **Điều hướng và nhập liệu.** Cuộn độc lập, nhớ danh mục, tìm theo từ khóa, lọc giá trị đã đổi, tự hiện mục nhận tiêu điểm. Dùng lại [ActionButton](../../app/qml/ActionButton.qml). Kiểm tra phím chữ trong ô tìm kiếm khi ghim sidebar, `Ctrl+B`, `Ctrl+K`, thứ tự `Esc`, trả tiêu điểm và chạm ra ngoài. Thêm từ khóa và ca kiểm thử cùng từng trang mới.
-3. **Tách lỗi nền khỏi lỗi tài liệu.** Sửa [Workspace](../../app/src/workspace/jobs.cpp) để lưu đúng trường và gắn kết quả sao lưu với lượt và đích thực tế. Tái hiện A đang chạy rồi chuyển sang B. Tách thông báo nền khỏi hộp thoại lỗi ở [Main.qml](../../app/qml/Main.qml). Thử mất ổ ngoài, Retry và phục hồi bản hợp lệ. Giữ đường lưu cứu hộ của [WritingSheet](../../app/src/sheet/autosave.cpp).
+3. **Tách lỗi nền khỏi lỗi tài liệu.** Sửa [Workspace](../../app/src/workspace/jobs.cpp) để lưu đúng trường và gắn kết quả sao lưu với lượt và đích thực tế. Tái hiện A đang chạy rồi chuyển sang B. Tách thông báo nền khỏi hộp thoại lỗi ở [Main.qml](../../app/qml/Main.qml). Thử mất ổ ngoài, Retry và phục hồi bản hợp lệ. Giữ đường lưu cứu hộ của [WritingSheet](../../app/src/sheet/session/autosave.cpp).
 
 **Qua mốc khi** ca đầu tiên ở đầu kế hoạch đạt ở 750 × 480, các thao tác lưu trữ cũ còn đầy đủ, lỗi sao lưu không ngắt nét và B không nhận kết quả xác minh của A.
 
@@ -61,7 +61,7 @@ Mỗi bước đánh số là một commit dự kiến, kèm kiểm thử cho h�
 1. **Màu khung.** Tách bảng màu đang cố định trong Main.qml. Dùng chung cho thanh công cụ, sidebar, tab, menu, hộp thoại và trạng thái lỗi. Thêm năm theme, màu nhấn, High contrast và kiểm tra tương phản. Thay màu khi đổi theme mà vẫn giữ nguyên vị trí trang, nét và lịch sử.
 2. **Theme cá nhân.** Tạo, nhân bản, đổi tên, chỉnh HEX, xem trước, khôi phục, xóa và trao đổi JSON. Kiểm tra tên trùng, tệp lỗi và bảo vệ theme gốc. Tái sử dụng bộ kiểm tra khi nhập cấu hình tổng ở M7.
 3. **Giấy mặc định và kế thừa.** Kiểm tra mọi nơi tạo giấy trong [sheet](../../app/src/sheet/) và [workspace](../../app/src/workspace/). Truyền cấu hình lúc tạo. Giữ quy tắc đọc trang cũ của [paper.cpp](../../app/src/page/paper/paper.cpp). Thử thêm, nhân bản, chuyển trang, thay trang cuối, nền khóa và ảnh nhúng. Đối chiếu danh sách trường được giữ trong [bản chia sẻ sạch](../../app/src/sharing/output/batch.cpp).
-4. **Adaptive Paper.** Thống nhất màu xem giữa [scene.cpp](../../app/src/canvas/render/scene.cpp), [stroke_node.cpp](../../app/src/canvas/render/stroke_node.cpp), [preview.cpp](../../app/src/sheet/preview.cpp), vùng thử và [Replay](../../app/src/playback/replay.cpp). Kiểm tra chuyển theme khi tác vụ dựng ảnh cũ chưa trả kết quả. So từng đầu ra Q49 với bản màu gốc.
+4. **Adaptive Paper.** Thống nhất màu xem giữa [scene.cpp](../../app/src/canvas/render/scene.cpp), [stroke_node.cpp](../../app/src/canvas/render/stroke_node.cpp), [preview.cpp](../../app/src/sheet/pages/preview.cpp), vùng thử và [Replay](../../app/src/playback/replay.cpp). Kiểm tra chuyển theme khi tác vụ dựng ảnh cũ chưa trả kết quả. So từng đầu ra Q49 với bản màu gốc.
 
 **Qua mốc khi** bản sao chỉnh sửa mở trên máy khác còn đúng mực và giấy, ảnh nhập không đổi màu, xuất đúng xem trước. Chỉ cho ghi kiểu khoảng cách mới sau khi chứng minh cách đọc tương thích hoặc mở bảo vệ.
 
@@ -75,7 +75,7 @@ Mỗi bước đánh số là một commit dự kiến, kèm kiểm thử cho h�
 
 ## M6 · Phiên và nhiều cửa sổ
 
-1. **Chọn phiên khởi động.** Tách yêu cầu mở trực tiếp, cửa sổ chính và cửa sổ phụ tại [main.cpp](../../app/src/main.cpp). Đối chiếu các nơi ghi `lastDocument` trong [documents.cpp](../../app/src/sheet/documents.cpp) và [autosave.cpp](../../app/src/sheet/autosave.cpp). Thử đóng cửa sổ phụ sau cùng và tự lưu nháp ở hai cửa sổ.
+1. **Chọn phiên khởi động.** Tách yêu cầu mở trực tiếp, cửa sổ chính và cửa sổ phụ tại [main.cpp](../../app/src/main.cpp). Đối chiếu các nơi ghi `lastDocument` trong [documents.cpp](../../app/src/sheet/session/documents.cpp) và [autosave.cpp](../../app/src/sheet/session/autosave.cpp). Thử đóng cửa sổ phụ sau cùng và tự lưu nháp ở hai cửa sổ.
 2. **Phục hồi theo nhu cầu.** Khôi phục thứ tự và tab hiện hành, dùng định danh trang trước tọa độ cũ. Chỉ mở tài liệu nền khi chọn. Thử tệp bị khóa, tệp mất, tài liệu gây lỗi lặp, nháp cần cứu và tệp trắng. Tránh gọi đường ghi Recent khi chỉ lập lại danh sách tab nền.
 3. **Đồng bộ cấu hình.** Dùng cơ chế ghép trường M1 và xử lý thay đổi từ cửa sổ khác tại điểm an toàn theo Q36–Q37. Thử hai tiến trình sửa cùng trường, khác trường và sửa trong khi một bên đang viết. Kiểm tra tab, Focus và zoom riêng từng cửa sổ.
 

@@ -1,5 +1,5 @@
 #include "documents.h"
-#include "sheet/preview.h"
+#include "sheet/pages/preview.h"
 #include "sheet/writingsheet.h"
 #include "playback/replay.h"
 

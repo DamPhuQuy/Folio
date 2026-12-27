@@ -1,6 +1,6 @@
 #include "sheet/writingsheet.h"
 #include "page/paper/paper.h"
-#include "sheet/preview.h"
+#include "sheet/pages/preview.h"
 #include <QScopeGuard>
 #include <QSettings>
 #include <QStandardPaths>

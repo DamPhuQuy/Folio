@@ -1,5 +1,5 @@
 #include "sheet/writingsheet.h"
-#include "sheet/preview.h"
+#include "sheet/pages/preview.h"
 #include "page/paper/paper.h"
 #include "page/format/png.h"
 

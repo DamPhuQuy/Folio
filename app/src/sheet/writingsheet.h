@@ -1,7 +1,7 @@
 #pragma once
 
 #include "canvas/canvas.h"
-#include "sheet/session.h"
+#include "sheet/session/session.h"
 #include <vector>
 #include "library/library.h"
 #include "library/pages/page_store.h"

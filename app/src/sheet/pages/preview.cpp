@@ -1,4 +1,4 @@
-#include "sheet/preview.h"
+#include "sheet/pages/preview.h"
 #include "page/objects/paint.h"
 #include "canvas/render/adaptive.h"
 

@@ -9,8 +9,8 @@ tô sáng, tìm kiếm và đổi tên dùng `f7b8184`. Bộ đo thư viện cũ
 
 ## Bảo vệ Undo
 
-[Kiểm tra lệnh trên trang](../../app/src/sheet/document_pages.cpp) tính cả
-trang trắng thay thế trước khi ghi vào nguồn hoặc đích. [Chi phí Undo](../../app/src/sheet/document_history.cpp)
+[Kiểm tra lệnh trên trang](../../app/src/sheet/pages/document_pages.cpp) tính cả
+trang trắng thay thế trước khi ghi vào nguồn hoặc đích. [Chi phí Undo](../../app/src/sheet/session/document_history.cpp)
 chỉ tính một lần cho ảnh dùng chung trong cùng lệnh. Giữ giới hạn 256 MiB
 cho Undo/Redo toàn phiên. Khi tổng nhiều lệnh vượt hạn mức, Folio vẫn
 có thể loại các lệnh cũ nhất.

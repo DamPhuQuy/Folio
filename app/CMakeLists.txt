@@ -51,17 +51,18 @@ qt_add_qml_module(ink STATIC
         src/canvas/tools/stencil.cpp src/canvas/tools/laser_trail.cpp
         src/canvas/editing/objects.cpp src/canvas/editing/shapes.cpp src/canvas/editing/selection.cpp
         src/canvas/render/scene.cpp src/canvas/render/stroke_node.cpp
-        src/sheet/session_store.cpp
         src/playback/replay.h src/playback/replay.cpp
         src/sheet/writingsheet.h src/sheet/writingsheet.cpp
-        src/sheet/documents.cpp src/sheet/document_history.cpp src/sheet/document_pages.cpp
-        src/sheet/preview.h src/sheet/preview.cpp
-        src/sheet/exporter.h src/sheet/exporter.cpp
+        src/sheet/session/documents.cpp src/sheet/session/document_history.cpp
+        src/sheet/session/session_store.cpp src/sheet/session/autosave.cpp
+        src/sheet/pages/document_pages.cpp src/sheet/pages/organization.cpp
+        src/sheet/pages/preview.h src/sheet/pages/preview.cpp
+        src/sheet/output/exporter.h src/sheet/output/exporter.cpp src/sheet/output/output.cpp
         src/workspace/workspace.h src/workspace/workspace.cpp src/workspace/jobs.cpp
-        src/sheet/organization.cpp src/sheet/autosave.cpp src/sheet/output.cpp
 )
 # Qt's generated type registration includes QML element headers by basename.
-target_include_directories(ink PRIVATE src src/canvas src/playback src/settings src/sheet src/workspace)
+target_include_directories(ink PRIVATE
+    src src/canvas src/playback src/settings src/sheet src/sheet/pages src/sheet/output src/workspace)
 target_link_libraries(ink
     PUBLIC Qt6::Quick folio_settings folio_library folio_replay folio_workspace
     PRIVATE Qt6::QuickControls2 Qt6::QuickDialogs2 Qt6::Widgets Qt6::Concurrent folio_sharing)
