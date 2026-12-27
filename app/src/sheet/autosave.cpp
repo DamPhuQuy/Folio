@@ -1,49 +1,114 @@
 #include "sheet/writingsheet.h"
 
+#include <QFileInfo>
+#include <QSettings>
 #include <QtConcurrentRun>
 
 void WritingSheet::setupAutosave()
 {
     idle.setSingleShot(true);
-    idle.setInterval(700);
+    continuous.setSingleShot(true);
     connect(this, &Canvas::edited, this, [this] {
-        changed = !book.root.isEmpty() || !sheet().strokes.isEmpty() || !sheet().paper.isEmpty();
-        if (!book.root.isEmpty())
-            idle.start();
+        changed = true;
+        if (standalone() && filePath().isEmpty() && !inFlight) {
+            startSave();
+            return;
+        }
+        idle.start(700);
+        if (!continuous.isActive())
+            continuous.start(5000);
         emit statusChanged();
     });
-    connect(&idle, &QTimer::timeout, this, [this] {
+    const auto flush = [this] {
+        if (!changed)
+            return;
+        // Never include a live, cancellable stroke in a snapshot.
         if (writing() || inFlight || busy())
-            idle.start();
-        else if (changed)
+            continuous.start(100);
+        else
             startSave();
+    };
+    connect(&idle, &QTimer::timeout, this, flush);
+    connect(&continuous, &QTimer::timeout, this, flush);
+    connect(&writer, &QFutureWatcherBase::finished, this, [this] {
+        if (inFlight && !standalone() && writer.isFinished())
+            completeSave();
     });
-    connect(&writer, &QFutureWatcher<Library::SaveResult>::finished, this, [this] {
-        if (inFlight && writer.isFinished())
+    connect(&documentWriter, &QFutureWatcherBase::finished, this, [this] {
+        if (inFlight && standalone() && documentWriter.isFinished())
             completeSave();
     });
 }
 
 void WritingSheet::startSave()
 {
+    idle.stop();
+    continuous.stop();
     changed = false;
     inFlight = true;
-    message.clear();
-    // Qt's shared containers give the worker a stable snapshot while writing continues.
-    writer.setFuture(QtConcurrent::run(Library::savePage, book, row, number, sheet()));
+    // Shared containers give the worker a stable snapshot while later edits mark the page dirty again.
+    if (!standalone()) {
+        writer.setFuture(QtConcurrent::run(Library::savePage, book, row, number, sheet()));
+    } else {
+        documentWriter.setFuture(QtConcurrent::run([file = file(), index = number, page = sheet(),
+                                                    previous = recovery()]() mutable {
+            Write result;
+            QString &error = result.error;
+            const bool ok = file.path.isEmpty()
+                ? Document::create(file, draftPath("Draft"), page, error)
+                : Document::save(file, index, page, error);
+            if (ok) {
+                result.file = std::move(file);
+                return result;
+            }
+            QString reason;
+            Document::File rescue;
+            if ((!previous.isEmpty() && Document::open(rescue, previous, reason)
+                  && Document::save(rescue, 0, page, reason)) ||
+                Document::create(rescue, draftPath("Recovery " + QFileInfo(file.path).completeBaseName().left(30)
+                                                   + " p" + QString::number(index + 1)), page, reason)) {
+                result.recovery = rescue.path;
+                error += " Unsaved original. This page is in Drafts. Retry, reload or use Save As.";
+            } else {
+                error += " Unsaved. Latest edits are only in memory. " + reason;
+            }
+            return result;
+        }));
+    }
     emit statusChanged();
 }
 
 bool WritingSheet::completeSave()
 {
-    writer.waitForFinished();
-    inFlight = false;
-    const auto result = writer.result();
-    if (!result.error.isEmpty()) {
-        changed = true;
-        return fail(result.error);
+    if (standalone()) {
+        documentWriter.waitForFinished();
+        auto result = documentWriter.result();
+        inFlight = false;
+        session().recovery = result.recovery;
+        if (!result.error.isEmpty() || result.file.path.isEmpty()) {
+            changed = true;
+            emit draftsChanged();
+            return fail(result.error.isEmpty() ? "Cannot save this page." : result.error);
+        }
+        const bool created = filePath().isEmpty();
+        const bool resized = file().sizes != result.file.sizes;
+        session().file = std::move(result.file);
+        saved();
+        if (created || resized)
+            emit documentChanged();
+        if (created)
+            QSettings().setValue("lastDocument", filePath());
+    } else {
+        writer.waitForFinished();
+        inFlight = false;
+        const auto result = writer.result();
+        if (!result.error.isEmpty()) {
+            changed = true;
+            return fail(result.error);
+        }
+        book.index = result.index;
     }
-    book.index = result.index;
+    message.clear();
     emit statusChanged();
     return true;
 }
@@ -54,12 +119,25 @@ bool WritingSheet::save()
         return fail("Wait for the current operation to finish.");
     finishStroke();
     idle.stop();
+    continuous.stop();
     if (inFlight && !completeSave())
         return false;
     if (!changed)
         return true;
-    if (book.root.isEmpty())
-        return fail("Save this sheet in a new library before switching.");
+    if (readOnly())
+        return fail("This document is read-only. Choose Save As.");
+    startSave();
+    return completeSave();
+}
+
+bool WritingSheet::ensureFile()
+{
+    if (readOnly())
+        return fail("This document is read-only. Choose Save As.");
+    if (!save())
+        return false;
+    if (!filePath().isEmpty())
+        return true;
     startSave();
     return completeSave();
 }

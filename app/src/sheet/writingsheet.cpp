@@ -5,6 +5,7 @@
 
 WritingSheet::WritingSheet(QQuickItem *parent) : Canvas(parent)
 {
+    sessions.emplace_back(std::make_unique<Session>());
     loadPage(blankPage());
     setupAutosave();
     connect(&output, &QFutureWatcher<Result>::finished, this, &WritingSheet::completeOutput);
@@ -12,6 +13,7 @@ WritingSheet::WritingSheet(QQuickItem *parent) : Canvas(parent)
 
 WritingSheet::~WritingSheet()
 {
+    documentWriter.waitForFinished();
     writer.waitForFinished();
     output.waitForFinished();
 }
@@ -48,7 +50,7 @@ bool WritingSheet::activate(Library::Book candidate, const QString &newTitle)
             return fail(reason);
         rows.append(firstNote);
     }
-    const bool keepSheet = book.root.isEmpty() && !newTitle.isEmpty();
+    const bool keepSheet = standalone() && !newTitle.isEmpty();
     Page page;
     int n = -1;
     int first = rows.first();
@@ -65,6 +67,8 @@ bool WritingSheet::activate(Library::Book candidate, const QString &newTitle)
         if (page.background.isNull())
             return fail(reason);
     }
+    if (keepSheet)
+        changed = true;
     lock = std::move(guard);
     book = std::move(candidate);
     row = first;
@@ -82,7 +86,7 @@ bool WritingSheet::createLibrary(const QUrl &parent, const QString &name)
     if (busy())
         return fail("Wait for the current operation to finish.");
     finishStroke();
-    if (!book.root.isEmpty() && !save())
+    if (!save())
         return false;
     Library::Book next;
     QString reason;
@@ -127,6 +131,8 @@ bool WritingSheet::showPage(int index, int n)
 
 bool WritingSheet::select(int index, int n)
 {
+    if (standalone())
+        return goTo(n);
     const int target = Library::noteRows(book).value(index, -1);
     if (target < 0 || n < -1 || n >= Library::noteAt(book, target).pages.size())
         return fail("No such note or page.");

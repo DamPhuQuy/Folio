@@ -1,5 +1,6 @@
 #include "sheet/writingsheet.h"
 #include "library/catalog.h"
+#include "page/codec.h"
 #include "playback/replay.h"
 #include "replay/recording.h"
 #include "sharing/exchange.h"
@@ -26,6 +27,11 @@ void WritingSheet::completeOutput()
             result.error = "Cannot copy the page to the clipboard.";
     }
     operating = false;
+    if (result.metadata && standalone()) {
+        changed = true;
+        if (!save())
+            result.error = message;
+    }
     message = result.error;
     emit statusChanged();
     emit outputFinished(result.error, !result.picture.isNull() && result.error.isEmpty());
@@ -114,12 +120,12 @@ bool WritingSheet::copyPage()
 
 bool WritingSheet::storeReplay(Replay *replay, bool remove)
 {
-    if (row < 0 || !replay || replay->source() != this ||
+    if (readOnly() || !replay || replay->source() != this ||
         !(remove ? replay->hasRecording() : replay->available()))
         return fail("Choose a replay on a saved page.");
     if (!save())
         return false;
-    const auto file = Library::noteAt(book, row).pageFile(number);
+    const auto file = standalone() ? QString{} : Library::noteAt(book, row).pageFile(number);
     const auto recording = remove ? Recording{} : replay->recording();
     return startOutput(QtConcurrent::run([book = book, file, page = sheet(), recording, remove]() -> Result {
         const auto gif = remove ? QByteArray{} : recording.encode(page);
@@ -127,7 +133,11 @@ bool WritingSheet::storeReplay(Replay *replay, bool remove)
             return {"Cannot encode the replay within 64 MiB.", {}};
         QByteArray metadata;
         QString error;
-        if (!Library::saveReplay(book, file, page, gif, metadata, error))
+        if (file.isEmpty()) {
+            metadata = page.metadata;
+            if (!replaceReplay(metadata, gif))
+                return {"Cannot update this recording.", {}};
+        } else if (!Library::saveReplay(book, file, page, gif, metadata, error))
             return {error, {}};
         return {{}, metadata};
     }));

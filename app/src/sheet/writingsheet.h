@@ -1,6 +1,8 @@
 #pragma once
 
 #include "canvas/canvas.h"
+#include "sheet/session.h"
+#include <vector>
 #include "library/library.h"
 #include "library/page_store.h"
 #include <QFutureWatcher>
@@ -15,6 +17,15 @@ Q_MOC_INCLUDE("playback/replay.h")
 class WritingSheet : public Canvas {
     Q_OBJECT
     QML_NAMED_ELEMENT(WritingSheet)
+    Q_PROPERTY(bool standalone READ standalone NOTIFY documentChanged)
+    Q_PROPERTY(bool readOnly READ readOnly NOTIFY documentChanged)
+    Q_PROPERTY(bool draft READ draft NOTIFY documentChanged)
+    Q_PROPERTY(QString filePath READ filePath NOTIFY documentChanged)
+    Q_PROPERTY(QStringList drafts READ drafts NOTIFY draftsChanged)
+    Q_PROPERTY(QStringList tabs READ tabs NOTIFY documentChanged)
+    Q_PROPERTY(QStringList tabPaths READ tabPaths NOTIFY documentChanged)
+    Q_PROPERTY(int tabIndex READ tabIndex NOTIFY documentChanged)
+    Q_PROPERTY(QString recovery READ recovery NOTIFY statusChanged)
     Q_PROPERTY(QString folder READ folder NOTIFY documentChanged)
     Q_PROPERTY(QStringList titles READ titles NOTIFY documentChanged)
     Q_PROPERTY(QStringList folders READ folders NOTIFY documentChanged)
@@ -32,6 +43,41 @@ class WritingSheet : public Canvas {
 public:
     explicit WritingSheet(QQuickItem *parent = nullptr);
     ~WritingSheet() override;
+    bool standalone() const { return row < 0; }
+    bool readOnly() const { return standalone() && session().readOnly; }
+    bool draft() const { return standalone() && session().draft; }
+    const Document::File &file() const { return session().file; }
+    QString filePath() const { return file().path; }
+    QString recovery() const { return session().recovery; }
+    QStringList drafts() const;
+    QStringList tabs() const;
+    QStringList tabPaths() const;
+    int tabIndex() const { return activeTab; }
+    bool canUndo() const override;
+    bool canRedo() const override;
+    void undo() override;
+    void redo() override;
+    qsizetype historyBytes() const { return historyCost; }
+    Q_INVOKABLE bool newDocument();
+    Q_INVOKABLE bool openUrl(const QUrl &url) { return openDocument(url.toLocalFile()); }
+    Q_INVOKABLE bool openDocument(const QString &path);
+    Q_INVOKABLE bool saveAs(const QUrl &destination);
+    Q_INVOKABLE bool reload();
+    Q_INVOKABLE bool activateTab(int index);
+    Q_INVOKABLE bool closeTab(int index);
+    Q_INVOKABLE bool reopenTab();
+    Q_INVOKABLE bool discardDraft(const QString &path);
+    Q_INVOKABLE bool prepareFileOperation(const QString &path);
+    Q_INVOKABLE void filesMoved(const QString &from, const QString &to);
+    Q_INVOKABLE void filesTrashed(const QString &path);
+    Q_INVOKABLE void captureView(qreal zoom, qreal x, qreal y);
+    Q_INVOKABLE bool finishSession();
+    Q_INVOKABLE bool goTo(int index);
+    Q_INVOKABLE bool focusPage(int index, bool pressed);
+    Q_INVOKABLE QSizeF pageSize(int index) const;
+    Q_INVOKABLE bool editPages(const QList<int> &pages, const QString &action, int target = -1);
+    Q_INVOKABLE bool transferPages(const QList<int> &pages, const QString &path);
+    Q_INVOKABLE bool transferToUrl(const QList<int> &pages, const QUrl &url) { return transferPages(pages, url.toLocalFile()); }
     QString folder() const { return book.root; }
     QStringList titles() const;
     QStringList folders() const;
@@ -67,10 +113,33 @@ public:
 
 signals:
     void documentChanged();
+    void fileSaved(const QString &path);
+    void fileOpened(const QString &path);
+    void draftsChanged();
+    void captureRequested();
+    void restoreView(qreal zoom, qreal x, qreal y);
+    void pageRequested(int index);
+    void outsidePress(QPointF point);
     void statusChanged();
     void outputFinished(const QString &error, bool copied);
 
 private:
+    Session &session() { return *sessions[activeTab]; }
+    const Session &session() const { return *sessions[activeTab]; }
+    bool eventFilter(QObject *watched, QEvent *event) override;
+    bool editable() const override { return !readOnly(); }
+    void record(const PageEdit &edit) override;
+    void remember(Change change);
+    void step(bool undoing);
+    void reduceHistory();
+    void forgetHistory(Session &tab);
+    bool arrange(Change &change, bool reverse);
+    bool ensureFile();
+    static void takeLock(Session &tab);
+    static QString draftPath(const QString &prefix);
+    void saved();
+    void rememberView();
+    bool switchTo(int index, Page page);
     bool fail(const QString &reason);
     bool canExport(const QUrl &destination);
     bool activate(Library::Book candidate, const QString &newTitle = {});
@@ -89,6 +158,17 @@ private:
     bool startOutput(QFuture<Result> task);
     void completeOutput();
 
+    struct Write {
+        Document::File file;
+        QString error, recovery;
+    };
+    QFutureWatcher<Write> documentWriter;
+    std::vector<std::unique_ptr<Session>> sessions;
+    int activeTab = 0;
+    QString closed;
+    quint64 sequence = 0;
+    qsizetype historyCost = 0;
+    QTimer continuous;
     Library::Book book;
     std::unique_ptr<QLockFile> lock;
     int row = -1, number = 0;

@@ -1,0 +1,377 @@
+#include "sheet/writingsheet.h"
+#include "sheet/preview.h"
+#include "document/names.h"
+#include "page/paper.h"
+
+#include <QDir>
+#include <QDateTime>
+#include <QSettings>
+#include <QStandardPaths>
+#include <QUuid>
+
+namespace {
+QString localFolder(const QString &name)
+{
+    return QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + '/' + name;
+}
+
+bool beneath(const QString &path, const QString &root)
+{
+    return !root.isEmpty() && (path == root || path.startsWith(root + '/'));
+}
+
+QString viewKey(const QString &path)
+{
+    return "view/" + QString::fromLatin1(QUrl::toPercentEncoding(path));
+}
+
+bool localDraft(const QString &path)
+{
+    return QFileInfo(path).absolutePath() == localFolder("Drafts");
+}
+
+}
+
+void WritingSheet::takeLock(Session &tab)
+{
+    const auto locks = localFolder("Locks");
+    tab.lock.reset();
+    tab.readOnly = true;
+    if (tab.file.identity.isEmpty() || !QDir().mkpath(locks))
+        return;
+    auto guard = std::make_unique<QLockFile>(locks + '/' + tab.file.identity.toHex() + ".lock");
+    guard->setStaleLockTime(0);
+    if (guard->tryLock()) {
+        tab.readOnly = !QFileInfo(tab.file.path).isWritable() || !QFileInfo(QFileInfo(tab.file.path).path()).isWritable();
+        if (!tab.readOnly)
+            tab.lock = std::move(guard);
+    }
+}
+
+QString WritingSheet::draftPath(const QString &prefix)
+{
+    const auto dir = localFolder("Drafts");
+    if (!QDir().mkpath(dir))
+        return {};
+    return dir + '/' + prefix + ' ' + QDateTime::currentDateTime().toString("yyyy-MM-dd HH-mm-ss ")
+        + QUuid::createUuid().toString(QUuid::Id128) + ".folio";
+}
+
+QStringList WritingSheet::drafts() const
+{
+    QDir dir(localFolder("Drafts"));
+    QStringList paths;
+    for (const auto &entry : dir.entryInfoList({"*.folio"}, QDir::Files | QDir::NoSymLinks, QDir::Time))
+        paths << entry.absoluteFilePath();
+    return paths;
+}
+
+QStringList WritingSheet::tabPaths() const
+{
+    QStringList paths;
+    for (const auto &tab : sessions)
+        paths << tab->file.path;
+    return paths;
+}
+
+QStringList WritingSheet::tabs() const
+{
+    QStringList titles;
+    for (const auto &tab : sessions) {
+        auto title = tab->draft ? QString("Untitled") : QFileInfo(tab->file.path).completeBaseName();
+        if (tab->readOnly)
+            title += " (read-only)";
+        titles << title;
+    }
+    return titles;
+}
+
+void WritingSheet::captureView(qreal zoom, qreal x, qreal y)
+{
+    session().view = QVector3D(zoom, x, y);
+}
+
+void WritingSheet::rememberView()
+{
+    emit captureRequested();
+    auto &tab = session();
+    tab.number = number;
+    tab.tool = tool();
+    tab.width = widthMm();
+    tab.color = inkColor();
+    if (filePath().isEmpty())
+        return;
+    const auto pos = tab.view;
+    QSettings settings;
+    settings.setValue(viewKey(filePath()), QVariantList{file().pages.value(number), pos.x(), pos.y(), pos.z()});
+    settings.setValue("lastDocument", filePath());
+}
+
+bool WritingSheet::finishSession()
+{
+    if (!save())
+        return false;
+    if (standalone())
+        rememberView();
+    return true;
+}
+
+bool WritingSheet::switchTo(int index, Page page)
+{
+    activeTab = index;
+    auto &tab = session();
+    number = tab.number;
+    setTool(tab.tool);
+    if (tab.color.isValid()) {
+        setWidthMm(tab.width);
+        setInkColor(tab.color);
+    }
+    loadPage(std::move(page), true);
+    documentUpdated();
+    const auto view = tab.view;
+    emit restoreView(view.x(), view.y(), view.z());
+    if (!draft())
+        emit fileOpened(filePath());
+    return true;
+}
+
+bool WritingSheet::newDocument()
+{
+    if (!standalone() || !finishSession())
+        return false;
+    sessions.push_back(std::make_unique<Session>());
+    return switchTo(int(sessions.size()) - 1, blankPage());
+}
+
+bool WritingSheet::openDocument(const QString &path)
+{
+    if (!standalone())
+        return fail("Open standalone documents in a new Folio window.");
+    const auto canonical = QFileInfo(path).canonicalFilePath();
+    if (!canonical.endsWith(".folio", Qt::CaseInsensitive))
+        return fail("Choose an existing .folio file.");
+    const auto identity = Document::identity(canonical);
+    for (int i = 0; i < int(sessions.size()); ++i) {
+        const auto &current = sessions[i]->file;
+        if (current.path == canonical || (!identity.isEmpty() && identity == current.identity))
+            return activateTab(i);
+    }
+    if (!finishSession())
+        return false;
+    auto tab = std::make_unique<Session>();
+    QString error;
+    if (!Document::open(tab->file, canonical, error))
+        return fail(error);
+    tab->draft = localDraft(canonical);
+    takeLock(*tab);
+    const auto pos = QSettings().value(viewKey(canonical)).toList();
+    if (pos.size() == 4) {
+        tab->number = qMax(0, int(tab->file.pages.indexOf(pos[0].toLongLong())));
+        tab->view = QVector3D(pos[1].toFloat(), pos[2].toFloat(), pos[3].toFloat());
+    }
+    Page page;
+    if (!PagePreview::load(tab->file, tab->number, page, error))
+        return fail(error);
+    if (sessions.size() == 1 && filePath().isEmpty() && session().past.empty())
+        sessions.clear();
+    sessions.push_back(std::move(tab));
+    return switchTo(int(sessions.size()) - 1, std::move(page));
+}
+
+bool WritingSheet::activateTab(int index)
+{
+    if (!standalone() || index < 0 || index >= int(sessions.size()))
+        return fail("No such tab.");
+    if (activeTab == index)
+        return true;
+    if (!finishSession())
+        return false;
+    auto &next = *sessions[index];
+    Page page;
+    QString error;
+    if (next.file.path.isEmpty())
+        page = blankPage();
+    else if (!PagePreview::load(next.file, next.number, page, error))
+        return fail(error);
+    return switchTo(index, std::move(page));
+}
+
+bool WritingSheet::closeTab(int index)
+{
+    if (index < 0 || index >= int(sessions.size()) || !standalone())
+        return false;
+    if (index == activeTab) {
+        if (sessions.size() == 1) {
+            if (!newDocument())
+                return false;
+        } else if (!activateTab(index > 0 ? index - 1 : 1))
+            return false;
+    }
+    auto &tab = *sessions[index];
+    if (!tab.file.path.isEmpty())
+        closed = tab.file.path;
+    forgetHistory(tab);
+    PagePreview::clear();
+    sessions.erase(sessions.begin() + index);
+    if (activeTab > index)
+        --activeTab;
+    emit documentChanged();
+    return true;
+}
+
+bool WritingSheet::reopenTab()
+{
+    if (closed.isEmpty())
+        return fail("No recently closed document.");
+    if (!openDocument(closed))
+        return false;
+    closed.clear();
+    return true;
+}
+
+bool WritingSheet::discardDraft(const QString &path)
+{
+    if (!localDraft(path) || QFileInfo(path).isSymLink())
+        return fail("Choose a managed draft.");
+    const auto index = tabPaths().indexOf(path);
+    if (index >= 0 && !closeTab(index))
+        return false;
+    Session tab;
+    QString error;
+    if (!Document::open(tab.file, path, error))
+        return fail(error);
+    takeLock(tab);
+    if (tab.readOnly || !QFile::remove(path))
+        return fail("Cannot discard this draft. It may still be in use.");
+    if (closed == path)
+        closed.clear();
+    emit draftsChanged();
+    return true;
+}
+
+void WritingSheet::saved()
+{
+    if (draft()) {
+        if (!session().lock)
+            takeLock(session());
+        emit draftsChanged();
+    } else {
+        emit fileSaved(filePath());
+    }
+}
+
+bool WritingSheet::saveAs(const QUrl &destination)
+{
+    if (!standalone() || !destination.isLocalFile() || busy())
+        return fail("Choose a local destination.");
+    auto path = destination.toLocalFile();
+    if (!path.endsWith(".folio", Qt::CaseInsensitive))
+        path += ".folio";
+    const QFileInfo info(path);
+    const auto invalid = Files::nameError(info.fileName());
+    if (!invalid.isEmpty())
+        return fail(invalid);
+    if (Files::exists(info.absolutePath(), info.fileName()) || localDraft(path))
+        return fail("Choose a new name outside the managed drafts folder.");
+    finishStroke();
+    if (inFlight)
+        completeSave();
+    QString error;
+    Document::File next;
+    Page check;
+    if (filePath().isEmpty() || (pageCount() == 1 && changed)) {
+        if (!Document::create(next, path, sheet(), error))
+            return fail(error);
+    } else {
+        if (!Document::copy(file(), path, error) || !Document::open(next, path, error))
+            return fail(error + " Your current page is still in memory. Check Drafts for recovery.");
+        if (changed && !Document::save(next, number, sheet(), error))
+            return fail(error);
+    }
+    if (!Document::load(next, number, check, error))
+        return fail(error);
+    auto &tab = session();
+    const bool removeDraft = draft() && !readOnly() && !filePath().isEmpty();
+    const auto previous = filePath();
+    const auto oldIdentity = file().identity;
+    tab.file = std::move(next);
+    tab.draft = false;
+    tab.recovery.clear();
+    takeLock(tab);
+    changed = false;
+    continuous.stop();
+    idle.stop();
+    saved();
+    rememberView();
+    emit fileOpened(filePath());
+    documentUpdated();
+    if (removeDraft) {
+        if (Document::identity(previous) == oldIdentity && !QFile::remove(previous))
+            fail("Saved. The old draft could not be removed.");
+        emit draftsChanged();
+    }
+    return true;
+}
+
+bool WritingSheet::reload()
+{
+    if (!standalone() || busy() || filePath().isEmpty())
+        return false;
+    finishStroke();
+    if (inFlight)
+        completeSave();
+    if (changed) {
+        startSave();
+        if (!completeSave() && recovery().isEmpty())
+            return false;
+    }
+    Document::File fresh;
+    QString error;
+    Page page;
+    if (!Document::open(fresh, filePath(), error))
+        return fail(error);
+    const int index = qMin(number, int(fresh.pages.size()) - 1);
+    if (!Document::load(fresh, index, page, error))
+        return fail(error);
+    auto &tab = session();
+    forgetHistory(tab);
+    PagePreview::clear();
+    tab.file = std::move(fresh);
+    tab.recovery.clear();
+    takeLock(tab);
+    changed = false;
+    number = index;
+    loadPage(std::move(page), true);
+    return documentUpdated();
+}
+
+bool WritingSheet::prepareFileOperation(const QString &path)
+{
+    for (const auto &tab : sessions)
+        if (beneath(tab->file.path, path) && tab->readOnly)
+            return fail("Close the read-only tab first.");
+    return !beneath(filePath(), path) || finishSession();
+}
+
+void WritingSheet::filesMoved(const QString &from, const QString &to)
+{
+    for (auto &tab : sessions) {
+        if (!beneath(tab->file.path, from))
+            continue;
+        const auto path = to + tab->file.path.mid(from.size());
+        if (Document::identity(path) == tab->file.identity)
+            tab->file.path = path;
+        else
+            fail("The file changed during the move. Check both copies before reloading.");
+    }
+    emit documentChanged();
+}
+
+void WritingSheet::filesTrashed(const QString &path)
+{
+    for (int i = int(sessions.size()) - 1; i >= 0; --i)
+        if (beneath(sessions[i]->file.path, path))
+            closeTab(i);
+    if (beneath(closed, path))
+        closed.clear();
+}

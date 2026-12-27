@@ -21,6 +21,8 @@ void Canvas::setInput(Input source)
 
 void Canvas::begin(Input source, QPointF point, qreal pressure, quint64 timestamp, bool eraserTip)
 {
+    if (!editable())
+        return;
     baseLayer->cacheTimer.stop();
     if (eraserTip)
         clearSelection();
