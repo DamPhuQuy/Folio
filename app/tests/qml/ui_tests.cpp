@@ -21,6 +21,31 @@ class UiTests : public QObject {
         });
     }
 
+    static void verifyToolbar(const auto &rect, int width, bool standalone)
+    {
+        QCOMPARE(rect("secondInk").isValid(), width >= 1080);
+        const int minimum = standalone ? 30 : 32;
+        qreal right = 0;
+        for (auto *name : {"libraryButton", standalone ? "documentMenu" : "notes", standalone ? nullptr : "addNote",
+                           "calligraphy", "pen", "highlighter", width >= 1080 ? "secondInk" : nullptr,
+                           "colorButton", "penSize", "eraser", "selectInk", "guidesButton", "insertButton",
+                           "undo", "redo", "replayButton", "saveButton", standalone ? "exportButton" : nullptr}) {
+            if (!name) continue;
+            const auto box = rect(name);
+            QVERIFY2(box.width() >= minimum && box.height() >= minimum && box.left() >= right, name);
+            right = box.right();
+        }
+        QVERIFY(rect("penSize").width() >= 60);
+    }
+
+    static void verifyEraserSettings(const auto &rect)
+    {
+        QTRY_VERIFY(rect("wholeEraser").left() >= rect("highlighter").right()
+                    && rect("segmentEraser").left() >= rect("wholeEraser").right()
+                    && rect("segmentEraser").right() <= rect("eraser").left());
+        QVERIFY(!rect("colorButton").isValid() && !rect("penSize").isValid());
+    }
+
 private slots:
     void initTestCase()
     {
@@ -87,25 +112,20 @@ private slots:
         };
         for (int width : {750, 900, 1000, 1079, 1080, 1180, 1700}) {
             QVERIFY(resizeAndPresent(window, {width, 480}));
-            QTRY_COMPARE(rect("secondInk").isValid(), width >= 1080);
             QTRY_VERIFY(rect("exportButton").right() <= width && rect("exportButton").right() > width - 32);
-            qreal right = 0;
-            for (auto *name : {"libraryButton", "documentMenu", "calligraphy", "pen", "highlighter",
-                               "eraser", "selectInk", "guidesButton", "insertButton", "colorButton",
-                               "undo", "redo", "replayButton", "saveButton", "exportButton"}) {
-                const auto box = rect(name);
-                QVERIFY2(box.width() >= 30 && box.height() >= 30 && box.left() >= right, name);
-                right = box.right();
-            }
+            verifyToolbar(rect, width, true);
             if (qEnvironmentVariableIsSet("FOLIO_SCREENSHOTS"))
                 window->grabWindow().save(qEnvironmentVariable("FOLIO_SCREENSHOTS") + "/" + QString::number(width) + ".png");
-            QTRY_VERIFY(rect("penSize").width() >= 60 && rect("penSize").right() < rect("undo").left());
             const auto pen = rect("pen");
+            const auto eraser = rect("eraser");
             QTest::keyClick(window, Qt::Key_E);
-            QTRY_VERIFY(rect("segmentEraser").left() > 0 && rect("segmentEraser").right() <= rect("undo").left());
+            verifyEraserSettings(rect);
             QCOMPARE(rect("pen"), pen);
+            QCOMPARE(rect("eraser"), eraser);
             QTest::keyClick(window, Qt::Key_E);
-            QTRY_VERIFY(rect("penSize").left() >= rect("colorButton").right());
+            QTRY_VERIFY(rect("colorButton").isValid() && rect("penSize").left() >= rect("colorButton").right());
+            QCOMPARE(rect("pen"), pen);
+            QCOMPARE(rect("eraser"), eraser);
         }
         QVERIFY(resizeAndPresent(window, {1180, 800}));
         QTest::keyClick(window, Qt::Key_N, Qt::ControlModifier);
@@ -144,17 +164,25 @@ private slots:
         QVERIFY(window && QTest::qWaitForWindowActive(window));
         auto *ink = window->findChild<Canvas *>("ink");
         auto *swatch = window->findChild<QQuickItem *>("secondInk");
-        QVERIFY(ink && swatch && swatch->isVisible());
+        auto *slider = window->findChild<QQuickItem *>("penSize");
+        QVERIFY(ink && swatch && swatch->isVisible() && slider && slider->isVisible());
         const auto at = swatch->mapToScene(swatch->boundingRect().center()).toPoint();
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, at);
         QCOMPARE(ink->inkColor(), QColor("#004de6"));
+        const auto initialWidth = ink->widthMm();
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          slider->mapToScene(slider->boundingRect().center()).toPoint());
+        const auto width = ink->widthMm();
+        QVERIFY(width > initialWidth);
         QVERIFY(ink->isEnabled());
         QTest::keyClick(window, Qt::Key_H);
         QCOMPARE(ink->inkColor(), QColor("#ffe600"));
+        QCOMPARE(ink->widthMm(), 4.0);
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, at);
         QCOMPARE(ink->inkColor(), QColor("#2ef0ff"));
         ink->setTool(Canvas::Calligraphy);
         QCOMPARE(ink->inkColor(), QColor("#004de6"));
+        QCOMPARE(ink->widthMm(), width);
         QVERIFY(ink->sheet().strokes.isEmpty());
     }
 
@@ -208,26 +236,24 @@ private slots:
             QTRY_VERIFY2(rect("saveButton").right() <= width && rect("saveButton").right() > width - 32,
                          qPrintable(QString("Requested %1, got %2. Save ends at %3")
                                         .arg(width).arg(window->width()).arg(rect("saveButton").right())));
-            qreal right = 0;
-            for (auto *name : {"libraryButton", "notes", "addNote", "calligraphy", "pen",
-                               "highlighter", "eraser", "selectInk", "guidesButton", "insertButton",
-                               "colorButton", "undo", "redo", "replayButton", "saveButton"}) {
-                const auto box = rect(name);
-                QVERIFY2(box.width() >= 32 && box.height() >= 32 && box.left() >= right, name);
-                right = box.right();
-            }
+            verifyToolbar(rect, width, false);
             QVERIFY(rect("pageActions").left() >= rect("pageView").right());
             QVERIFY(rect("zoomOut").bottom() <= window->height());
         }
 
         const auto highlighter = rect("highlighter");
+        const auto pen = rect("pen");
+        const auto eraser = rect("eraser");
         click("eraser");
-        QTRY_VERIFY(rect("wholeEraser").left() >= rect("insertButton").right());
-        QVERIFY(rect("segmentEraser").right() <= rect("undo").left());
+        verifyEraserSettings(rect);
         QCOMPARE(rect("highlighter"), highlighter);
+        QCOMPARE(rect("pen"), pen);
+        QCOMPARE(rect("eraser"), eraser);
         click("highlighter");
         QCOMPARE(ink->tool(), Canvas::Highlighter);
-        QTRY_VERIFY(rect("colorButton").left() >= rect("insertButton").right());
+        QTRY_VERIFY(rect("colorButton").left() >= highlighter.right());
+        QCOMPARE(rect("pen"), pen);
+        QCOMPARE(rect("eraser"), eraser);
         click("colorButton");
         QTRY_VERIFY(!ink->isEnabled());
         click("pageView");

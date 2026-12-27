@@ -138,71 +138,6 @@ RowLayout {
         hint: "Highlight with translucent ink (H)"
         path: "M10 15 L6 11 L15 2 L22 9 L13 18 Z M7 12 L3 16 L8 16 L10 15 M3 21 H17"
     }
-    Tool {
-        objectName: "eraser"
-        toolIndex: InkCanvas.Eraser
-        text: "Eraser"
-        hint: "Erase whole strokes or parts of handwriting (E)"
-        path: "M8 20 L3.5 15.5 Q2 14 3.5 12.5 L12 4 Q13.5 2.5 15 4 L20 9 Q21.5 10.5 20 12 L12 20 H8 M7 9 L15 17 M12 20 H21"
-    }
-    Tool {
-        objectName: "selectInk"
-        toolIndex: InkCanvas.Select
-        text: "Select"
-        hint: "Tap a stroke or drag around several strokes (S)"
-        path: "M8 3 H4 Q3 3 3 4 V8 M12 3 H15 M20 3 Q21 3 21 4 V8 M3 12 V15 M3 19 V20 Q3 21 4 21 H8 M11 11 L21 15 L17 17 L15 21 Z"
-    }
-    Divider { visible: !tools.compact }
-    Tool {
-        objectName: "guidesButton"
-        checked: tools.ink.guide !== InkCanvas.NoGuide || tools.ink.tool === InkCanvas.Laser
-        text: "Guides"
-        hint: "Ruler, protractor and laser pointer"
-        path: "M2 15 L15 2 L22 9 L9 22 Z M6 11 L9 14 M9 8 L11 10 M12 5 L15 8"
-        down: pressed || guides.visible
-        onClicked: guides.open()
-        FolioMenu {
-            id: guides
-            y: parent.height + 5
-            width: 232
-            function choose(kind: int) {
-                tools.ink.tool = tools.lastPen
-                tools.guideRequested(kind)
-            }
-            FolioMenu.Entry { objectName: "showRuler"; text: "Ruler"; onTriggered: guides.choose(InkCanvas.Ruler) }
-            FolioMenu.Entry { objectName: "showProtractor"; text: "Protractor"; onTriggered: guides.choose(InkCanvas.Protractor) }
-            FolioMenu.Entry { text: "Rotate left 10°"; enabled: tools.ink.guide !== InkCanvas.NoGuide; onTriggered: tools.ink.turnGuide(-10) }
-            FolioMenu.Entry { text: "Rotate right 10°"; enabled: tools.ink.guide !== InkCanvas.NoGuide; onTriggered: tools.ink.turnGuide(10) }
-            FolioMenu.Entry { text: "Hide guide   (Esc)"; enabled: tools.ink.guide !== InkCanvas.NoGuide; onTriggered: guides.choose(InkCanvas.NoGuide) }
-            MenuSeparator {}
-            FolioMenu.Entry { text: "Laser pointer   (P)"; onTriggered: tools.ink.tool = InkCanvas.Laser }
-        }
-    }
-    Tool {
-        objectName: "insertButton"
-        checked: tools.ink.tool >= InkCanvas.Line && tools.ink.tool <= InkCanvas.Text
-        text: checked ? ["Line", "Arrow", "Rectangle", "Ellipse", "Text"][tools.ink.tool - InkCanvas.Line] : "Insert"
-        hint: "Add text, pictures or shapes"
-        path: !checked ? "M12 4V20 M4 12H20" : [
-            "M4 20L20 4", "M4 20L20 4 M10 4H20V14", "M3 5H21V19H3Z",
-            "M3 12 A9 7 0 1 0 21 12 A9 7 0 1 0 3 12", "M5 8V4H19V8 M12 4V20 M8 20H16"
-        ][tools.ink.tool - InkCanvas.Line]
-        down: pressed || insertMenu.visible
-        onClicked: insertMenu.open()
-        FolioMenu {
-            id: insertMenu
-            y: parent.height + 5
-            width: 220
-            FolioMenu.Entry { text: "Text   (T)"; onTriggered: tools.ink.tool = InkCanvas.Text }
-            FolioMenu.Entry { text: "Picture…"; onTriggered: tools.pictureRequested() }
-            FolioMenu.Entry { text: "Paste picture"; onTriggered: tools.pasteRequested() }
-            MenuSeparator {}
-            FolioMenu.Entry { text: "Line   (L)"; onTriggered: tools.ink.tool = InkCanvas.Line }
-            FolioMenu.Entry { text: "Arrow"; onTriggered: tools.ink.tool = InkCanvas.Arrow }
-            FolioMenu.Entry { text: "Rectangle   (R)"; onTriggered: tools.ink.tool = InkCanvas.Rectangle }
-            FolioMenu.Entry { text: "Ellipse   (O)"; onTriggered: tools.ink.tool = InkCanvas.Ellipse }
-        }
-    }
     Divider {}
     RowLayout {
         visible: tools.ink.tool === InkCanvas.Select
@@ -330,6 +265,71 @@ RowLayout {
         }
     }
     Item { Layout.fillWidth: true }
+    Tool {
+        objectName: "eraser"
+        toolIndex: InkCanvas.Eraser
+        text: "Eraser"
+        hint: "Erase whole strokes or parts of handwriting (E)"
+        path: "M8 20 L3.5 15.5 Q2 14 3.5 12.5 L12 4 Q13.5 2.5 15 4 L20 9 Q21.5 10.5 20 12 L12 20 H8 M7 9 L15 17 M12 20 H21"
+    }
+    Tool {
+        objectName: "selectInk"
+        toolIndex: InkCanvas.Select
+        text: "Select"
+        hint: "Tap a stroke or drag around several strokes (S)"
+        path: "M8 3 H4 Q3 3 3 4 V8 M12 3 H15 M20 3 Q21 3 21 4 V8 M3 12 V15 M3 19 V20 Q3 21 4 21 H8 M11 11 L21 15 L17 17 L15 21 Z"
+    }
+    Tool {
+        objectName: "guidesButton"
+        checked: tools.ink.guide !== InkCanvas.NoGuide || tools.ink.tool === InkCanvas.Laser
+        text: "Guides"
+        hint: "Ruler, protractor and laser pointer"
+        path: "M2 15 L15 2 L22 9 L9 22 Z M6 11 L9 14 M9 8 L11 10 M12 5 L15 8"
+        down: pressed || guides.visible
+        onClicked: guides.open()
+        FolioMenu {
+            id: guides
+            y: parent.height + 5
+            width: 232
+            function choose(kind: int) {
+                tools.ink.tool = tools.lastPen
+                tools.guideRequested(kind)
+            }
+            FolioMenu.Entry { objectName: "showRuler"; text: "Ruler"; onTriggered: guides.choose(InkCanvas.Ruler) }
+            FolioMenu.Entry { objectName: "showProtractor"; text: "Protractor"; onTriggered: guides.choose(InkCanvas.Protractor) }
+            FolioMenu.Entry { text: "Rotate left 10°"; enabled: tools.ink.guide !== InkCanvas.NoGuide; onTriggered: tools.ink.turnGuide(-10) }
+            FolioMenu.Entry { text: "Rotate right 10°"; enabled: tools.ink.guide !== InkCanvas.NoGuide; onTriggered: tools.ink.turnGuide(10) }
+            FolioMenu.Entry { text: "Hide guide   (Esc)"; enabled: tools.ink.guide !== InkCanvas.NoGuide; onTriggered: guides.choose(InkCanvas.NoGuide) }
+            MenuSeparator {}
+            FolioMenu.Entry { text: "Laser pointer   (P)"; onTriggered: tools.ink.tool = InkCanvas.Laser }
+        }
+    }
+    Tool {
+        objectName: "insertButton"
+        checked: tools.ink.tool >= InkCanvas.Line && tools.ink.tool <= InkCanvas.Text
+        text: checked ? ["Line", "Arrow", "Rectangle", "Ellipse", "Text"][tools.ink.tool - InkCanvas.Line] : "Insert"
+        hint: "Add text, pictures or shapes"
+        path: !checked ? "M12 4V20 M4 12H20" : [
+            "M4 20L20 4", "M4 20L20 4 M10 4H20V14", "M3 5H21V19H3Z",
+            "M3 12 A9 7 0 1 0 21 12 A9 7 0 1 0 3 12", "M5 8V4H19V8 M12 4V20 M8 20H16"
+        ][tools.ink.tool - InkCanvas.Line]
+        down: pressed || insertMenu.visible
+        onClicked: insertMenu.open()
+        FolioMenu {
+            id: insertMenu
+            y: parent.height + 5
+            width: 220
+            FolioMenu.Entry { text: "Text   (T)"; onTriggered: tools.ink.tool = InkCanvas.Text }
+            FolioMenu.Entry { text: "Picture…"; onTriggered: tools.pictureRequested() }
+            FolioMenu.Entry { text: "Paste picture"; onTriggered: tools.pasteRequested() }
+            MenuSeparator {}
+            FolioMenu.Entry { text: "Line   (L)"; onTriggered: tools.ink.tool = InkCanvas.Line }
+            FolioMenu.Entry { text: "Arrow"; onTriggered: tools.ink.tool = InkCanvas.Arrow }
+            FolioMenu.Entry { text: "Rectangle   (R)"; onTriggered: tools.ink.tool = InkCanvas.Rectangle }
+            FolioMenu.Entry { text: "Ellipse   (O)"; onTriggered: tools.ink.tool = InkCanvas.Ellipse }
+        }
+    }
+    Divider { visible: !tools.compact }
     Tool {
         objectName: "undo"
         text: "Undo"

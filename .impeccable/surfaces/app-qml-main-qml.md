@@ -13,7 +13,7 @@ A writer jots down an idea and returns to mark or revise it. Preserve the ink, p
 
 ## Desktop layout
 
-Keep the toolbar 52 px high at the minimum size of 750 × 480 and above. Use icon buttons with tooltips and accessible names. A 20 × 3 px wine line marks the active tool. Fill Save with wine while a change is pending or the file is read-only. From 1080 px, show three pen-specific colors beside the full palette. Keep the width slider and its millimetre value visible when writing.
+Keep the toolbar 52 px high at the minimum size of 750 × 480 and above. Group the three pens, color and width in that order. Keep erasing, selection, guides and insertion to their right. Show Export as an icon beside Save. Keep tooltips and accessible names. A 20 × 3 px wine line marks the active tool. Fill Save with wine while a change is pending or the file is read-only. From 1080 px, show three pen-specific colors beside the full palette. Keep the width slider and its millimetre value visible when writing.
 
 Reserve 72 px at the right for page and zoom controls and 12 px above the sheet. Below 1000 px, reduce these gaps to 56 and 8 px. Hide page arrows for a single page. Keep the page counter clickable at all times.
 

@@ -134,7 +134,6 @@ ApplicationWindow {
                 objectName: "exportButton"
                 visible: view.sheet.standalone
                 text: "Export"
-                showName: window.width >= 1180
                 path: "M12 15V3 M6 9L12 3L18 9 M4 14V21H20V14"
                 onClicked: exportDialog.choose()
             }

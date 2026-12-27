@@ -173,7 +173,7 @@ traces stay out of the note, undo history, replay and exports.
 
 ## Share a page or note
 
-Choose **Export** beside Save or press `Ctrl+E`. Select PDF, PNG or JPEG,
+Tap the **Export** icon beside Save or press `Ctrl+E`. Select PDF, PNG or JPEG,
 then check the scope, paper, file names and destination in the preview.
 Use a range such as `1–5, 8, 12–15` or select pages in the grid first.
 Export a folder from its context menu. Keep both files on a collision,
@@ -225,10 +225,11 @@ session, duplicate pages and earlier exports intact. Older backups may also cont
 - **Highlighter** (`H`) starts at 4 mm and 24% opacity. Double back over a
   word without lifting to keep the color even. Lift and highlight again to
   make it darker.
-- Tap a color on the toolbar to switch ink. The arrow opens the full
-  palette and **Custom color…**. On narrow windows or with a custom ink,
-  tap the current color dot to open the palette. Drag the tapered slider
-  to change stroke width. Each pen remembers its own color and width.
+- The three pens sit together, followed by ink color and stroke width.
+  Tap a swatch to change ink or the arrow for the full palette and
+  **Custom color…**. In a narrow window or with a custom ink, tap the
+  current color dot to open the palette. Drag the tapered slider to
+  change width. Each pen remembers its own color and width.
 - All three writing tools mark the page on contact. The ink follows with
   a 9 ms smoothing time constant and trails the latest sample by at most four
   page pixels. After 18 ms without movement, or immediately on lift, the
