@@ -1,0 +1,250 @@
+#include "sheet/exporter.h"
+#include "document/names.h"
+#include "sheet/writingsheet.h"
+
+#include <QDir>
+#include <QPainter>
+#include <QSettings>
+#include <QStandardPaths>
+#include <QtConcurrentRun>
+#include <algorithm>
+#include <numeric>
+
+Exporter::Exporter(QQuickItem *parent) : QQuickPaintedItem(parent)
+{
+    connect(&watcher, &QFutureWatcherBase::progressValueChanged, this, &Exporter::statusChanged);
+    connect(&watcher, &QFutureWatcherBase::progressTextChanged, this, &Exporter::statusChanged);
+    connect(&watcher, &QFutureWatcherBase::finished, this, [this] {
+        auto report = watcher.future().takeResult();
+        active = false;
+        job.sources = std::move(report.failed);
+        emit statusChanged();
+        auto summary = QString("%1 exported, %2 skipped, %3 failed")
+                           .arg(report.written.size()).arg(report.skipped.size()).arg(report.errors.size());
+        if (report.canceled)
+            summary.prepend("Canceled • ");
+        if (!job.mergedName.isEmpty() && !report.errors.isEmpty())
+            summary.prepend("Merged PDF withheld • ");
+        QStringList details = report.errors;
+        for (const auto &path : report.skipped)
+            details.append("Skipped — " + path);
+        details += report.written;
+        emit finished(summary, details, !job.sources.isEmpty());
+    });
+}
+
+Exporter::~Exporter()
+{
+    cancel();
+    watcher.waitForFinished();
+}
+
+qreal Exporter::progress() const
+{
+    return watcher.progressMaximum() > 0 ? qreal(watcher.progressValue()) / watcher.progressMaximum() : 0;
+}
+
+void Exporter::paint(QPainter *painter)
+{
+    if (image.isNull())
+        return;
+    QRectF rect({}, QSizeF(image.size()).scaled(boundingRect().size(), Qt::KeepAspectRatio));
+    rect.moveCenter(boundingRect().center());
+    painter->setRenderHint(QPainter::SmoothPixmapTransform);
+    painter->drawImage(rect, image);
+}
+
+void Exporter::clear()
+{
+    if (active)
+        return;
+    sources.clear();
+    job = {};
+    pages.clear();
+    image = {};
+    update();
+}
+
+QVariantMap Exporter::defaults() const
+{
+    const QSettings settings;
+    auto values = settings.value("export").toMap();
+    auto folder = values.value("destination").toUrl().toLocalFile();
+    if (folder.isEmpty() || !QFileInfo(folder).isDir())
+        folder = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
+    values["destination"] = QUrl::fromLocalFile(QFileInfo(folder).isDir() ? folder : QDir::homePath());
+    return values;
+}
+
+QString Exporter::prepare(WritingSheet *ink, const QList<int> &selection, const QStringList &paths)
+{
+    if (!ink || active)
+        return {};
+    clear();
+    current = paths.isEmpty();
+    selected = selection;
+    if (current) {
+        Output::Source source;
+        source.name = Files::safeName(ink->noteTitle());
+        source.file = ink->file();
+        source.pages.resize(ink->pageCount());
+        std::iota(source.pages.begin(), source.pages.end(), 0);
+        sources.append(std::move(source));
+    } else {
+        sources = Output::collect(paths);
+    }
+    for (auto &source : sources) {
+        if (current || (!ink->filePath().isEmpty() && source.file.path == ink->filePath())) {
+            source.live = ink->sheet();
+            source.current = ink->pageIndex();
+        }
+    }
+    return sources.size() == 1 ? sources.first().name : "Collected pages";
+}
+
+QVariantMap Exporter::plan(int scope, const QString &range, const QString &format, const QString &name,
+                           bool merge, bool background, bool pattern)
+{
+    if (active || sources.isEmpty())
+        return {{"error", "No Folio documents found."}};
+    pages.clear();
+    job = {};
+    job.sources = sources;
+    job.format = format;
+    const bool clean = format == "folio";
+    if (!clean)
+        job.paper = {background, pattern};
+    if (current && !clean) {
+        auto &source = job.sources.first();
+        const auto count = source.pages.size();
+        if (scope == 0)
+            source.pages = {source.current};
+        else if (scope == 2)
+            source.pages = selected;
+        else if (scope == 3)
+            source.pages = Output::range(range, count);
+        if (source.pages.isEmpty() || std::ranges::any_of(source.pages, [count](int n) { return n < 0 || n >= count; }))
+            return {{"error", QString("Choose pages between 1 and %1.").arg(count)}};
+    }
+    if (merge || sources.size() == 1) {
+        auto error = Files::nameError(name);
+        if (error.isEmpty())
+            error = Files::nameError(name + '.' + format);
+        if (!error.isEmpty())
+            return {{"error", error}};
+        if (merge)
+            job.mergedName = name;
+        else
+            job.sources.first().name = name;
+    }
+    job.numbered = (format == "png" || format == "jpg")
+                   && (sources.size() > 1 || job.sources.first().pages.size() > 1);
+    QStringList files;
+    const auto targets = job.targets();
+    for (const auto &output : targets) {
+        files.append(output.name);
+        pages += output.pages;
+    }
+    QStringList order;
+    for (const auto &source : std::as_const(sources))
+        order.append(source.file.path);
+    return {{"pages", pages.size()}, {"files", files}, {"order", order}};
+}
+
+QString Exporter::preview(int index)
+{
+    image = {};
+    update();
+    if (index < 0 || index >= pages.size())
+        return {};
+    const auto [number, page] = pages.at(index);
+    const auto &source = job.sources.at(number);
+    Page content;
+    const auto error = source.read(page, content);
+    if (!error.isEmpty())
+        return source.name + " — " + error;
+    image = Output::flatten(content, job.paper).scaled(650, 780, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    return source.folder + source.name + QString(" • Page %1").arg(page + 1);
+}
+
+QString Exporter::start(WritingSheet *ink, const QUrl &destination, int collision)
+{
+    if (!ink || active || pages.isEmpty())
+        return "Choose pages to export.";
+    const auto folder = destination.toLocalFile();
+    if (folder.isEmpty() || !QFileInfo(folder).isDir())
+        return "Choose an existing destination folder.";
+    if (collision < Output::KeepBoth || collision > Output::Replace)
+        return "Choose how to handle duplicates.";
+    job.collision = Output::Collision(collision);
+    job.destination = folder;
+    for (auto &source : job.sources) {
+        if (source.current >= 0) {
+            if (source.current != ink->pageIndex() || (!source.file.path.isEmpty() &&
+                (source.file.path != ink->filePath() || source.file.pages != ink->file().pages)))
+                return "The document changed. Reopen Export to confirm the pages.";
+            source.file = ink->file();
+            source.current = ink->pageIndex();
+            source.live = ink->sheet();
+        }
+    }
+    sources.clear();
+    pages.clear();
+    image = {};
+    QSettings settings;
+    auto values = settings.value("export").toMap();
+    values["destination"] = destination;
+    if (job.format != "folio") {
+        values["format"] = job.format;
+        values["background"] = job.paper.background;
+        values["pattern"] = job.paper.pattern;
+    }
+    settings.setValue("export", values);
+    launch(ink);
+    return {};
+}
+
+void Exporter::retry()
+{
+    if (active || job.sources.isEmpty())
+        return;
+    for (auto &source : job.sources)
+        if (!source.file.path.isEmpty() && (source.current < 0 || !source.error.isEmpty()))
+            source.refresh();
+    launch();
+}
+
+void Exporter::launch(WritingSheet *ink)
+{
+    if (!active) {
+        stopping = false;
+        active = true;
+    }
+    // Keep the confirmed live page, but let any pending save advance the on-disk revision.
+    if (ink && ink->saving() && std::ranges::any_of(job.sources, [](const auto &source) {
+            return source.current >= 0 && source.file.pages.size() > 1;
+        })) {
+        connect(ink, &WritingSheet::statusChanged, this, [this, ink] {
+            for (auto &source : job.sources)
+                if (source.current >= 0 && source.file.id == ink->file().id)
+                    source.file = ink->file();
+            launch(ink);
+        }, Qt::SingleShotConnection);
+        emit statusChanged();
+        return;
+    }
+    static QThreadPool pool;
+    pool.setMaxThreadCount(1);
+    pool.setThreadPriority(QThread::LowPriority);
+    watcher.setFuture(QtConcurrent::run(&pool, [this, batch = job](QPromise<Output::Report> &promise) {
+        int count = 0;
+        for (const auto &source : batch.sources)
+            count += source.pages.size();
+        promise.setProgressRange(0, count);
+        promise.addResult(Output::run(batch, [&](int done, QString name) {
+            promise.setProgressValueAndText(done, name);
+            return !stopping.load();
+        }));
+    }));
+    emit statusChanged();
+}

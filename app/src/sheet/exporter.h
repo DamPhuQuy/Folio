@@ -1,0 +1,51 @@
+#pragma once
+
+#include "sharing/batch.h"
+#include <QFutureWatcher>
+#include <QQuickPaintedItem>
+#include <atomic>
+
+class WritingSheet;
+Q_MOC_INCLUDE("sheet/writingsheet.h")
+
+class Exporter : public QQuickPaintedItem {
+    Q_OBJECT
+    QML_ELEMENT
+    Q_PROPERTY(bool running READ running NOTIFY statusChanged)
+    Q_PROPERTY(qreal progress READ progress NOTIFY statusChanged)
+    Q_PROPERTY(QString activity READ activity NOTIFY statusChanged)
+
+public:
+    explicit Exporter(QQuickItem *parent = nullptr);
+    ~Exporter() override;
+    void paint(QPainter *painter) override;
+    bool running() const { return active; }
+    qreal progress() const;
+    QString activity() const { return watcher.progressText(); }
+
+    Q_INVOKABLE QVariantMap defaults() const;
+    Q_INVOKABLE QString localPath(const QUrl &url) const { return url.toLocalFile(); }
+    Q_INVOKABLE QString prepare(WritingSheet *ink, const QList<int> &selection, const QStringList &paths);
+    Q_INVOKABLE QVariantMap plan(int scope, const QString &range, const QString &format, const QString &name,
+                                 bool merge, bool background, bool pattern);
+    Q_INVOKABLE QString preview(int index);
+    Q_INVOKABLE QString start(WritingSheet *ink, const QUrl &destination, int collision);
+    Q_INVOKABLE void retry();
+    Q_INVOKABLE void cancel() { stopping = true; }
+    Q_INVOKABLE void clear();
+
+signals:
+    void statusChanged();
+    void finished(const QString &summary, const QStringList &details, bool retry);
+
+private:
+    void launch(WritingSheet *ink = nullptr);
+    QList<Output::Source> sources;
+    QList<int> selected;
+    QList<Output::Target::Part> pages;
+    Output::Batch job;
+    bool current = false, active = false;
+    QImage image;
+    QFutureWatcher<Output::Report> watcher;
+    std::atomic_bool stopping{false};
+};
