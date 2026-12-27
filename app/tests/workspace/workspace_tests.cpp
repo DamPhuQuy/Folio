@@ -289,6 +289,14 @@ private slots:
         QTRY_VERIFY(!workspace->entries().isEmpty());
         QTest::keyClick(window, Qt::Key_X);
         QVERIFY(!search->property("text").toString().isEmpty());
+        auto *clear = window->findChild<QQuickItem *>("clearSearch");
+        QVERIFY(clear && clear->isVisible());
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          clear->mapToScene(clear->boundingRect().center()).toPoint());
+        QVERIFY(search->property("text").toString().isEmpty());
+        QVERIFY(search->hasActiveFocus());
+        QTRY_VERIFY(!workspace->entries().isEmpty());
+        QTest::keyClick(window, Qt::Key_X);
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!panel->isVisible());
         QVERIFY(workspace->entries().isEmpty());

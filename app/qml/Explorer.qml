@@ -95,8 +95,10 @@ Item {
             anchors.margins: 10
             spacing: 6
             RowLayout {
+                spacing: 2
                 Label {
                     text: root.draftsOnly ? "Drafts & recovery" : "Documents"
+                    elide: Text.ElideRight
                     font.pixelSize: 17
                     font.weight: Font.DemiBold
                     Layout.fillWidth: true
@@ -126,8 +128,37 @@ Item {
                 objectName: "explorerSearch"
                 visible: !root.draftsOnly
                 Layout.fillWidth: true
+                Layout.preferredHeight: 40
+                leftPadding: 36
+                rightPadding: clearSearch.visible ? 38 : 10
                 placeholderText: "Find by name or path"
                 Accessible.name: placeholderText
+                background: Rectangle {
+                    radius: 6
+                    color: find.activeFocus ? find.palette.base : find.palette.light
+                    border.color: find.activeFocus ? find.palette.highlight : "transparent"
+                }
+                Glyph {
+                    x: 6
+                    anchors.verticalCenter: parent.verticalCenter
+                    path: "M16 10 A6 6 0 1 1 4 10 A6 6 0 1 1 16 10 M14.5 14.5 L20 20"
+                    tint: find.palette.dark
+                }
+                ActionButton {
+                    id: clearSearch
+                    objectName: "clearSearch"
+                    anchors.right: parent.right
+                    anchors.rightMargin: 4
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 32
+                    height: 32
+                    padding: 4
+                    horizontalPadding: 4
+                    visible: find.text.length > 0
+                    text: "Clear search"
+                    path: "M7 7 L17 17 M7 17 L17 7"
+                    onClicked: root.show(false)
+                }
                 onTextEdited: delay.restart()
                 Keys.onDownPressed: files.forceActiveFocus()
                 onAccepted: {
@@ -157,7 +188,12 @@ Item {
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 ScrollBar.vertical: ScrollBar {}
-                model: root.draftsOnly ? root.workspace.entries.filter(item => item.draft) : root.workspace.entries
+                model: {
+                    const rows = root.workspace.entries
+                    if (root.draftsOnly) return rows.filter(item => item.draft)
+                    if (!rows.length || !rows[0].heading) return rows
+                    return rows.filter((item, i) => !item.heading || item.heading === "Drafts" || !!rows[i + 1]?.path)
+                }
                 delegate: ItemDelegate {
                     id: row
                     required property var modelData
@@ -166,13 +202,14 @@ Item {
                     readonly property bool details: !heading && (!!find.text || entry.depth === 0)
                     width: files.width
                     height: heading ? 36 : details ? 50 : 36
-                    enabled: !heading || entry.heading === "Drafts"
+                    readonly property bool recovery: entry.heading === "Drafts"
+                    enabled: !heading || recovery
                     opacity: 1
                     leftPadding: heading ? 6 : Math.min(files.width / 3, 6 + entry.depth * 15)
                     rightPadding: 8
                     hoverEnabled: true
                     highlighted: !heading && (root.workspace.current === entry.path || root.selected.includes(entry.path))
-                    Accessible.name: entry.title || entry.heading
+                    Accessible.name: recovery ? "Drafts and recovery" : entry.title || entry.heading
                     Accessible.description: entry.path || ""
                     ToolTip.text: entry.path || ""
                     ToolTip.visible: hovered && !heading && !drag.active
@@ -196,13 +233,13 @@ Item {
                             spacing: 0
                             Layout.fillWidth: true
                             Label {
-                                text: row.entry.title || row.entry.heading
+                                text: row.recovery ? "Drafts & recovery" : row.entry.title || row.entry.heading
                                 textFormat: Text.PlainText
                                 elide: Text.ElideRight
                                 Layout.fillWidth: true
                                 color: row.entry.missing ? palette.brightText
                                        : row.heading ? palette.dark : row.highlighted ? palette.highlight : palette.text
-                                font.weight: row.heading || row.highlighted ? Font.Bold : Font.Medium
+                                font.weight: row.heading || row.highlighted ? Font.DemiBold : Font.Medium
                                 font.pixelSize: row.heading ? 13 : 14
                             }
                             Label {
@@ -214,6 +251,11 @@ Item {
                                 color: palette.dark
                                 textFormat: Text.PlainText
                             }
+                        }
+                        Glyph {
+                            visible: row.recovery
+                            path: "M10 7 L15 12 L10 17"
+                            tint: row.palette.dark
                         }
                     }
                     function activate() {
@@ -270,8 +312,9 @@ Item {
                 }
                 Label {
                     anchors.centerIn: parent
-                    visible: files.count === 0
-                    text: root.draftsOnly ? "No saved drafts" : "No matches"
+                    visible: files.count === 0 || (files.count === 1 && files.model[0]?.heading === "Drafts")
+                    text: root.draftsOnly ? "No saved drafts" : find.text.trim() ? "No matches"
+                          : "Start a draft or open a folder."
                     color: palette.dark
                 }
             }
