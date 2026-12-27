@@ -3,6 +3,7 @@
 
 #include <QLineF>
 #include <algorithm>
+#include <functional>
 #include <utility>
 
 static bool overlaps(QRectF bounds, QRectF area)
@@ -38,7 +39,7 @@ bool Stroke::hit(QPointF from, QPointF to, qreal eraserRadius) const
         if (outsideSweep(area, prev, p, next))
             continue;
         bool hit = false;
-        const bool hasCap = Ink::walkPiece(samples, i, [&](Sample a, QPointF, Sample b, QPointF) {
+        const bool hasCap = Ink::walkPiece(samples, i, std::identity{}, [&](Sample a, QPointF, Sample b, QPointF) {
             const auto r = eraserRadius + std::max(a.radius, b.radius);
             hit = hit || Ink::distanceSquared(a.point, from, to) <= r * r ||
                   Ink::distanceSquared(b.point, from, to) <= r * r ||

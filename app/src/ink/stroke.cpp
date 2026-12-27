@@ -86,7 +86,7 @@ void Stroke::taper(const PenProfile &profile)
     maxRadius = std::ranges::max_element(samples, {}, &Sample::radius)->radius;
 }
 
-void Stroke::follow(QPointF previous, QPointF target, qreal widthMm, quint64 elapsedMs,
+bool Stroke::follow(QPointF previous, QPointF target, qreal widthMm, quint64 elapsedMs,
                     bool calligraphy, qreal pressure, const PenProfile &profile)
 {
     if (!samples.isEmpty() && target != previous) {
@@ -123,8 +123,13 @@ void Stroke::follow(QPointF previous, QPointF target, qreal widthMm, quint64 ela
         }
     }
     if (samples.isEmpty() || target == previous) {
+        // A stationary tablet can keep reporting pressure even if the visible tip is unchanged.
+        if (!samples.isEmpty() && target == samples.constLast().point && radius == samples.constLast().radius) {
+            samples.last().pressure = pressure;
+            return false;
+        }
         append(target, radius, pressure);
-        return;
+        return true;
     }
 
     const auto lagMs = profile.smoothingMs, maxTrail = profile.maxTrail;
@@ -133,4 +138,5 @@ void Stroke::follow(QPointF previous, QPointF target, qreal widthMm, quint64 ela
     if (distance > maxTrail)
         trail *= maxTrail / distance;
     append(target - trail, radius, pressure);
+    return true;
 }

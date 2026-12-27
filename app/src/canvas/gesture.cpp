@@ -132,22 +132,23 @@ void Canvas::move(QPointF point, qreal pressure, quint64 timestamp)
             (point - previous).manhattanLength() < 0.1) {
             if (pressure != previousPressure) {
                 const auto tip = stroke.samples.constLast().point;
-                stroke.follow(tip, tip, widthMm(), 0, selected == Calligraphy, pressure, profile);
                 previousPressure = pressure;
-                dirty.insert(nextId);
-                update();
+                if (stroke.follow(tip, tip, widthMm(), 0, selected == Calligraphy, pressure, profile)) {
+                    dirty.insert(nextId);
+                    update();
+                }
             }
             return;
         }
         // Use a nominal 200 Hz interval for events without distinct timestamps.
         const auto elapsed = timestamp > previousTime ? timestamp - previousTime : 5;
-        stroke.follow(previous, point, widthMm(), elapsed, selected == Calligraphy, pressure, profile);
+        if (stroke.follow(previous, point, widthMm(), elapsed, selected == Calligraphy, pressure, profile))
+            dirty.insert(nextId);
         previousPressure = pressure;
         if (stroke.samples.constLast().point != point)
             settleTimer.start(profile.settleMs);
         else
             settleTimer.stop();
-        dirty.insert(nextId);
     }
     previous = point;
     previousTime = timestamp;

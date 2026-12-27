@@ -1,4 +1,5 @@
 #include "ink/stroke.h"
+#include "ink/path.h"
 
 #include <QLineF>
 #include <cmath>
@@ -9,6 +10,47 @@ class StrokeTests : public QObject {
     Q_OBJECT
 
 private slots:
+    void adjacentStripsReuseTheSameNormal()
+    {
+        Stroke stroke;
+        stroke.appendExact({-12, 4}, 0.2);
+        stroke.appendExact({0, 0}, 0.4);
+        stroke.appendExact({12, 4}, 0.6);
+        int normals = 0, strips = 0;
+        const auto direction = [&](QPointF delta) { ++normals; return Ink::normal(delta); };
+        const auto strip = [&](Sample a, QPointF u, Sample b, QPointF v) {
+            const auto x = -6.0 + 3 * strips;
+            const auto y = x / 3;
+            QCOMPARE(a.point, QPointF(x, 1 + y * y / 4));
+            QCOMPARE(b.point, QPointF(x + 3, 1 + (y + 1) * (y + 1) / 4));
+            QCOMPARE(u, Ink::normal({6, y}));
+            QCOMPARE(v, Ink::normal({6, y + 1}));
+            ++strips;
+        };
+        QVERIFY(!Ink::walkPiece(stroke.samples, 1, direction, strip));
+        QCOMPARE(strips, 4);
+        QCOMPARE(normals, 5);
+    }
+
+    void stationaryPressureKeepsRawDataWithoutRedrawingFixedWidthInk()
+    {
+        Stroke stroke;
+        const QPointF start(10, 20), end(30, 20);
+        QVERIFY(stroke.follow(start, start, 0.6, 0, false, 0.2));
+        QVERIFY(!stroke.follow(start, start, 0.6, 5, false, 0.7));
+        QCOMPARE(stroke.samples.size(), 1);
+        QCOMPARE(stroke.samples.constLast().pressure, 0.7);
+        QVERIFY(stroke.follow(start, end, 0.6, 5, false, 0.7));
+        QVERIFY(stroke.follow(end, end, 0.6, 5, false, 0.8));
+        QCOMPARE(stroke.samples.constLast().point, end);
+        QVERIFY(!stroke.follow(end, end, 0.6, 5, false, 0.9));
+        QCOMPARE(stroke.samples.constLast().pressure, 0.9);
+        PenProfile profile;
+        profile.pressure = true;
+        QVERIFY(stroke.follow(end, end, 0.6, 5, false, 0.1, profile));
+        QVERIFY(stroke.samples.constLast().radius < 1.2);
+    }
+
     void pressureMappingPreservesRawSamplesAndSingleDots()
     {
         PenProfile profile;

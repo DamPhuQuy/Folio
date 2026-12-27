@@ -42,7 +42,7 @@ struct Stroke {
     void append(QPointF point, qreal radius, qreal pressure = -1);
     void appendExact(QPointF point, qreal radius, qreal pressure = -1);
     void paint(QPainter &painter) const;
-    void follow(QPointF previous, QPointF target, qreal widthMm, quint64 elapsedMs,
+    bool follow(QPointF previous, QPointF target, qreal widthMm, quint64 elapsedMs,
                 bool calligraphy = false, qreal pressure = -1, const PenProfile &profile = {});
     void taper(const PenProfile &profile);
     bool hit(QPointF from, QPointF to, qreal eraserRadius) const;

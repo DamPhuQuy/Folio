@@ -52,7 +52,7 @@ void cap(auto &mesh, Sample s)
 
 void strip(auto &mesh, Sample a, QPointF na, Sample b, QPointF nb)
 {
-    const auto x = a.radius * Ink::normal(na), y = b.radius * Ink::normal(nb);
+    const auto x = a.radius * na, y = b.radius * nb;
     vertex(mesh, a.point + x);
     vertex(mesh, a.point - x);
     vertex(mesh, b.point + y);
@@ -239,8 +239,8 @@ void StrokeNode::sync(const Stroke &stroke, QQuickWindow *window, const QRectF &
             const auto &point = stroke.samples[i];
             if (i) {
                 const auto &prev = stroke.samples[i - 1];
-                const auto delta = point.point - prev.point;
-                strip(mesh, prev, delta, point, delta);
+                const auto n = Ink::normal(point.point - prev.point);
+                strip(mesh, prev, n, point, n);
             }
             cap(mesh, point);
         }
@@ -281,7 +281,7 @@ void StrokeNode::sync(const Stroke &stroke, QQuickWindow *window, const QRectF &
         for (auto i = settled; i < end; ++i) {
             if (i == stable)
                 settledVertices = keep + int(mesh.size());
-            const bool hasCap = Ink::walkPiece(stroke.samples, i, [&](Sample a, QPointF u, Sample b, QPointF v) {
+            const bool hasCap = Ink::walkPiece(stroke.samples, i, Ink::normal, [&](Sample a, QPointF u, Sample b, QPointF v) {
                 strip(mesh, a, u, b, v);
             });
             if (hasCap)

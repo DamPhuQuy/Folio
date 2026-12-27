@@ -32,7 +32,7 @@ inline Sample mix(Sample a, Sample b, qreal t)
 }
 
 // Each piece owns the halves of the two segments meeting at its sample.
-bool walkPiece(const QList<Sample> &samples, qsizetype i, auto segment)
+bool walkPiece(const QList<Sample> &samples, qsizetype i, auto direction, auto segment)
 {
     const auto mid = samples[i];
     const bool first = i == 0, last = i == samples.size() - 1;
@@ -44,10 +44,14 @@ bool walkPiece(const QList<Sample> &samples, qsizetype i, auto segment)
     // Small sideways wobbles can look like right angles when the pen moves slowly.
     const bool turnsBack = QPointF::dotProduct(in, tangent) <= 0 || QPointF::dotProduct(out, tangent) <= 0;
     if (first || last || turnsBack || (bend > 2 && QPointF::dotProduct(in, out) <= 0)) {
-        if (!first)
-            segment(a, in, mid, in);
-        if (!last)
-            segment(mid, out, b, out);
+        if (!first) {
+            const auto n = direction(in);
+            segment(a, n, mid, n);
+        }
+        if (!last) {
+            const auto n = direction(out);
+            segment(mid, n, b, n);
+        }
         return true;
     }
 
@@ -57,22 +61,24 @@ bool walkPiece(const QList<Sample> &samples, qsizetype i, auto segment)
     const auto reach = limit / std::max(limit, bend);
     const auto start = mix(mid, a, reach);
     const auto end = mix(mid, b, reach);
+    // Adjacent strips share a normal. Only normalize once per join.
+    auto u = direction(in);
     if (reach < 1)
-        segment(a, in, start, in);
+        segment(a, u, start, u);
     const int steps = bend > 1.5 ? 4 : 2;
     auto p = start;
-    auto u = in;
     for (int j = 1; j < steps; ++j) {
         const auto t = qreal(j) / steps;
         const auto q = mix(mix(start, mid, t), mix(mid, end, t), t);
-        const auto v = in + t * (out - in);
+        const auto v = direction(in + t * (out - in));
         segment(p, u, q, v);
         p = q;
         u = v;
     }
-    segment(p, u, end, out);
+    const auto v = direction(out);
+    segment(p, u, end, v);
     if (reach < 1)
-        segment(end, out, b, out);
+        segment(end, v, b, v);
     return false;
 }
 
