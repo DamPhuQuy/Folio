@@ -358,6 +358,21 @@ private slots:
         QCOMPARE(check.strokes.size(), ink.sheet().strokes.size());
     }
 
+#ifdef Q_OS_UNIX
+    void reopenThroughLinkedFolderRestoresPage()
+    {
+        QTemporaryDir folder;
+        QVERIFY(folder.isValid());
+        QVERIFY(QFile::link(folder.path(), temp.filePath("alias")));
+        WritingSheet ink;
+        QVERIFY(ink.saveAs(path("alias/linked")));
+        QVERIFY(ink.addPage());
+        QVERIFY(ink.closeTab(0));
+        QVERIFY(ink.reopenTab());
+        QCOMPARE(ink.pageIndex(), 1);
+    }
+#endif
+
     void pagesAndHistoryAcrossTenTabs()
     {
         WritingSheet ink;

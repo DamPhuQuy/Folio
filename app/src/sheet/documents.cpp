@@ -103,8 +103,10 @@ void WritingSheet::rememberView()
         return;
     }
     if (!tab.readOnly) {
+        const auto canonical = QFileInfo(filePath()).canonicalFilePath();
         const auto pos = tab.view;
-        QSettings().setValue(viewKey(filePath()), QVariantList{file().pages.value(number), pos.x(), pos.y(), pos.z()});
+        QSettings().setValue(viewKey(canonical.isEmpty() ? filePath() : canonical),
+                             QVariantList{file().pages.value(number), pos.x(), pos.y(), pos.z()});
     }
     rememberLast();
 }
