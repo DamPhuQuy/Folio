@@ -6,6 +6,7 @@
 #include "page/vectors.h"
 
 #include <QBuffer>
+#include <QImageWriter>
 #include <QPainter>
 
 using namespace Png;
@@ -144,7 +145,13 @@ QByteArray writePage(const Page &page, QString &error)
     }
     QByteArray png;
     QBuffer output(&png);
-    if (!output.open(QIODevice::WriteOnly) || !flat.save(&output, "PNG"))
+    if (!output.open(QIODevice::WriteOnly))
+        return {};
+    QImageWriter encoder(&output, "PNG");
+    // Use faster lossless deflate on ink pages. Keep normal compression near the file limit.
+    if (page.raster.isEmpty() && flat.sizeInBytes() + page.metadata.size() + maxVectors + 1024 * 1024 < maxPage)
+        encoder.setCompression(20);
+    if (!encoder.write(flat))
         return {};
     flat = {};
     const auto vectors = vectorBytes(page);
