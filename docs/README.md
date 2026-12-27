@@ -19,4 +19,15 @@ record the agreed behavior, implementation milestones and measured results.
 - [Kế hoạch triển khai và nghiệm thu · M0–M8](documents/PLAN.md)
 - [Kết quả kiểm chứng trên Linux](documents/VERIFICATION.md)
 
+## Personal settings
+
+These Vietnamese documents describe the approved design and planned work.
+Implementation and acceptance testing are pending.
+
+- [Đặc tả Settings · Q01–Q50](settings/SPEC.md)
+- [Kiến trúc và lưu cấu hình](settings/ARCHITECTURE.md)
+- [Kế hoạch triển khai · M0–M8](settings/PLAN.md)
+- [Ngưỡng và cách đo hiệu năng](settings/PERFORMANCE.md)
+- [Ma trận nghiệm thu](settings/VERIFICATION.md)
+
 [Project overview](../README.md)
