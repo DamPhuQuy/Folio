@@ -1,6 +1,6 @@
 #pragma once
 
-#include "settings/profile.h"
+#include "settings/profile/profile.h"
 #include <QFileSystemWatcher>
 #include <QTimer>
 #include <QUrl>

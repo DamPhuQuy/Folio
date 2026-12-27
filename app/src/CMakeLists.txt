@@ -1,6 +1,6 @@
 qt_add_library(folio_settings STATIC
-    settings/settings.cpp settings/schema.cpp settings/store.cpp
-    settings/themes.cpp settings/transfer.cpp)
+    settings/settings.cpp settings/themes.cpp settings/transfer.cpp
+    settings/profile/schema.cpp settings/profile/store.cpp)
 target_include_directories(folio_settings PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(folio_settings PUBLIC Qt6::Gui)
 

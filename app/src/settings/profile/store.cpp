@@ -1,4 +1,4 @@
-#include "settings/profile.h"
+#include "settings/profile/profile.h"
 
 #include <QDir>
 #include <QJsonArray>
