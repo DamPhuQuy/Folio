@@ -10,6 +10,17 @@
 class UiTests : public QObject {
     Q_OBJECT
 
+    static bool resizeAndPresent(QQuickWindow *window, QSize size)
+    {
+        // A pending Wayland configure can restore the previous size before the next frame.
+        return QTest::qWaitFor([&] {
+            QSignalSpy frame(window, &QQuickWindow::frameSwapped);
+            window->resize(size);
+            window->update();
+            return frame.wait() && window->size() == size;
+        });
+    }
+
 private slots:
     void initTestCase()
     {
@@ -74,8 +85,9 @@ private slots:
             auto *item = window->findChild<QQuickItem *>(name);
             return item && item->isVisible() ? item->mapRectToScene(item->boundingRect()) : QRectF{};
         };
-        for (int width : {750, 1000, 1080, 1180}) {
-            window->resize(width, 480);
+        for (int width : {750, 900, 1000, 1079, 1080, 1180, 1700}) {
+            QVERIFY(resizeAndPresent(window, {width, 480}));
+            QTRY_COMPARE(rect("secondInk").isValid(), width >= 1080);
             QTRY_VERIFY(rect("exportButton").right() <= width && rect("exportButton").right() > width - 32);
             qreal right = 0;
             for (auto *name : {"libraryButton", "documentMenu", "calligraphy", "pen", "highlighter",
@@ -87,8 +99,15 @@ private slots:
             }
             if (qEnvironmentVariableIsSet("FOLIO_SCREENSHOTS"))
                 window->grabWindow().save(qEnvironmentVariable("FOLIO_SCREENSHOTS") + "/" + QString::number(width) + ".png");
+            QTRY_VERIFY(rect("penSize").width() >= 60 && rect("penSize").right() < rect("undo").left());
+            const auto pen = rect("pen");
+            QTest::keyClick(window, Qt::Key_E);
+            QTRY_VERIFY(rect("segmentEraser").left() > 0 && rect("segmentEraser").right() <= rect("undo").left());
+            QCOMPARE(rect("pen"), pen);
+            QTest::keyClick(window, Qt::Key_E);
+            QTRY_VERIFY(rect("penSize").left() >= rect("colorButton").right());
         }
-        window->resize(1180, 800);
+        QVERIFY(resizeAndPresent(window, {1180, 800}));
         QTest::keyClick(window, Qt::Key_N, Qt::ControlModifier);
         QTRY_VERIFY(tabs->isVisible());
         QCOMPARE(ink->tabIndex(), 1);
@@ -115,6 +134,28 @@ private slots:
         QVERIFY(restored.openDocument(path));
         QCOMPARE(restored.pageIndex(), 1);
         QCOMPARE(restored.sheet().strokes.size(), 1);
+    }
+
+    void quickColorsFollowTheActivePen()
+    {
+        QQmlApplicationEngine engine;
+        engine.loadFromModule("Folio", "Main");
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0));
+        QVERIFY(window && QTest::qWaitForWindowActive(window));
+        auto *ink = window->findChild<Canvas *>("ink");
+        auto *swatch = window->findChild<QQuickItem *>("secondInk");
+        QVERIFY(ink && swatch && swatch->isVisible());
+        const auto at = swatch->mapToScene(swatch->boundingRect().center()).toPoint();
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, at);
+        QCOMPARE(ink->inkColor(), QColor("#004de6"));
+        QVERIFY(ink->isEnabled());
+        QTest::keyClick(window, Qt::Key_H);
+        QCOMPARE(ink->inkColor(), QColor("#ffe600"));
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, at);
+        QCOMPARE(ink->inkColor(), QColor("#2ef0ff"));
+        ink->setTool(Canvas::Calligraphy);
+        QCOMPARE(ink->inkColor(), QColor("#004de6"));
+        QVERIFY(ink->sheet().strokes.isEmpty());
     }
 
     void exportProgressDoesNotSuspendThePen()
@@ -163,7 +204,7 @@ private slots:
             QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, rect(name).center().toPoint());
         };
         for (int width : {1700, 1180, 1150, 1120, 1080, 1000, 900, 750}) {
-            window->resize(width, 480);
+            QVERIFY(resizeAndPresent(window, {width, 480}));
             QTRY_VERIFY2(rect("saveButton").right() <= width && rect("saveButton").right() > width - 32,
                          qPrintable(QString("Requested %1, got %2. Save ends at %3")
                                         .arg(width).arg(window->width()).arg(rect("saveButton").right())));

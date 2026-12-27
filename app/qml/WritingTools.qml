@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
+import QtQuick.Shapes
 
 RowLayout {
     id: tools
@@ -84,10 +85,8 @@ RowLayout {
         autoExclusive: checkable
         checked: tools.ink.tool === toolIndex
         onClicked: if (checkable) tools.ink.tool = toolIndex
-        showName: Window.width >= 1700
         horizontalPadding: tools.compact ? 5 : 9
-        font.weight: Font.Medium
-        Layout.fillHeight: true
+        Layout.preferredHeight: 40
         background: Rectangle {
             implicitWidth: tools.compact ? 36 : 42
             radius: 5
@@ -95,15 +94,23 @@ RowLayout {
             border.width: button.visualFocus ? 2 : 0
             border.color: button.palette.windowText
             Rectangle {
-                visible: button.checked
                 height: 3
+                radius: 1.5
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
                 color: button.palette.highlight
-                width: button.checked ? parent.width : 16
+                width: button.checked ? 20 : 0
                 Behavior on width { NumberAnimation { duration: 95; easing.type: Easing.OutExpo } }
             }
         }
+    }
+
+    component Divider: Rectangle {
+        Layout.leftMargin: tools.compact ? 3 : 10
+        Layout.rightMargin: tools.compact ? 3 : 10
+        implicitWidth: 1
+        implicitHeight: 22
+        color: tools.palette.mid
     }
 
     spacing: 0
@@ -112,7 +119,6 @@ RowLayout {
 
     Tool {
         objectName: "calligraphy"
-        showName: Window.width >= 1080
         toolIndex: InkCanvas.Calligraphy
         text: "Calligraphy"
         hint: "Thin upstrokes, thick downstrokes. Press harder for a wider line."
@@ -146,6 +152,7 @@ RowLayout {
         hint: "Tap a stroke or drag around several strokes (S)"
         path: "M8 3 H4 Q3 3 3 4 V8 M12 3 H15 M20 3 Q21 3 21 4 V8 M3 12 V15 M3 19 V20 Q3 21 4 21 H8 M11 11 L21 15 L17 17 L15 21 Z"
     }
+    Divider { visible: !tools.compact }
     Tool {
         objectName: "guidesButton"
         checked: tools.ink.guide !== InkCanvas.NoGuide || tools.ink.tool === InkCanvas.Laser
@@ -173,8 +180,6 @@ RowLayout {
     }
     Tool {
         objectName: "insertButton"
-        showName: Window.width >= 1150
-        dropdown: showName
         checked: tools.ink.tool >= InkCanvas.Line && tools.ink.tool <= InkCanvas.Text
         text: checked ? ["Line", "Arrow", "Rectangle", "Ellipse", "Text"][tools.ink.tool - InkCanvas.Line] : "Insert"
         hint: "Add text, pictures or shapes"
@@ -198,13 +203,7 @@ RowLayout {
             FolioMenu.Entry { text: "Ellipse   (O)"; onTriggered: tools.ink.tool = InkCanvas.Ellipse }
         }
     }
-    Rectangle {
-        Layout.leftMargin: tools.compact ? 4 : 10
-        Layout.rightMargin: tools.compact ? 4 : 10
-        implicitWidth: 1
-        implicitHeight: 26
-        color: tools.palette.mid
-    }
+    Divider {}
     RowLayout {
         visible: tools.ink.tool === InkCanvas.Select
         ActionButton {
@@ -279,6 +278,7 @@ RowLayout {
         }
         Slider {
             id: penSize
+            objectName: "penSize"
             visible: tools.ink.tool !== InkCanvas.Text
             Layout.fillWidth: true
             Layout.minimumWidth: 60
@@ -295,8 +295,20 @@ RowLayout {
             ToolTip.text: "Pen width in millimetres"
             ToolTip.visible: hovered
             ToolTip.delay: 600
-            palette.midlight: tools.palette.mid
-            palette.dark: tools.palette.highlight
+            background: Shape {
+                x: penSize.leftPadding
+                anchors.verticalCenter: parent.verticalCenter
+                width: penSize.availableWidth
+                height: 8
+                ShapePath {
+                    strokeWidth: -1
+                    fillColor: tools.palette.dark
+                    startX: 0; startY: 3.5
+                    PathLine { x: penSize.availableWidth; y: 0 }
+                    PathLine { x: penSize.availableWidth; y: 8 }
+                    PathLine { x: 0; y: 4.5 }
+                }
+            }
             handle: Rectangle {
                 x: penSize.leftPadding + penSize.visualPosition * (penSize.availableWidth - width)
                 anchors.verticalCenter: parent.verticalCenter
@@ -313,7 +325,8 @@ RowLayout {
             Layout.preferredWidth: 54
             text: penSize.value.toFixed(1) + " mm"
             font.weight: Font.DemiBold
-            color: tools.palette.windowText
+            font.pixelSize: 13
+            color: tools.palette.dark
         }
     }
     Item { Layout.fillWidth: true }

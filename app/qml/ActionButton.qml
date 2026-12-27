@@ -36,6 +36,7 @@ ToolButton {
             Label {
                 visible: action.showName
                 text: action.text
+                horizontalAlignment: Text.AlignHCenter
                 font: action.font
                 color: action.tint
                 anchors.verticalCenter: parent.verticalCenter

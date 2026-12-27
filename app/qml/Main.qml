@@ -67,19 +67,20 @@ ApplicationWindow {
     }
 
     header: Rectangle {
-        height: 56
+        height: 52
         color: window.palette.window
         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: window.palette.mid }
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: window.compact ? 4 : 12
-            anchors.rightMargin: window.compact ? 8 : 20
-            spacing: window.compact ? 4 : 12
+            anchors.rightMargin: window.compact ? 6 : 14
+            spacing: window.compact ? 4 : 10
             DocumentBar {
                 id: documents
                 visible: view.sheet.standalone
-                Layout.preferredWidth: Math.min(258, 110 + Math.max(0, window.width - 1040) / 3)
+                Layout.preferredWidth: Math.min(210, 114 + (window.width - 750) / 4)
                 Layout.minimumWidth: Layout.preferredWidth
+                Layout.maximumWidth: Layout.preferredWidth
                 Layout.fillHeight: true
                 ink: view.sheet
                 workspace: filesModel
@@ -99,6 +100,7 @@ ApplicationWindow {
                 Layout.preferredWidth: Math.min(300, 146 + Math.max(0, window.width - 1000) / 3
                                                 + (library.hasLibrary && window.width >= 1150 ? 26 : 0))
                 Layout.minimumWidth: Layout.preferredWidth
+                Layout.maximumWidth: Layout.preferredWidth
                 Layout.fillHeight: true
                 ink: view.sheet
                 onPaperRequested: paperDialog.choose()
@@ -106,6 +108,7 @@ ApplicationWindow {
                 onFailed: reason => failure.show(reason)
             }
             WritingTools {
+                Layout.leftMargin: Math.max(0, (window.width - 1180) / 2)
                 Layout.fillHeight: true
                 Layout.fillWidth: true
                 ink: view.sheet
@@ -121,8 +124,9 @@ ApplicationWindow {
                 objectName: "saveButton"
                 text: view.sheet.readOnly && !window.compact ? "Save As" : "Save"
                 hint: view.sheet.draft ? "Choose a name and folder" : "Save document"
-                highlighted: true
-                horizontalPadding: window.compact ? 10 : 16
+                highlighted: view.sheet.modified || view.sheet.readOnly
+                palette.buttonText: window.palette.highlight
+                horizontalPadding: window.compact ? 8 : 14
                 font.weight: Font.DemiBold
                 onClicked: library.hasLibrary ? library.saveSheet() : documents.save()
             }
