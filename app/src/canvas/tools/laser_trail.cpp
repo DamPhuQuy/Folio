@@ -39,14 +39,24 @@ void LaserTrail::begin(QPointF point)
         clear();
     fade.stop();
     setOpacity(1);
+    // Rapid strokes keep restarting the fade, so retire the oldest beams as we go.
+    constexpr int maxBeams = 32;
+    const auto beams = childItems();
+    if (beams.size() >= maxBeams)
+        delete beams.constFirst();
     tip = new Beam(this);
-    add(point);
+    tip->ink.appendExact(point, 1.5);
+    tip->update();
 }
 
 void LaserTrail::add(QPointF point)
 {
-    if (!tip)
+    if (!tip || tip->ink.samples.constLast().point == point)
         return;
+    // Share the endpoint when splitting a long gesture to keep the line continuous.
+    constexpr int maxSamples = 256;
+    if (tip->ink.samples.size() >= maxSamples)
+        begin(tip->ink.samples.constLast().point);
     tip->ink.appendExact(point, 1.5);
     tip->update();
 }

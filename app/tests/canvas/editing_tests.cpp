@@ -275,6 +275,32 @@ private slots:
         QCOMPARE(trail.childItems().size(), 1);
     }
 
+    void continuousLaserRetiresOldestBeams()
+    {
+        LaserTrail trail(nullptr);
+        trail.begin({});
+        QPointer<QQuickItem> first = trail.childItems().constFirst();
+        trail.finish({1, 0});
+        for (int i = 0; i < 64; ++i) {
+            trail.begin({});
+            trail.finish({1, 0});
+        }
+        QVERIFY(!first);
+        QCOMPARE(trail.childItems().size(), 32);
+
+        trail.begin({});
+        QPointer<QQuickItem> start = trail.childItems().constLast();
+        for (int i = 1; i <= 9000; ++i)
+            trail.add({qreal(i), 0});
+        QVERIFY(!start);
+        QCOMPARE(trail.childItems().size(), 32);
+        QPointer<QQuickItem> tip = trail.childItems().constLast();
+        trail.finish({9001, 0});
+        QCOMPARE(trail.childItems().constLast(), tip.data());
+        trail.clear();
+        QVERIFY(!tip);
+    }
+
     void laserFadesWithoutEdits()
     {
         Surface s;
