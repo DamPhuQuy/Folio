@@ -6,7 +6,13 @@
 #include <QLockFile>
 #include <QVector3D>
 #include <deque>
+#include <memory>
+#include <version>
+#ifdef __cpp_lib_inplace_vector
+#include <inplace_vector>
+#else
 #include <vector>
+#endif
 
 struct Change {
     static constexpr qsizetype limit = EditHistory::limit;
@@ -23,7 +29,11 @@ struct Change {
 
 struct Session {
     Document::File file;
+#ifdef __cpp_lib_inplace_vector
+    std::inplace_vector<std::unique_ptr<QLockFile>, 2> locks;
+#else
     std::vector<std::unique_ptr<QLockFile>> locks;
+#endif
     std::deque<Change> past, future;
     int number = 0;
     QVariantMap tools;

@@ -9,6 +9,7 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QUuid>
+#include <array>
 
 namespace {
 QString localFolder(const QString &name)
@@ -45,13 +46,16 @@ void WritingSheet::takeLock(Session &tab)
     // Qt names the last directory after the executable. Hold both 0.2.0 lock paths
     // so an older AppImage or native process also sees the document as busy.
     const auto root = QFileInfo(data).absolutePath();
-    const QStringList folders{
+    const std::array folders{
         root + "/folio/Locks",
 #ifdef Q_OS_LINUX
         root + "/AppRun.wrapped/Locks",
 #endif
     };
-    std::vector<std::unique_ptr<QLockFile>> guards;
+    decltype(tab.locks) guards;
+#ifdef __cpp_lib_inplace_vector
+    static_assert(folders.size() <= guards.capacity());
+#endif
     for (const auto &folder : folders) {
         if (!QDir().mkpath(folder))
             return;
