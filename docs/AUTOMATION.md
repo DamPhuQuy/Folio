@@ -10,9 +10,9 @@ cmake --install out/app --config Release --prefix out/stage
 ```
 
 Run the installed program with `--smoke-test` and check for exit code zero.
-The check loads QML, checks the image formats and exercises creation, saving,
-reopening and decoding of a temporary SQLite document. Use a fresh profile
-when testing file associations. Windows accepts paths through Open With.
+The check loads QML and the app icon, verifies JPEG read and write support,
+then saves a temporary SQLite document and reads its first page back.
+Use a fresh profile when testing file associations. Windows accepts paths through Open With.
 The Linux desktop entry accepts a local path via `%f`. The Linux install includes a shared MIME
 definition in `share/mime/packages`. An AppImage by itself leaves desktop
 registration to the user or their integration tool.
@@ -45,6 +45,15 @@ image without Qt. The AppImage and SHA-256 checksum
 land in `out/dist/`. Run the AppImage with `--version` to check its version
 without starting the GUI.
 
+CI also compiles and tests a Release build with GCC 16. This job checks
+that the standard library provides both `std::inplace_vector` and
+`std::function_ref`. To run it locally, use
+
+```sh
+docker build -f packaging/linux/Dockerfile --target cpp26 \
+  --build-arg BUILD_IMAGE=gcc:16-trixie --build-arg COMPILER=g++ .
+```
+
 The AppImage dynamically links Qt 6.12.1. Its [source archives](https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/)
 cover qtbase, qtdeclarative, qtsvg and qtwayland. To inspect the bundled
 licenses and Qt component lists, use `--appimage-extract` and open
@@ -52,8 +61,8 @@ licenses and Qt component lists, use `--appimage-extract` and open
 
 ## Windows ZIP
 
-The workflow builds with Qt 6.12.1 and uses vcpkg for SQLite 3.37+, libzip, giflib and
-zlib. The [packaging script](../packaging/windows.sh) stages Folio with
+The workflow builds with Qt 6.12.1 and uses vcpkg for SQLite 3.37+, libzip
+and zlib. The [packaging script](../packaging/windows.sh) stages Folio with
 its Qt dependencies. The Windows job extracts the portable ZIP and runs
 the startup check with the Qt SDK removed from the search path. Windows ZIPs are unsigned.
 

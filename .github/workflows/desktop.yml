@@ -11,6 +11,17 @@ permissions:
   contents: read
 
 jobs:
+  cpp26:
+    name: Test C++26 with GCC 16
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          docker build -f packaging/linux/Dockerfile --target cpp26 \
+            --build-arg BUILD_IMAGE=gcc:16-trixie --build-arg COMPILER=g++ .
+
   build:
     name: Build ${{ matrix.platform }}
     strategy:
@@ -68,7 +79,7 @@ jobs:
           compression-level: 0
 
   release:
-    needs: build
+    needs: [build, cpp26]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     permissions:

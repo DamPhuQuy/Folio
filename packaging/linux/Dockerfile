@@ -1,14 +1,16 @@
-FROM ubuntu:24.04 AS build
+ARG BUILD_IMAGE=ubuntu:24.04
+FROM ${BUILD_IMAGE} AS build
 ARG DEBIAN_FRONTEND=noninteractive
+ARG COMPILER=g++-14
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    g++-14 ninja-build libzip-dev zipcmp zipmerge ziptool zlib1g-dev libsqlite3-dev \
+    "$COMPILER" ninja-build libzip-dev zipcmp zipmerge ziptool zlib1g-dev libsqlite3-dev \
     libgl1-mesa-dev libegl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-0 libfontconfig1 \
     libdbus-1-3 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 \
     libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libx11-xcb1 libsm6 libglib2.0-0t64 \
     libwayland-client0 libwayland-cursor0 libwayland-egl1 libwayland-server0 \
     fonts-dejavu-core python3-venv ca-certificates curl file imagemagick desktop-file-utils \
     && rm -rf /var/lib/apt/lists/*
-ENV PATH=/opt/tools/bin:${PATH} CXX=g++-14
+ENV PATH=/opt/tools/bin:${PATH} CXX=${COMPILER}
 RUN python3 -m venv /opt/tools && pip install --no-cache-dir aqtinstall==3.3.0 cmake==4.5.1
 
 ARG QT_VERSION=6.12.1
@@ -23,6 +25,10 @@ RUN cmake -S app -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
     && cmake --build build --parallel 4
 RUN ctest --test-dir build --output-on-failure --no-tests=error \
     && cmake --install build --prefix /AppDir/usr
+
+FROM build AS cpp26
+RUN echo 'static_assert(__cpp_lib_inplace_vector && __cpp_lib_function_ref);' | \
+    "$CXX" -std=c++26 -include version -x c++ -fsyntax-only -
 
 FROM build AS package
 RUN curl -fL --retry 3 https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage -o /usr/local/bin/linuxdeploy \
