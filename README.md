@@ -23,9 +23,9 @@ The Windows build is unsigned. Windows may warn you on first launch.
 On Linux, run these commands in the download folder, using your version.
 
 ```sh
-sha256sum -c Folio-0.2.1-x86_64.AppImage.sha256
-chmod +x Folio-0.2.1-x86_64.AppImage
-./Folio-0.2.1-x86_64.AppImage
+sha256sum -c Folio-0.3.0-x86_64.AppImage.sha256
+chmod +x Folio-0.3.0-x86_64.AppImage
+./Folio-0.3.0-x86_64.AppImage
 ```
 
 Folio uses your desktop's OpenGL libraries. If Ubuntu

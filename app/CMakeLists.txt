@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 4.3)
-project(Folio VERSION 0.2.1 LANGUAGES CXX)
+project(Folio VERSION 0.3.0 LANGUAGES CXX)
 
 # Qt's dependency probes run in separate CMake projects without our MSVC flag mapping.
 find_package(Qt6 6.12.1 REQUIRED COMPONENTS Quick QuickControls2 QuickDialogs2 Widgets Concurrent)
