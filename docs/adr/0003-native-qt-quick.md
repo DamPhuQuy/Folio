@@ -8,5 +8,5 @@ Use C++26 mode across the desktop builds. Qt 6.12.1 provides the scene
 graph APIs for reusing vertex storage while a stroke grows. Keep the file
 format and ownership of the autosave snapshot independent of the renderer.
 
-Measure writing with autosave and replay enabled so that pauses caused by
+Measure writing with autosave enabled so that pauses caused by
 background work appear in the benchmark.

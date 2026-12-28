@@ -80,7 +80,7 @@ Các phép đo này cần được bổ sung bằng các kiểm tra dưới đâ
 | Trang dày | Hai trang Letter ở 50%, trang đầu 5.000 nét × 200 mẫu, trang kế trống. Đo riêng chạm lại cùng trang và chạm sang trang kế sau sửa. Thử 65 ms khi còn chờ lưu và 1, 2, 5 giây. Ghi trạng thái lưu và bộ đệm đích. Mốc 65 ms dùng chẩn đoán riêng. |
 | Cursor và giao diện Q25–Q27, Q46, Q49 | Đo hover, tiếp xúc và nhấc bút, chuyển chuột và stylus, zoom, đổi DPI. Đếm lần tạo cursor và đọc cấu hình khi thông số giữ nguyên. Thử Light, Dark, Adaptive Paper, theme cá nhân và Focus. Ghi thời gian từ lúc áp dụng đến khung hình đúng màu và độ trễ nét đầu sau đổi. |
 | Phiên Q28, Q38 | Mở lại 10 tab, đo đến khi viết được trên tab chính. Ghi số trang giải mã, thời gian kích hoạt tab chưa nạp và tab đã nạp riêng, `cache_bytes`, `undo_bytes` và RAM sau khi đóng. |
-| Vùng thử Q24 | Mở lần đầu, viết và tẩy thử, xóa vùng thử, đóng rồi lặp 10 lần. Kiểm tra tài nguyên vùng thử được giải phóng, không ghi vào tài liệu, Undo, Replay hay tự lưu. |
+| Vùng thử Q24 | Mở lần đầu, viết và tẩy thử, xóa vùng thử, đóng rồi lặp 10 lần. Kiểm tra tài nguyên được giải phóng sau khi đóng. Nét thử không làm thay đổi tài liệu, thêm bước Undo hay kích hoạt tự lưu. |
 
 ## Quy trình so sánh đề xuất
 

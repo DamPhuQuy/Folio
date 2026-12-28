@@ -26,7 +26,7 @@ several tasks, such as [Page](../app/src/page/page.h), lives at the domain root.
 
 ## Build targets
 
-The [C++ build](../app/src/CMakeLists.txt) defines eight static libraries
+The [C++ build](../app/src/CMakeLists.txt) defines seven static libraries
 that can run independently of Qt Quick.
 
 | Module | Responsibility | CMake target |
@@ -38,11 +38,15 @@ that can run independently of Qt Quick.
 | [workspace](../app/src/workspace/) | Migration, local history, backup and restore | `folio_workspace` |
 | [library](../app/src/library/) | Notes, folders, page order, file validation and storage | `folio_library` |
 | [sharing](../app/src/sharing/) | Image and PDF exports, editable archive import and export | `folio_sharing` |
-| [replay](../app/src/replay/) | Recording edits, applying frames and encoding GIFs | `folio_replay` |
+
+Settings, workspace and sharing use [FunctionRef](../app/src/support/function_ref.h)
+to borrow synchronous callbacks for the duration of a call. Where available,
+`std::function_ref` avoids an owning copy of the callable. Queued work
+captures the data it needs by value.
 
 The [Qt Quick target](../app/CMakeLists.txt) registers the UI-facing QML types.
 [Canvas](../app/src/canvas/) handles input, gestures and scene graph updates.
-[WritingSheet](../app/src/sheet/) coordinates document sessions, page navigation and background saves. [Replay](../app/src/playback/) plays live edits and saved recordings.
+[WritingSheet](../app/src/sheet/) coordinates document sessions, page navigation and background saves.
 [QML files](../app/qml/) own the viewport, toolbars, shortcuts and dialogs.
 
 ## From pen contact to page
@@ -51,7 +55,7 @@ The [Qt Quick target](../app/CMakeLists.txt) registers the UI-facing QML types.
 can convert them to mouse events. The [ink model](adr/0002-single-ink-engine.md)
 stores a position, radius and optional pressure per sample. Drawing and erasing share the same
 [path geometry](../app/src/ink/path.h). A gesture commits one edit to
-[session history](../app/src/sheet/session/document_history.cpp) and signals the change to the recorder.
+[session history](../app/src/sheet/session/document_history.cpp).
 The render cache never replaces the editable strokes.
 
 ### Rendering and ownership
@@ -70,10 +74,9 @@ the working images.
 Qt parents own the canvas tools and laser beams. A `QPointer` tracks the
 current beam and the active input device across destruction. Scene graph nodes
 own their children, and image nodes own their textures. The stroke index
-borrows node pointers on the render thread. Outside that tree, the library lock
-and replay decoder each have one owner through `std::unique_ptr`. Paper edits
-share the same snapshot with undo history so that swapping the paper also
-updates the snapshot used for redo.
+borrows node pointers on the render thread. A `std::unique_ptr` owns the
+library lock. Paper edits share the same snapshot with undo history so that
+swapping the paper also updates the snapshot used for redo.
 
 ## Settings and window sessions
 
@@ -81,7 +84,7 @@ updates the snapshot used for redo.
 to the workspace and writing surface. It loads the [settings dialog](../app/qml/settings/SettingsDialog.qml)
 on demand. The canvas caches pen and cursor parameters, defers changes until
 the end of contact, and retains the original stroke geometry. Adaptive display
-colors are confined to the canvas, page previews and live replay.
+colors are confined to the canvas and page previews.
 
 The profile and custom themes live under `Settings/` in Folio's local data
 directory. Writers lock the profile, merge changed fields and publish with
@@ -105,7 +108,11 @@ to the [converter](../app/src/workspace/recovery/migration.cpp).
 Each tab owns its lock and undo history. The [viewport](../app/qml/PageView.qml)
 uses one active canvas. Visible neighbors and thumbnails use a low-priority
 worker and [bounded caches](../app/src/sheet/pages/preview.cpp). The independent
-history budget counts edits across open tabs. [Workspace](../app/src/workspace/workspace.cpp)
+256 MiB history budget counts edits across open tabs. In older libraries
+the same limit applies to the current page. Both paths use the same
+[size estimates](../app/src/page/editing/history.cpp) for strokes and images.
+A move that shares pixels between the two states counts those pixels once.
+[Workspace](../app/src/workspace/workspace.cpp)
 watches files and drives [history and backup jobs](../app/src/workspace/jobs.cpp).
 
 [Export](../app/src/sheet/output/exporter.cpp) captures the active page and

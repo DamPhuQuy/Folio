@@ -23,8 +23,8 @@ Bản Release x86-64, Qt 6.12.1, GCC 16.2.1. Đối chứng là mã ứng dụng
 
 - Dùng tài khoản thử hoặc môi trường cô lập trên từng hệ điều hành. Tách cấu hình, thư mục dữ liệu, bộ nhớ đệm, nơi xuất và đích sao lưu. Chỉ mô phỏng lỗi trên bản sao trong môi trường này.
 - Chuẩn bị một hồ sơ sạch và một hồ sơ nâng cấp từ `b243162`. Ghi lại thư mục mặc định, Recent, Favorites, thư mục ghim, bản nháp, lịch sử, lịch và đích sao lưu, tùy chọn xuất, vị trí đọc. Đặt tên và đường dẫn đánh dấu riêng để phát hiện rò rỉ khi xuất cấu hình.
-- Sao chép [tệp tương thích](../../app/tests/document/portable-v1.folio). Thêm tài liệu thử có giấy sáng và tối, nền ảnh tùy chỉnh, trang nhập bị khóa, chữ Việt, ảnh chèn, mực nhiều màu, dấu chấm, hai lớp highlight và GIF đã lưu.
-- Trước và sau mỗi ca, đối chiếu thứ tự và định danh trang, mẫu nét, bán kính, áp lực, RGBA, giấy, ảnh, văn bản và replay. Với thao tác chỉ đổi Settings, kiểm tra cả trạng thái chưa lưu, Undo/Redo và số lần ghi tài liệu. Giữ bản gốc để lặp lại.
+- Sao chép [tệp tương thích](../../app/tests/document/portable-v1.folio) có dữ liệu [`sINK` từ phiên bản cũ](../FORMAT.md#legacy-page-metadata). Thêm tài liệu thử có giấy sáng và tối, nền ảnh tùy chỉnh, trang nhập bị khóa, chữ Việt, ảnh chèn, mực nhiều màu, dấu chấm và hai lớp highlight.
+- Trước và sau mỗi ca, đối chiếu thứ tự và định danh trang, mẫu nét, bán kính, áp lực, RGBA, giấy, ảnh và văn bản. Với trang cũ, so sánh từng byte của `sINK` nếu có. Với thao tác chỉ đổi Settings, kiểm tra cả trạng thái chưa lưu, Undo/Redo và số lần ghi tài liệu. Giữ bản gốc để lặp lại.
 
 ## M1–M7 · Kiểm thử tự động cần bổ sung
 
@@ -39,11 +39,11 @@ Bản Release x86-64, Qt 6.12.1, GCC 16.2.1. Đối chứng là mã ứng dụng
 | M2 · Q47, Q48 | Bắt đầu sao lưu vào A, đổi đích sang B và đổi lịch khi A đang chạy. Thử A thành công, thất bại và mất kết nối. | Kết quả thuộc A. B chỉ được xác minh sau khi lượt riêng hoàn tất. Thử lại theo lịch. Lỗi nền không lấy tiêu điểm khi đang viết. Lỗi đe dọa dữ liệu cho phép lưu cứu hộ. |
 | M3 · Q41 | Tìm “độ dày”, “do day”, “width”, “thickness” và các biến thể viết hoa. | Mọi cách tìm đều dẫn đến trường độ dày của bút trong Writing. |
 | M3 · Q06, Q07, Q16, Q17, Q21, Q22, Q23 | Với từng bút, thử từng preset, giá trị nhỏ nhất, mặc định, lớn nhất, một bước ngoài biên và nhập số trực tiếp. Đổi màu nhanh, tẩy, Box/Lasso và chuyển tab. | Slider và số khớp nhau, chặn dữ liệu sai. Đúng quy tắc Remember last used và Always use defaults. Natural giữ hình học cũ. Pen mặc định có độ dày cố định. |
-| M3 · Q05, Q18, Q24, Q25 | Thử bút, tẩy, Clear và đóng mở vùng thử. Đổi chuột, stylus, công cụ, mức zoom, chế độ con trỏ và nền. | Con trỏ đúng trạng thái và vị trí đầu bút. Vùng thử không ghi vào trang, Undo, replay hay autosave. Đóng vùng thử giải phóng tài nguyên. |
+| M3 · Q05, Q18, Q24, Q25 | Thử bút, tẩy, Clear và đóng mở vùng thử. Đổi chuột, stylus, công cụ, mức zoom, chế độ con trỏ và nền. | Con trỏ đúng trạng thái và vị trí đầu bút. Nét thử không làm thay đổi trang, thêm bước Undo hay kích hoạt tự lưu. Đóng vùng thử giải phóng tài nguyên. |
 | M3 · Q36, Q46 | Đổi thông số và gọi Settings giữa nét. Lặp lại với Focus từ M5. Thử thiếu sự kiện nhấc bút, đổi thiết bị, mất focus hệ điều hành, ngắt tẩy. | Chỉ mở Settings hoặc đổi Focus sau khi nhấc bút. Nét đang viết giữ thông số ban đầu và chỉ tạo một bước Undo khi hoàn tất. Mất thiết bị kết thúc ở mẫu hợp lệ cuối. Mất focus hệ điều hành hủy thao tác dở theo Q46. |
 | M4 · Q03, Q14, Q26 | Đổi sáng/tối hệ thống. Tạo, sửa HEX, nhân bản, đổi tên, xóa và nhập theme. Thử màu khó đọc và JSON chứa trường thực thi. | System theo hệ điều hành. Năm theme gốc còn nguyên. Có cảnh báo và lựa chọn chỉnh tương phản. Chỉ nhận dữ liệu màu hợp lệ. |
 | M4 · Q08, Q19, Q35 | Tạo tài liệu từ các điểm vào, thêm sau trang thường và trang nhập, nhân bản, bật Always use default paper. Di chuyển ảnh nguồn rồi mở lại bản sao chỉnh sửa. | Giấy kế thừa hoặc về mặc định đúng Q19. Nhân bản giữ nội dung, khoảng dòng và ảnh nhúng. Trang cũ và nền khóa vẫn đọc được. |
-| M4 · Q04, Q15, Q49 | Bật tắt Adaptive Paper khi viết, cuộn qua hai trang, đổi tab, xem thumbnail, replay rồi xuất. | Đạt ma trận màu bên dưới, không đổi lịch sử chỉnh sửa khi chỉ chuyển giao diện. |
+| M4 · Q04, Q15, Q49 | Bật tắt Adaptive Paper khi viết, cuộn qua hai trang, đổi tab, xem ảnh thu nhỏ rồi xuất. | Đạt ma trận màu bên dưới, không đổi lịch sử chỉnh sửa khi chỉ chuyển giao diện. |
 | M5 · Q09, Q20, Q27, Q44, Q45 | Ẩn, hiện và đổi thứ tự nhóm. Thử Standard, Minimal, Focus, từng vị trí điều khiển. Cố tình chọn bố cục tràn cửa sổ. | Mục thiếu chỗ vào một menu đúng thứ tự ưu tiên. Vẫn mở được Settings. Keep changes, Revert, gia hạn bằng bàn phím và tự hoàn nguyên sau 15 giây đều hoạt động. |
 | M6 · Q13, Q16, Q28, Q36, Q38 | Thử ba chế độ khởi động, mở trực tiếp tệp, phục hồi mười tab gồm bản nháp, tệp khóa, tệp mất, tab trắng và tệp gây lỗi lặp. | Ưu tiên tệp được yêu cầu. Khôi phục đúng phiên chính và tab hoạt động trước. Tab nền nạp khi cần, không đảo Recent hay đổi nguồn sao lưu. Giữ bản nháp, bỏ tab trắng chưa dùng, báo tệp lỗi và cho tìm lại. |
 | M6 · Q37, Q38 | Hai tiến trình sửa hai trường khác nhau rồi cùng một trường. Một cửa sổ đang viết. Đóng cửa sổ phụ sau cùng. | Giữ cả hai thay đổi độc lập. Cùng trường lấy lần ghi thành công cuối. Không đổi nét đang viết, tab, zoom hay Focus riêng. Cửa sổ phụ không chiếm phiên chính. |
@@ -53,10 +53,10 @@ Bản Release x86-64, Qt 6.12.1, GCC 16.2.1. Đối chứng là mã ứng dụng
 
 | Bề mặt | Cách đối chiếu |
 |---|---|
-| Canvas, trang liền kề, thumbnail, replay phiên | So cùng trang trước và sau khi đổi chế độ, kể cả khi ảnh đã có trong cache. Adaptive Paper điều chỉnh giấy, dòng kẻ, mực và highlight. Ảnh chèn và nền ảnh nhập giữ màu gốc. |
-| Vùng thử, GIF và bản sao lưu | Vùng thử theo cấu hình xem trước. GIF đã lưu và bản sao lưu hiển thị màu gốc. |
+| Canvas, trang liền kề và ảnh thu nhỏ | So cùng trang trước và sau khi đổi chế độ, kể cả khi ảnh đã có trong cache. Adaptive Paper điều chỉnh giấy, dòng kẻ, mực và highlight. Ảnh chèn và nền ảnh nhập giữ màu gốc. |
+| Vùng thử và bản sao lưu | Vùng thử theo cấu hình xem trước. Khi xem trước bản sao lưu, kiểm tra màu gốc của trang. |
 | PDF, PNG, JPEG và clipboard | Viết trên giấy trắng đang hiển thị tối rồi mở kết quả bên ngoài Folio. So với bản xuất khi tắt Adaptive Paper, cùng tùy chọn nền và họa tiết. Kiểm từng tổ hợp, kể cả nền khóa. Preview phải khớp đầu ra. So nội dung hiển thị, cho phép sai số nén JPEG. |
-| Bản sao chỉnh sửa | Mở trên máy có theme khác, kiểm tra màu gốc, mẫu nét, khoảng dòng và ảnh nhúng. Đổi theme và lưu lại vẫn giữ mực cũ. |
+| Bản sao chỉnh sửa | Mở trên máy có theme khác, kiểm tra màu gốc, mẫu nét, khoảng dòng và ảnh nhúng. Kiểm tra bản chia sẻ không chứa `sINK`. Đổi theme và lưu lại vẫn giữ mực cũ. |
 
 ## M8 · Kiểm chứng giao diện và phần cứng
 

@@ -37,15 +37,15 @@ Khi thêm mô-đun, cập nhật [CMake](../../app/src/CMakeLists.txt) và [ki�
 ## M0 · Đối chứng trước khi đổi cách lưu
 
 1. **Ghi số liệu gốc.** Dựng Release từ tag `v0.1.3`. Chạy CTest, kiểm thử GPU và hai chế độ benchmark theo [hướng dẫn](../NATIVE.md#verify-the-build). Ghi máy, SSD, RAM, CPU, GPU và trình điều khiển, Qt, trình biên dịch, hệ cửa sổ, tần số quét, tỉ lệ hiển thị và kích thước cửa sổ. Tách các lượt khởi động nguội và nóng.
-2. **Tạo dữ liệu thử có thể tái lập.** Dùng dữ liệu tổng hợp trong thư mục tạm. Có tài liệu hai trang, tài liệu 1.000 trang có mực ở đầu, giữa, cuối, 10 tài liệu mở đồng thời, trang dày 1.000 nét, A0, ảnh lớn, chữ Việt, nét đổi áp lực, tô sáng chồng, trang trắng, nền khóa và replay. Ghi phân bố kích thước và số đối tượng để các lần chạy so sánh được.
-3. **Chuẩn bị tình huống lỗi.** Lưu bản mẫu chỉ đọc của ba nguồn ở M3 cùng danh sách tệp, mã kiểm tra và kết quả mong đợi. Thêm điểm dừng có kiểm soát trong bản kiểm thử để ngắt tiến trình giữa các bước ghi. Đánh dấu riêng hai nhóm dữ liệu để thử M7. Nhóm A gồm trang đã xóa, ảnh dư, nội dung cũ và replay. Nhóm B gồm chữ và ảnh hiện hành bị một lớp khác che kín.
+2. **Tạo dữ liệu thử có thể tái lập.** Dùng dữ liệu tổng hợp trong thư mục tạm. Có tài liệu hai trang, tài liệu 1.000 trang có mực ở đầu, giữa, cuối, 10 tài liệu mở đồng thời, trang dày 1.000 nét, A0, ảnh lớn, chữ Việt, nét đổi áp lực, tô sáng chồng, trang trắng, nền khóa và trang cũ chứa [khối `sINK`](../FORMAT.md#legacy-page-metadata). Ghi phân bố kích thước và số đối tượng để các lần chạy so sánh được.
+3. **Chuẩn bị tình huống lỗi.** Lưu bản mẫu chỉ đọc của ba nguồn ở M3 cùng danh sách tệp, mã kiểm tra và kết quả mong đợi. Thêm điểm dừng có kiểm soát trong bản kiểm thử để ngắt tiến trình giữa các bước ghi. Đánh dấu riêng hai nhóm dữ liệu để thử M7. Nhóm A gồm trang đã xóa, ảnh dư, nội dung cũ và dữ liệu ẩn trong `sINK`. Nhóm B gồm chữ và ảnh hiện hành bị một lớp khác che kín.
 
 **Qua mốc khi** có thể chạy lại đối chứng và phát hiện thay đổi nội dung, thứ tự trang hoặc dữ liệu nguồn. Chỉ tiêu chưa có ở v0.1.3 ghi là chưa hỗ trợ. Không dùng số liệu lịch sử của phiên bản khác thay cho lượt đo đối chứng.
 
 ## M1 · Đọc và ghi một tài liệu
 
 1. **Đưa SQLite vào gói thử.** Thử liên kết SQLite trực tiếp cho mô-đun tài liệu. Kiểm tra [CMake ứng dụng](../../app/CMakeLists.txt), [Docker Linux](../../packaging/linux/Dockerfile), [gói Windows](../../packaging/windows.sh) và [CI](../../.github/workflows/desktop.yml). Chạy thử tạo, ghi, đóng và mở lại tệp tạm từ từng gói, gồm cả khi không có SDK trong đường dẫn.
-2. **Định nghĩa định dạng đầu tiên.** Tách định danh trang ổn định khỏi số thứ tự hiển thị. Lưu phiên bản định dạng, thông tin tài liệu, thứ tự và giấy từng trang, đối tượng theo lớp, tài nguyên ảnh, liên kết replay và ảnh thu nhỏ có thể bỏ. Kiểm tra loại tệp, phiên bản, kích thước, tham chiếu và dữ liệu trước khi cấp phát. Phiên bản chưa hỗ trợ không được ghi đè.
+2. **Định nghĩa định dạng đầu tiên.** Tách định danh trang ổn định khỏi số thứ tự hiển thị. Lưu phiên bản định dạng, thông tin tài liệu, thứ tự và giấy từng trang, đối tượng theo lớp, tài nguyên ảnh và ảnh thu nhỏ có thể bỏ. Giữ nguyên khối `sINK` nếu có trong trang cũ, không giải mã nội dung bên trong. Kiểm tra loại tệp, phiên bản, kích thước, tham chiếu và dữ liệu trước khi cấp phát. Phiên bản chưa hỗ trợ không được ghi đè.
 3. **Ghi phần thay đổi.** Dùng giao dịch cho nội dung, tài nguyên liên quan và thứ tự trang. Tái sử dụng mô hình [Page](../../app/src/page/page.h) và [Stroke](../../app/src/ink/stroke.h). Mẫu cũ có vị trí và bán kính. Bảo toàn độ rộng thực, tránh suy ngược áp lực khi nguồn không có. Với nét mới, ghi áp lực khi thiết bị cung cấp. Kiểm tra bằng dữ liệu và ảnh dựng.
 4. **Chứng minh tính độc lập.** Thử chế độ nhật ký hoàn tác của SQLite, đo thời gian ghi và số lần chặn khi đọc đồng thời. [Nhật ký tạm](https://www.sqlite.org/tempfiles.html) có thể cần cho phục hồi sau sự cố. Mở lại qua SQLite trước khi dọn tệp phụ. Với tệp đang mở, dùng [bản chụp nhất quán](https://www.sqlite.org/backup.html) cho bản sao đầy đủ. Đo riêng chi phí với tài liệu lớn.
 
@@ -69,9 +69,9 @@ Khi thêm mô-đun, cập nhật [CMake](../../app/src/CMakeLists.txt) và [ki�
    | --- | --- |
    | `native.json` và `Scribble/` | Đọc theo mảng `pages`. Trang trắng có thể thiếu PNG. Nếu có PNG, ưu tiên nội dung thật. Tránh đưa PNG của trang đã gỡ trở lại tài liệu. |
    | `index.json` và `Scribble/` | Dùng `index.json.bak` khi chỉ mục chính thiếu hoặc không đọc được. Bảo toàn ghi chú, thư mục và siêu dữ liệu tương thích. |
-   | `.wcanvas` | Kiểm tra manifest v0/v1, thứ tự, ảnh, nền và replay. Giữ giới hạn kiểm tra đầu vào của bộ nhập, gồm mức 1 GiB cho gói trao đổi. Không suy ra trần dung lượng của `.folio` từ mức này. |
+   | `.wcanvas` | Kiểm tra manifest v0/v1, thứ tự, ảnh, nền và siêu dữ liệu trang cũ. Giữ giới hạn kiểm tra đầu vào của bộ nhập, gồm mức 1 GiB cho gói trao đổi. Không suy ra trần dung lượng của `.folio` từ mức này. |
 
-3. **Đối chiếu trước khi hoàn tất.** Đọc lại từng bản mới, so số trang, thứ tự, giấy, đối tượng, độ rộng, replay và hình hiển thị. Giữ ảnh đọc được làm nền khóa khi không giải mã được mực. Nếu mất cả ảnh lẫn dữ liệu chỉnh sửa, đánh dấu vị trí lỗi. Lưu bản cứu riêng và báo nguyên nhân.
+3. **Đối chiếu trước khi hoàn tất.** Đọc lại từng bản mới, so số trang, thứ tự, giấy, đối tượng, độ rộng và hình hiển thị. So từng byte của siêu dữ liệu trang, kể cả `sINK` nếu có. Giữ ảnh đọc được làm nền khóa khi không giải mã được mực. Nếu mất cả ảnh lẫn dữ liệu chỉnh sửa, đánh dấu vị trí lỗi. Lưu bản cứu riêng và báo nguyên nhân.
 
 4. **Cứu tài liệu mới.** Kiểm tra riêng tệp `.folio` hỏng và tệp có phiên bản mới hơn trình đọc. Chỉ cứu những phần có thể xác định và kiểm tra an toàn. Nếu không đọc được cấu trúc, báo rõ lý do và giữ nguyên tệp.
 
@@ -83,7 +83,7 @@ Khi thêm mô-đun, cập nhật [CMake](../../app/src/CMakeLists.txt) và [ki�
 2. **Dọn lịch sử bằng đồng hồ giả lập.** Kiểm tra mốc 15 phút có thay đổi, ranh giới ngày 7 và 30, hạn mức 2 GiB và cấu hình khác mặc định. Loại nháp có nội dung và bản phục hồi chưa xử lý khỏi danh sách được phép dọn ngay từ đầu.
 3. **Tạo mốc sao lưu có thể phục hồi độc lập.** Đề xuất lưu danh sách đường dẫn và phiên bản của từng tệp, tái sử dụng dữ liệu bất biến của tệp chưa đổi. Xác minh mốc mới trước khi dọn mốc cũ. Chỉ dọn phần không còn mốc nào cần. Loại cây đích khỏi lượt quét nguồn để tránh sao lưu lặp.
 
-**Qua mốc khi** có thể phục hồi một tài liệu và toàn bộ cây từ từng loại mốc ngày, tuần, tháng sau khi dọn các mốc khác. Kiểm tra cả tệp không đổi, tệp đổi tên, replay, lịch sử đi kèm bản đầy đủ và trường hợp rút USB giữa chừng. Mốc cũ vẫn dùng được nếu lần mới thất bại.
+**Qua mốc khi** có thể phục hồi một tài liệu và toàn bộ cây từ từng loại mốc ngày, tuần, tháng sau khi dọn các mốc khác. Kiểm tra cả tệp không đổi, tệp đổi tên, trang có `sINK`, lịch sử đi kèm bản đầy đủ và trường hợp rút USB giữa chừng. Mốc cũ vẫn dùng được nếu lần mới thất bại.
 
 ## M5 · Tệp thật và thanh bên
 
@@ -98,7 +98,7 @@ Khi thêm mô-đun, cập nhật [CMake](../../app/src/CMakeLists.txt) và [ki�
 1. **Tách lịch sử khỏi vòng đời canvas.** [Canvas](../../app/src/canvas/canvas.cpp) hiện đặt lại lịch sử khi nạp trang. Lưu thao tác theo tài liệu và ID trang, kể cả sửa thứ tự và xóa trang. Theo dõi tổng bộ nhớ Undo/Redo trên mọi tab. Thử đổi trang, hoàn tác rồi làm lại sau khi giải phóng ảnh.
 2. **Gắn tab với phiên.** Giữ vị trí xem, zoom, công cụ và màu theo tài liệu. Trạng thái đọc trên máy không làm phát sinh sửa đổi nội dung. Mở cùng tệp đưa về đúng tab. Thử mở lại tab vừa đóng, đóng tab đang ghi, trùng tên khác đường dẫn và hai bản sao có cùng ID nội bộ.
 3. **Dựng vùng trang đang thấy.** Tách vị trí trang khỏi [PageView](../../app/qml/PageView.qml) đơn hiện nay. Giữ đúng tọa độ bút qua khoảng cách giữa hai tờ, khi zoom và khi đổi chế độ cuộn. Khi cuộn qua biên trang, xếp ghi phần hoàn tất ở nền, giữ dữ liệu đến khi ghi xong. Lệnh chuyển trang chủ động hoàn tất lưu theo Q19. Tính chung bộ đệm trang và ảnh thu nhỏ giữa các tab.
-4. **Quản lý trang tại [PageControls](../../app/qml/PageControls.qml).** Di chuyển trong cùng tài liệu bằng thứ tự ID. Khi chuyển giữa hai tệp, kiểm tra đích có đủ trang, giấy, tài nguyên và replay trước khi gỡ nguồn. Thử lỗi ngay sau khi ghi đích, khi nguồn đổi trong lúc chuyển và khi Undo có nguy cơ xóa thay đổi mới ở đích.
+4. **Quản lý trang tại [PageControls](../../app/qml/PageControls.qml).** Di chuyển trong cùng tài liệu bằng thứ tự ID. Khi chuyển giữa hai tệp, kiểm tra đích có đủ trang, giấy, tài nguyên và siêu dữ liệu từng trang trước khi gỡ nguồn. Thử lỗi ngay sau khi ghi đích, khi nguồn đổi trong lúc chuyển và khi Undo có nguy cơ xóa thay đổi mới ở đích.
 
 **Qua mốc khi** 10 tài liệu giữ trạng thái độc lập, đổi tab không làm nét nhảy vị trí, lật qua trang rồi Undo đúng trang. Với đề xuất giữ quy tắc cũ là mỗi tài liệu có ít nhất một trang, chuyển hết trang sẽ để lại một trang trắng ở nguồn. Kiểm chứng cả việc Undo thao tác này.
 
@@ -140,7 +140,7 @@ CTest hiện dùng kết xuất phần mềm. Chạy bổ sung các phép thử 
 
 | Phạm vi | Bằng chứng trước khi phát hành |
 | --- | --- |
-| Tương thích | Cùng tệp đi qua Linux x86-64 và Windows x64. Mỗi bước mở, sửa, lưu rồi đối chiếu thứ tự, nét, ảnh và replay ở máy tiếp theo. |
+| Tương thích | Cùng tệp đi qua Linux x86-64 và Windows x64. Mỗi bước mở, sửa, lưu rồi đối chiếu thứ tự, nét, ảnh và siêu dữ liệu trang ở máy tiếp theo. |
 | Khả năng phục hồi | Báo cáo ngắt ghi, lỗi ổ đĩa, hai phiên ghi, chuyển trang dở, phục hồi nháp, phục hồi backup sau khi dọn, chuyển đổi không đổi nguồn và tệp hỏng. |
 | Quyền riêng tư | Bản chỉnh sửa sạch loại nhóm A và vẫn sửa được nhóm B. Không thể trích xuất nhóm A hoặc B từ PDF, ảnh xuất và clipboard. |
 | Phân phối | Chạy [workflow desktop](../../.github/workflows/desktop.yml) trên bản thử. Mở, ghi, đọc và chạy thử từ chính AppImage và ZIP đã giải nén. Kiểm tra liên kết mở tệp ở mỗi hệ điều hành. |
@@ -159,4 +159,4 @@ CTest hiện dùng kết xuất phần mềm. Chạy bổ sung các phép thử 
 | Cách giữ bản chụp khi xuất, lưu mốc lịch sử và sao lưu | M4, M7 | Tệp 1.000 trang, chỉnh sửa đồng thời, không chặn bút, dung lượng tạm và khả năng phục hồi sau khi dọn. |
 | Kích thước vùng dựng trước, số trang giữ lại và chi phí chuyển tab | M6, M8 | Đo theo Q44–Q45. Điều chỉnh cách cấp phát trước khi cân nhắc thay đổi mục tiêu đã thống nhất. |
 
-**Mẫu kiểm chứng chung.** [portable-v1.folio](../../app/tests/document/portable-v1.folio) có hai trang, chữ Việt, nét đổi áp lực, ảnh và replay. CTest sao chép mẫu vào thư mục tạm trước khi thử ghi.
+**Mẫu kiểm chứng chung.** [portable-v1.folio](../../app/tests/document/portable-v1.folio) có hai trang, chữ Việt, nét đổi áp lực, ảnh và khối `sINK` từ phiên bản cũ. CTest sao chép mẫu vào thư mục tạm trước khi thử ghi.

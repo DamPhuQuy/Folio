@@ -8,7 +8,7 @@ Mã Q01–Q50 trong thư mục này thuộc Settings, độc lập với [đặc
 
 ## Một lần sử dụng
 
-1. Mở một ghi chú cũ, vào Settings bằng `Ctrl+,`, tìm “độ dày” và thử viết “Tiếng Việt”. Đổi màu và lực nhấn trong vùng thử. Đóng Settings. Tài liệu, danh sách Undo và bản phát lại vẫn như trước.
+1. Mở một ghi chú cũ, vào Settings bằng `Ctrl+,`, tìm “độ dày” và thử viết “Tiếng Việt”. Đổi màu và lực nhấn trong vùng thử. Đóng Settings. Nội dung ghi chú và lịch sử Undo vẫn như trước.
 2. Chuyển sang Dark và Adaptive Paper. Mực tối dễ đọc trên màn hình tối. Viết thêm một dòng, chuyển sang bút tô sáng rồi quay lại bút cũ. Mỗi bút giữ màu và độ dày riêng.
 3. Chọn Export. Bản xem trước và PDF dùng màu thật của trang theo tùy chọn xuất. Người nhận bản `.folio` thấy nét mới đúng hình dạng ngay cả khi dùng preset khác.
 
@@ -87,7 +87,7 @@ Mã Q01–Q50 trong thư mục này thuộc Settings, độc lập với [đặc
 
 **Q23 · Pressure Curve.** Soft cho nét dày hơn khi chạm nhẹ, Linear theo mặc định, Firm cần nhấn mạnh hơn, Custom cho sửa đường cong. Minimum pressure 0–20%, độ nhạy 25–200%, độ thuôn đầu và cuối nét 0–100%. Mặc định Calligraphy phản hồi lực. Pen giữ độ dày cố định tới khi người dùng bật phản hồi lực. Mọi mức đều tiếp nhận điểm chạm đầu hợp lệ, kể cả chấm đơn.
 
-**Q24 · Vùng thử.** Dùng bộ máy nhận và dựng nét của Folio cho chuột, stylus, bút tô sáng và tẩy. Có Clear, xem tác động của thiết lập ngay, tách biệt với tài liệu, Undo, Replay và Autosave. Giải phóng tài nguyên thử khi đóng Settings.
+**Q24 · Vùng thử.** Dùng bộ máy nhận và dựng nét của Folio cho chuột, stylus, bút tô sáng và tẩy. Có nút Clear và hiển thị ngay tác động của thiết lập. Nét thử không làm thay đổi tài liệu, thêm bước Undo hay kích hoạt tự lưu. Giải phóng tài nguyên thử khi đóng Settings.
 
 **Q25 · Chi tiết cursor.** Cỡ cố định 4–64 px, viền 1–4 px, độ trong suốt 10–100%. Chọn Auto, màu mực hoặc màu riêng. Viền tương phản có Auto, On, Off. Adaptive Contrast giúp nhận diện trên vùng sáng, tối và ảnh. Chọn độc lập hiện hoặc ẩn khi rê và khi chạm. Ưu tiên cursor Qt và tái dùng hình đã dựng. Kích thước hiển thị không đổi phạm vi xóa thật.
 
@@ -101,9 +101,9 @@ Khi thiếu chỗ, giữ các nhóm đang bật theo thứ tự ưu tiên sau. �
 2. Tẩy, Undo và Redo.
 3. Lưu tài liệu.
 4. Chọn vùng, thước và chèn nội dung.
-5. Replay và các thao tác ít dùng.
+5. Các thao tác ít dùng.
 
-**Q28 · Khôi phục phiên.** Nhớ danh sách và thứ tự tab, tab hiện hành, trang, vị trí cuộn, zoom, bút, màu, độ dày, sidebar và chế độ giao diện. Nạp đầy đủ tab hiện hành, chỉ nạp nội dung tab nền khi được chọn. Có thao tác tìm lại hoặc loại tệp thiếu. Giữ cơ chế cứu dữ liệu hiện hành, loại lịch sử Undo và Replay chưa lưu khỏi phiên khôi phục.
+**Q28 · Khôi phục phiên.** Nhớ danh sách và thứ tự tab, tab hiện hành, trang, vị trí cuộn, zoom, bút, màu, độ dày, sidebar và chế độ giao diện. Nạp đầy đủ tab hiện hành, chỉ nạp nội dung tab nền khi được chọn. Có thao tác tìm lại hoặc loại tệp thiếu. Giữ cơ chế cứu dữ liệu hiện hành. Phiên khôi phục không chứa lịch sử Undo.
 
 **Q29 · Cấu hình mang sang máy khác.** Cho phép xuất theme cá nhân, thiết lập bút và Pressure Curve, cursor, bố cục, giấy mặc định và phím tắt tùy chỉnh nếu có. Loại đường dẫn, danh sách gần đây, dữ liệu ghi chú, phiên làm việc và cấu hình sao lưu. Kiểm tra trước khi nhập, giữ bản hợp lệ trước đó. Q39 hướng dẫn xử lý xung đột, Q40 quy định reset.
 
@@ -165,9 +165,9 @@ RAM tăng tối đa 5 MiB khi Settings đóng và 30 MiB khi mở. Ngân sách b
 
 | Nơi sử dụng | Nguồn màu |
 | --- | --- |
-| Canvas, trang liền kề, ảnh thu nhỏ trang, Replay của phiên hiện tại | Chế độ giấy đang chọn, kể cả Adaptive Paper |
+| Canvas, trang liền kề và ảnh thu nhỏ trang | Chế độ giấy đang chọn, kể cả Adaptive Paper |
 | Vùng thử bút | Thiết lập đang xem trước |
-| GIF đã lưu, xem trước bản sao lưu, Copy page as picture | Màu gốc |
+| Xem trước bản sao lưu và Copy page as picture | Màu gốc |
 | Export preview | Khớp đầu ra đã chọn, kể cả lựa chọn nền và dòng kẻ |
 | PDF, PNG, JPEG | Màu gốc theo tùy chọn xuất |
 | Share editable copy | Dữ liệu gốc theo quy tắc chia sẻ sạch, không kèm tùy chỉnh cá nhân |

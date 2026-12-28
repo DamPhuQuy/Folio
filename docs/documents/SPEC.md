@@ -10,7 +10,7 @@ Người dùng có thể viết ngay, cất từng tài liệu ở nơi mình ch
 
 1. Nhấn `Ctrl+N`, viết một công thức rồi đóng ứng dụng. Mở lại, tìm bản nháp trong **Drafts** và tiếp tục viết.
 2. Nhấn `Ctrl+S`, chọn `Học tập/Giải tích/Bài 3.folio`. Thêm hai trang. Sau khi đóng tài liệu, chỉ cần mang **một tệp** sang máy khác để sửa tiếp.
-3. Chọn trang 1 và 3. **Export** tạo PDF để đọc hoặc hai ảnh. **Share editable copy** tạo một bản có thể chỉnh sửa của tài liệu hiện hành, loại bỏ lịch sử và bản phát lại.
+3. Chọn trang 1 và 3. **Export** tạo PDF để đọc hoặc hai ảnh. **Share editable copy** tạo bản có thể chỉnh sửa của toàn bộ tài liệu, loại bỏ lịch sử và dữ liệu ẩn từ phiên bản cũ.
 4. Nếu cần quay lại trước một lần xóa, mở lịch sử cục bộ hoặc khôi phục tài liệu từ một mốc sao lưu còn giữ nội dung đó.
 
 ```text
@@ -33,18 +33,20 @@ Ví dụ dùng số trang gốc trong tên ảnh để đối chiếu với tài
 | Q04 | **Save** ghi vào tài liệu hiện hành. **Save As** tạo tệp độc lập và chuyển sang tệp mới khi ghi thành công. **Export** tạo bản để xem. **Backup** lưu trạng thái có thể phục hồi. Xuất và sao lưu giữ nguyên tài liệu đang làm việc. |
 | Q05 | Xuất trang hiện tại, các trang đã chọn, dải như `1–5, 8, 12–15`, cả tài liệu, nhiều tài liệu hoặc cả cây thư mục. Có thể xuất nội dung đang viết từ bản nháp. |
 | Q06 | `.folio` là định dạng chính có phiên bản. Cập nhật riêng trang đã sửa. Hỗ trợ nhập `.wcanvas` thành tài liệu độc lập, giữ nguyên tệp nguồn. |
-| Q07 | Khi người dùng yêu cầu, chuyển thư viện cũ sang một thư mục mới ngoài nguồn. Giữ cây thư mục, thứ tự và số trang, trang trắng, giấy, ảnh, dữ liệu chỉnh sửa được và replay đã lưu. Đọc lại để kiểm tra từng tài liệu. Báo rõ mục đổi tên, phục hồi một phần hoặc thất bại. |
+| Q07 | Khi người dùng yêu cầu, chuyển thư viện cũ sang một thư mục mới ngoài nguồn. Giữ cây thư mục, thứ tự và số trang, trang trắng, giấy, ảnh, nội dung chỉnh sửa được và siêu dữ liệu trang cũ. Đọc lại để kiểm tra từng tài liệu. Báo rõ mục đổi tên, phục hồi một phần hoặc thất bại. |
 
 ### Dữ liệu nào đi theo từng loại bản sao?
 
-| Đầu ra | Chỉnh sửa trong Folio | Replay đã lưu | Lịch sử phiên bản cục bộ | Chuyển tài liệu đang mở |
+| Đầu ra | Chỉnh sửa trong Folio | Dữ liệu `sINK` nếu có | Lịch sử phiên bản cục bộ | Chuyển tài liệu đang mở |
 | --- | --- | --- | --- | --- |
 | Save As | Có | Giữ | Ở máy gốc | Có, sau khi ghi thành công |
 | Share editable copy | Có | Loại bỏ | Loại bỏ | Không |
 | PDF, PNG, JPEG, ảnh trên clipboard | Nội dung hiển thị | Loại bỏ | Loại bỏ | Không |
 | Backup đầy đủ | Sau khi khôi phục | Giữ | Bao gồm phần còn được giữ | Không |
 
-Bản gốc và sao lưu có thể chứa nội dung cũ trong replay hoặc lịch sử. Cảnh báo trước khi chia sẻ. Bản sao sạch vẫn cho phép người nhận di chuyển các đối tượng hiện hành. Đối tượng bị che bởi một lớp khác có thể hiện ra khi sửa. Muốn loại một đối tượng khỏi bản chỉnh sửa được, cần xóa nó trước khi tạo bản sao.
+Một số trang cũ có [khối `sINK`](../FORMAT.md#legacy-page-metadata) chứa bản ghi thao tác. Folio giữ nguyên các byte này khi đọc và lưu trang, không giải mã hay phát lại. Folio không tạo bản ghi mới.
+
+**Lưu ý khi chia sẻ.** Tệp gốc, bản sao đầy đủ và gói `.wcanvas` có thể chứa nội dung đã xóa trong bản ghi cũ. Bản sao lưu còn có thể chứa lịch sử phiên bản. **Share editable copy** loại bỏ dữ liệu này. Người nhận vẫn có thể di chuyển đối tượng để xem phần bị che. Hãy xóa đối tượng cần giữ riêng trước khi tạo bản chia sẻ.
 
 ## 2. Tổ chức, lưu và xuất
 
@@ -57,14 +59,14 @@ Bản gốc và sao lưu có thể chứa nội dung cũ trong replay hoặc l�
 | Q12 | Dùng chung một hộp thoại cho PDF, PNG và JPEG. Chọn phạm vi, trang, nền giấy, dòng kẻ hoặc họa tiết, tên và nơi xuất. Nhớ các tùy chọn gần nhất còn phù hợp. Phạm vi ban đầu theo lựa chọn hiện tại. |
 | Q13 | Xuất thư mục giữ cây con. Mặc định một PDF cho mỗi tài liệu, có thể gộp nhiều tài liệu thành một PDF theo thứ tự hiển thị trước khi xác nhận. Khi xuất nhiều trang thành ảnh, tạo thư mục theo tài liệu và đánh số trang, ví dụ `Bài 3-001.png`. |
 | Q14 | Khi trùng tên, mặc định **Keep both** bằng hậu tố ` (1)`, ` (2)`… trước phần mở rộng. Cho phép **Skip** hoặc **Replace** khi xuất hàng loạt. Chỉ thay thế sau lựa chọn rõ ràng và khi bản mới hoàn chỉnh. |
-| Q15 | PDF giữ nét viết và hình học dạng vector, giữ văn bản có thể chọn khi phù hợp, giữ ảnh dạng raster. Tôn trọng thứ tự, trang trắng, khổ, hướng giấy, nét tô sáng và tùy chọn nền. Chỉ xuất nội dung nhìn thấy, loại replay, dữ liệu biên tập, nội dung bị che khuất và siêu dữ liệu nguồn. |
+| Q15 | PDF giữ nét viết và hình học dạng vector, giữ văn bản có thể chọn khi phù hợp, giữ ảnh dạng raster. Tôn trọng thứ tự, trang trắng, khổ, hướng giấy, nét tô sáng và tùy chọn nền. Chỉ xuất nội dung nhìn thấy, loại dữ liệu biên tập, nội dung bị che khuất và siêu dữ liệu nguồn, kể cả `sINK`. |
 
 ## 3. Lưu trữ, phục hồi và quyền riêng tư
 
 | Mã | Hành vi cần đạt |
 | --- | --- |
 | Q16 | Mỗi `.folio` dùng SQLite nhúng với phiên bản lược đồ. Nội dung và thứ tự trang liên quan được ghi trong cùng giao dịch. Có thể có nhật ký tạm khi mở hoặc sau sự cố. Sau khi đóng bình thường, tài liệu dùng được với một tệp duy nhất. |
-| Q17 | Lưu riêng nét, tọa độ, áp lực khi có, độ rộng, màu, hình học, văn bản và kiểu chữ, dữ liệu ảnh gốc, cấu hình giấy và replay. Ảnh thu nhỏ được tạo lại ở nền. Tự lưu tránh dựng lại ảnh toàn trang và chỉ ghi phần thay đổi. |
+| Q17 | Lưu riêng nét, tọa độ, áp lực khi có, độ rộng, màu, hình học, văn bản và kiểu chữ, dữ liệu ảnh gốc và cấu hình giấy. Giữ nguyên siêu dữ liệu tương thích khi sửa trang cũ. Ảnh thu nhỏ được tạo lại ở nền. Tự lưu tránh dựng lại ảnh toàn trang và chỉ ghi phần thay đổi. |
 | Q18 | Ưu tiên trang đang đọc, nạp trang khác theo nhu cầu, giới hạn bộ nhớ đệm. Tài liệu 1.000 trang phải cho phép viết trước khi hoàn tất tạo ảnh thu nhỏ. |
 | Q19 | Sau nét đầu của nháp, yêu cầu ghi phục hồi ngay. Khi ngừng sửa 700 ms, lưu nền. Khi viết liên tục, khoảng 5 giây lưu các nét đã hoàn tất. Không cắt nét đang viết. Save yêu cầu ghi ngay. Hoàn tất lưu khi chuyển trang chủ động và trước khi đóng. Nếu ghi lỗi, xử lý theo Q21. |
 | Q20 | Sau sự cố, mở lại trạng thái nhất quán gần nhất có thể. Nếu có nhiều phiên bản khác nhau, giữ cả hai, hiển thị tên và thời điểm để người dùng xem xét hoặc phục hồi hàng loạt. |
@@ -72,7 +74,7 @@ Bản gốc và sao lưu có thể chứa nội dung cũ trong replay hoặc l�
 | Q22 | Undo/Redo theo từng tài liệu, xuyên trang trong cùng phiên. Hoàn tác cả thêm, xóa, di chuyển, nhân bản trang. Chuyển tab, đổi trang và giải phóng ảnh dựng không tự xóa lịch sử. Áp dụng ngân sách ở Q44. |
 | Q23 | Có lịch sử phiên bản cục bộ để xem và phục hồi bản trước. Lịch sử nằm ngoài tệp thông thường và tách khỏi Undo trong phiên. |
 | Q24 | Settings cho chọn nơi lưu mặc định, bật sao lưu tự động, chọn nơi sao lưu, tần suất và thời hạn lưu. Đích có thể ở ổ khác, USB hoặc thư mục được đồng bộ bởi dịch vụ của người dùng. Giữ cây thư mục và cho phục hồi từng tài liệu. |
-| Q25 | **Share editable copy** tạo `.folio` mới từ đối tượng hiện hành và tài nguyên còn dùng. Loại replay, lịch sử, bản phục hồi, trang và đối tượng đã xóa, ảnh thu nhỏ cũ, tệp đính kèm dư, dữ liệu nguồn ẩn. Mở lại bản sạch vẫn sửa được nét và chữ. |
+| Q25 | **Share editable copy** tạo `.folio` mới từ đối tượng hiện hành và tài nguyên còn dùng. Loại lịch sử, bản phục hồi, trang và đối tượng đã xóa, ảnh thu nhỏ cũ, tệp đính kèm dư và dữ liệu nguồn ẩn như `sINK`. Mở lại bản sạch vẫn sửa được nét và chữ. |
 
 **Ba mốc lưu dễ nhầm.** Thời điểm 700 ms và khoảng 5 giây là lúc yêu cầu ghi. Chỉ hiển thị đã lưu khi giao dịch tương ứng thành công và chưa có sửa đổi mới hơn. Mốc lịch sử 15 phút ở Q40 dùng để quay lại một bản cũ. Bản sao lưu ở Q41 dùng để phục hồi khi mất tệp hoặc mất thiết bị, tùy nơi người dùng chọn lưu.
 

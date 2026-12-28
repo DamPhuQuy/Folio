@@ -12,9 +12,9 @@ document. Recovery writes to a new file and never upgrades the source.
 | Strict table | Contents |
 | --- | --- |
 | `document` | One row containing a UUID, revision, page count and metadata |
-| `pages` | Stable integer page ID, zero-based position, paper, dimensions, reduction, locked background flag, object and asset counts, replay offset |
+| `pages` | Stable integer page ID, zero-based position, paper, dimensions, reduction, locked background flag, object and asset counts, legacy `replay_offset` |
 | `objects` | Ordered object IDs within each page, layer, color, pencil flag, JSON description and binary samples |
-| `assets` | Images at positive object IDs, metadata at −1, background at −2 and saved replay at −3 |
+| `assets` | Images at positive object IDs, metadata at −1, background at −2 and an optional legacy `sINK` chunk at −3 |
 
 Each sample stores x, y, radius and pressure as four little-endian
 binary64 values. Pressure −1 means unknown. An imported radius is kept
@@ -24,17 +24,34 @@ normal use. Recovery uses the recorded page count to preserve gaps.
 
 The reader limits the index to 1,000,000 pages and a page to 100,000
 objects. Per-page budgets include 64 MiB of editable vector data and
-200 MiB for raster, metadata and replay. See [object validation](../app/src/document/objects.cpp)
+200 MiB for raster and metadata, including any legacy chunk. See [object validation](../app/src/document/objects.cpp)
 for the image and sample limits. The archive size limit below only
 applies to legacy exchange archives.
 
 SQL writes use a rollback journal and a transaction. The writer checks
 the identity and revision before saving. Object upserts skip equal rows.
 The app stores view state, drafts, recovery copies and local checkpoints
-outside ordinary documents. A full copy can retain replay or unused
-database space. **Share editable copy** builds a fresh file from active
-objects. It omits replay but includes objects hidden under other objects.
-For visible content use PDF, PNG or JPEG.
+outside ordinary documents.
+
+### Legacy page metadata
+
+Older versions could embed a recording as a GIF in an `sINK` chunk.
+Folio preserves those bytes when importing, editing and saving a page.
+It checks the chunk length and CRC without decoding the GIF. Folio no
+longer records edits or plays recordings.
+
+In schema 1, asset −3 stores the complete chunk, including its length,
+type and CRC. The `replay_offset` column gives the byte position at which
+to insert it into the page metadata. A value of −1 means the chunk is
+absent. The `.folio` reader rejects duplicate `sINK` chunks and
+inconsistent offsets.
+
+**Save As**, backups and editable `.wcanvas` archives can retain these
+bytes, which may reveal deleted content. A full database copy can also
+retain unused space. **Share editable copy** builds a fresh file from
+current objects and omits legacy metadata. Recipients can still move
+objects to reveal what they cover. Use PDF, PNG or JPEG to share only
+what is visible.
 
 The following sections describe legacy sources accepted by the converter
 and the readers retained for compatibility with v0.1.3.
@@ -87,7 +104,7 @@ by UTF-8 text.
 | `wcVe` | UTF-8 JSON for editable content. The reader also accepts `sVec`. |
 | `wcIn` | ASCII `1` marks freehand samples as normalized diameters. |
 | `wcOl`, `wcRs` | Original vector payload and optional raster base retained when a page falls back to a flat image |
-| `sINK` | Saved replay GIF |
+| `sINK` | [Legacy recording](#legacy-page-metadata) preserved as opaque bytes |
 
 A readable image with missing or unsupported vectors opens as a protected
 background. On the next save the flattened image becomes `sRST`. New marks
@@ -140,15 +157,6 @@ Text boxes support `bold`, `italic` and `underline`. Pictures store `x`, `y`,
   side of 16,384 pixels per object.
 - A text box allows 20,000 UTF-16 code units and a font size of 1–1,024
   document pixels.
-
-## Saved replays
-
-Autosave preserves existing `sINK` chunks. Explicitly saving a replay
-replaces them with one GIF89a animation of up to 64 MiB and 1,280 pixels
-on its longest side. Its first frame shows the page before the last 400
-recorded edits in the session, or before the first edit in a shorter
-session. Later frames update changed regions. Removing a replay strips all
-`sINK` chunks. Both operations preserve the other chunks byte for byte.
 
 ## Editable .wcanvas archive
 

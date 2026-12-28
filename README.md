@@ -5,7 +5,7 @@
 Folio is a handwriting app for Linux and Windows. Write with a
 stylus or mouse, add text and pictures, and organize notes into folders
 on your computer. You can move a line of handwriting, erase part of a
-stroke or [replay your edits](docs/NATIVE.md#replay).
+stroke or [resize several items together](docs/NATIVE.md#insert-and-edit).
 
 ## Download Folio
 
@@ -42,8 +42,8 @@ Install these dependencies to build Folio and run its tests.
   (GCC 14+, Clang 17+ with a compatible standard library,
   or MSVC with `/std:c++latest`)
 - Qt 6.12.1+ with Quick, Quick Controls 2, Quick Dialogs, Quick Shapes,
-  Widgets, Concurrent, Test and the GIF and JPEG image plugins
-- Development packages for SQLite 3.37+, zlib, libzip and giflib 5.1+
+  Widgets, Concurrent, Test and the JPEG image plugin
+- Development packages for SQLite 3.37+, zlib and libzip
 
 On Linux, run these commands from the repository root.
 
@@ -83,10 +83,10 @@ keep the originals. See [recovery and backups](docs/NATIVE.md#save-and-reopen-no
 ## Share a page or note
 
 **Export** (`Ctrl+E`) creates PDF, PNG or JPEG files. **Share editable copy…**
-builds a new document without recorded replays or deleted objects.
-Recipients can move a layer to reveal objects beneath it. Share a rendered
-image instead when obscured material must stay private. **Save As…**
-retains the complete document, including any saved recordings.
+builds a new document without deleted objects or old page metadata.
+Recipients can still move objects to reveal what they cover.
+For private material, delete the objects before sharing or send a rendered
+image. **Save As…** keeps the full document, which may include old edits.
 
 ## Verify the default build
 
@@ -98,7 +98,7 @@ cmake --install out/app --config Release --prefix out/stage
 ```
 
 The [smoke test](docs/AUTOMATION.md) loads the interface and checks the
-image plugins without opening your library. Run the
+JPEG plugin without opening your library. Run the
 [graphics tests and ink benchmark](docs/NATIVE.md#verify-the-build) in a
 graphical session to check rendering and frame timing.
 

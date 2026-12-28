@@ -1,14 +1,14 @@
 # Folio desktop guide
 
 Folio stores notes locally. The same C++ application handles handwriting,
-library management, paper templates, replay and export on Linux and Windows.
+library management, paper templates and export on Linux and Windows.
 
 ## Build and run
 
 Use CMake 4.3 or newer, a compiler with C++26 mode and Qt 6.12.1 or newer with Quick,
 Quick Controls 2, Quick Shapes, Quick Dialogs, Widgets, Concurrent and Qt Test.
-Install the SQLite (3.37 or newer), zlib, libzip and giflib (5.1 or newer) development packages and
-Qt's JPEG and GIF image plugins. Qt PDF enables extra export tests that
+Install the SQLite (3.37 or newer), zlib and libzip development packages and
+Qt's JPEG image plugin. Qt PDF enables extra export tests that
 render the finished document. The commands below run from the
 repository root. Use a Qt installation that includes its QML runtime modules.
 
@@ -37,8 +37,8 @@ cmake --install out/app --config Release --prefix "$PWD/out/stage"
 ./out/stage/bin/folio --smoke-test
 ```
 
-The startup check loads the interface and Folio icon, then checks GIF decoding
-and JPEG reading and writing. It saves and reopens a temporary document. On Windows,
+The startup check loads the interface and Folio icon, verifies JPEG read and
+write support, then saves and reopens a temporary document. On Windows,
 CMake deploys Qt when installing the executable.
 
 ## Save and reopen notes
@@ -109,8 +109,8 @@ filters the results to overrides.
 - **Appearance** controls the theme, contrast, paper display, tool groups,
   density and interface scale. Try a layout and choose **Keep changes** within
   15 seconds, or allow it to revert. In Focus, tap the bottom handle or
-  press `F11` to return. Adaptive Paper changes the display of paper, ink
-  and live replay. Copies, saved GIFs, pictures and exports keep their original colors.
+  press `F11` to return. Adaptive Paper changes the display of paper and ink.
+  Copies, pictures and exports keep their original colors.
 - **Writing** sets defaults for each pen. Use the trial area to check dots,
   short strokes, pressure and the highlighter. Clear it or close Settings to
   discard the marks. Choose **Apply defaults to open tabs** to override their
@@ -155,8 +155,7 @@ It crops from the center to cover the page.
 **Apply** keeps existing ink in place. The editor rejects a smaller sheet
 if it would cut off visible work. Undo restores the prior paper. The editor
 drops the oldest undo steps when previous paper images exceed 256 MiB.
-Imported raster backgrounds are protected from replacement. Replay uses
-the current paper for the session.
+Imported raster backgrounds are protected from replacement.
 
 A0 and A1 preserve the physical page dimensions in PDF and keep full
 vector coordinates. Raster exports use half the document dimensions along
@@ -203,8 +202,9 @@ pages, choosing a guide restores the default zoom to keep its handles visible.
 
 Use **Guides → Laser pointer** or press `P` to point without marking the
 page. Strokes remain for 1.2 seconds after the last lift and then fade over
-0.5 seconds. Press `P` again or `Esc` to return to writing. Guides and laser
-traces stay out of the note, undo history, replay and exports.
+0.5 seconds. During continuous use, the oldest parts of the trail can
+disappear sooner. Press `P` again or `Esc` to return to writing. Guides and laser
+traces stay out of the note, undo history and exports.
 
 ## Share a page or note
 
@@ -216,31 +216,13 @@ skip the item or explicitly replace it. Cancel leaves completed files in
 place. A merged PDF needs every input. Check the summary before retrying.
 
 **Copy page as picture** puts a rendered page on the clipboard.
-**Share editable copy…** removes saved replay and rebuilds the file
-from current objects. A recipient can still move objects that cover
-other text or pictures. For confidential content, remove the objects
-before sharing or send a flattened PNG or JPEG.
+**Share editable copy…** rebuilds every page from current objects and
+leaves out deleted items and old page metadata. Recipients can still move
+objects that cover text or pictures. Remove sensitive objects before
+sharing or send a flattened PNG or JPEG.
 
-## Replay
-
-Use the play button beside **Redo**. With a page open, the app keeps the
-last 400 edits in memory, including moves, deletions, undo and redo. The
-first frame includes earlier edits. Switching pages or closing the app
-clears this session history. Normal saves and autosave leave any saved
-recording unchanged.
-
-1. Open **Replay this session** and choose
-   **Save replay to page…**. Confirm to store one GIF on this page. The
-   longest side is at most 1280 pixels. A failed save keeps the prior GIF.
-2. **Play saved recording** plays the stored version. The player accepts
-   GIFs up to 64 MiB and 4096 pixels per side. Press `Esc` to stop playback.
-3. Choose **Remove saved replay…** while playing the recording, or
-   **Replace saved replay…** while viewing the current session. These
-   actions require confirmation and cannot be undone.
-
-**Recordings can reveal deleted writing, text or pictures.** A saved
-recording stays until removed or replaced. Removing it leaves the open
-session, duplicate pages and earlier exports intact. Older backups may also contain recordings.
+**Save As…** makes a full copy. Older files and backups may contain hidden
+data that reveals deleted writing, text or pictures. Keep those copies private.
 
 ## Try writing
 
@@ -326,9 +308,8 @@ time to rendering, preparation of the render pass, recording and submission.
 Prefer an active desktop session. Qt's offscreen OpenGL backend can defer
 work across frames, so record its results separately.
 
-The default benchmark uses a temporary native library with autosave and session
-replay capture enabled. It measures
-a long highlighter stroke alongside the pen and resume checks. It sends
+The default benchmark uses a temporary native library with autosave enabled.
+It measures a long highlighter stroke alongside the pen and resume checks. It sends
 synthetic stylus contacts at a nominal 200 Hz. It sends a
 separate release after the last contact and checks that the app accepts it.
 It pairs each contact with the first frame that synchronises after it and measures up to
@@ -343,12 +324,17 @@ At 60 Hz each run must have a 99th percentile at or below 33.3 ms and no
 update gap above 50 ms. The executable returns failure if a limit is missed,
 an input is rejected or a frame fails to arrive.
 
+**Historical results.** The measurements below come from earlier Linux builds.
+Some of those builds also captured each edit in memory. Rerun the benchmark
+on the current build before comparing timings.
+
 ### Writing after a pause
 
 The renderer keeps the current pen stroke in a separate Qt Quick batch until
 lift. Within each chunk it updates the last two pieces and any new samples.
-The scratch buffer uses `std::inplace_vector` when available and a reusable
-`std::vector` otherwise. The chunk size does not limit stroke length.
+Pen strokes and shape outlines reuse one scratch buffer per render thread.
+It uses `std::inplace_vector` when available and `std::vector` otherwise.
+The chunk size does not limit stroke length.
 `successiveStrokesMatchRebuiltInk` checks pressure changes, chunk boundaries
 and a second press before the next frame.
 
@@ -375,8 +361,8 @@ Compare `first_press` for `long` on a fresh page and `max_gap` for
 `highlighter` on both fresh and seeded pages. A slow first paper upload can
 delay the next ink frame even when input handling is fast. The GPU tests
 `paperDetailFollowsZoom` and `incrementalHighlightMatchesRebuiltTiles`
-check restored paper detail and compare a live highlight with its replay
-through undo and redo.
+check restored paper detail and compare a live highlight with the same
+stroke after undo and redo.
 
 Three Release runs per build on Linux with Qt 6.12.1, the offscreen platform
 and OpenGL on a Radeon 780M (1280 × 900, nominal 60 Hz) gave these results.
@@ -407,7 +393,7 @@ protractor and laser on the dense page. They verify straight line and arc
 geometry and check that the laser leaves the page unchanged.
 Two A0 checks time 40 short strokes and writing again after a one-second
 pause. The benchmark reports initial page creation, saving and the first
-frame separately. All cases include session replay capture.
+frame separately.
 
 At 128 page items, Qt Quick caches the paper, pictures and finished ink
 at the current zoom and display density. The cache aligns to the screen
@@ -466,7 +452,7 @@ The Release build passed 18 of 18 scenarios. Peak p99 was 27.46 ms
 immediately after cutting ink. The longest gap, 31.22 ms, occurred at
 first contact with the ruler. In a separate Wayland session, an external
 clipboard reader received a 2500 × 3235 PNG with the unsaved text and
-no replay or editing chunks. The app reported the clipboard ready after
+no private page chunks. The app reported the clipboard ready after
 23 ms. This time excludes transfer to the receiving app.
 
 ### Stage 8 and 9 timing checks
@@ -487,8 +473,8 @@ was 16.78 ms and the largest gap was 24.01 ms.
 
 In `after-cut`, the first new pen contact took 28.51 and 31.39 ms to
 reach frame submission. The corresponding p99 values were 23.43 and
-26.30 ms. Splitting an early stroke usually updates only its fragments
-in undo and replay. The display still refreshes the cached ink layer.
+26.30 ms. Splitting an early stroke usually updated only its fragments
+in undo history and session capture. The display still refreshed the cached ink layer.
 These checks exclude the eraser gesture and physical tablet latency.
 
 ### Stage 6 timing checks
@@ -525,11 +511,11 @@ was 522 ms, including 505 ms in Qt's GUI preparation phase. The final run
 passed 11 of 12 checks. Resuming after two seconds on the seeded page took
 40.1 ms at p99. The intermittent stalls remain unresolved.
 
-### Stage 4 reference runs with session replay
+### Stage 4 reference runs with edit capture
 
 Three runs used a virtual Wayland output at 60 Hz (AMD Radeon 780M,
 OpenGL, 1916 × 1054 window). Each included the same 12 checks with
-background saves and replay capture. All short strokes, pause and
+background saves and in-memory edit capture. All short strokes, pause and
 highlighter checks passed. Three long strokes exceeded the 50 ms gap
 limit. The largest gap was 76.7 ms at first contact on an empty page.
 One long stroke on a 1,000-stroke page also exceeded the p99 target at

@@ -7,19 +7,20 @@ Xem [kết quả sau khi sửa](PERFORMANCE.md) cho Undo, độ trễ bút, CPU,
 **Trạng thái phát hành còn mở.** Đã tích hợp M0–M7 và chạy phần Linux của M8.
 Mã ứng dụng được kiểm tra ở `0d140ad`. Bản đối chứng là v0.1.3
 (`524e337`). Các bài chạy dùng dữ liệu tạm. Chưa chuyển thư viện cá nhân.
+Các liên kết mã nguồn trỏ tới `3cf9289`, bản tham khảo trước khi Folio bỏ Replay.
 
 ## Bảo toàn dữ liệu và thao tác
 
 | Mốc | Đã kiểm tra trên Linux |
 | --- | --- |
 | M0 | Bản Release v0.1.3 qua 18/18 bộ CTest. Giữ kết quả đo gốc bên dưới. |
-| M1 | [Lưu trữ](../../app/tests/document/document_tests.cpp) kiểm tra áp lực, độ rộng, thứ tự, ảnh, replay và [tệp mẫu dùng chung](../../app/tests/document/portable-v1.folio). Ngắt tiến trình con trước, trong và sau khi ghi trang 2. Trang 1 còn nguyên. Trang 2 mở lại đúng trạng thái trước hoặc sau giao dịch, kể cả khi còn nhật ký. |
-| M2 | [Phiên viết](../../app/tests/sheet/documents_tests.cpp) thử nháp, lưu sang tệp mới, phiên thứ hai chỉ đọc, tệp bị thay thế hoặc mất, lưu lại trang đang sửa, ghi định kỳ và giữ nét chưa hoàn tất. Mô phỏng SQLite hết chỗ và cấm ghi bằng `max_page_count` và `query_only`. |
-| M3 | [Chuyển đổi](../../app/tests/workspace/workspace_tests.cpp) đọc `native.json`, `index.json.bak` khi chỉ mục hỏng và `.wcanvas`. Với thư viện cũ và tệp mới hỏng trang 52, cứu được 99/100 trang, giữ vị trí lỗi và số 53. Kiểm tra lại nội dung nguồn. |
+| M1 | [Kiểm thử lưu trữ](https://github.com/DamPhuQuy/Folio/blob/3cf9289857a01eaa89270c278d3e259fde9c32a8/app/tests/document/document_tests.cpp) đã đối chiếu áp lực, độ rộng, thứ tự, ảnh và bản ghi thao tác trong [tệp mẫu dùng chung](../../app/tests/document/portable-v1.folio). Ngắt tiến trình con trước, trong và sau khi ghi trang 2. Trang 1 còn nguyên. Trang 2 mở lại đúng trạng thái trước hoặc sau giao dịch, kể cả khi còn nhật ký. |
+| M2 | [Phiên viết](https://github.com/DamPhuQuy/Folio/blob/3cf9289857a01eaa89270c278d3e259fde9c32a8/app/tests/sheet/documents_tests.cpp) thử nháp, lưu sang tệp mới, phiên thứ hai chỉ đọc, tệp bị thay thế hoặc mất, lưu lại trang đang sửa, ghi định kỳ và giữ nét chưa hoàn tất. Mô phỏng SQLite hết chỗ và cấm ghi bằng `max_page_count` và `query_only`. |
+| M3 | [Chuyển đổi](https://github.com/DamPhuQuy/Folio/blob/3cf9289857a01eaa89270c278d3e259fde9c32a8/app/tests/workspace/workspace_tests.cpp) đọc `native.json`, `index.json.bak` khi chỉ mục hỏng và `.wcanvas`. Với thư viện cũ và tệp mới hỏng trang 52, cứu được 99/100 trang, giữ vị trí lỗi và số 53. Kiểm tra lại nội dung nguồn. |
 | M4 | Thử lịch sử với thời điểm giả lập, giữ mốc theo hạn và dung lượng, tái sử dụng tệp không đổi, khôi phục ra đích mới, bảo vệ mốc cũ khi đối chiếu thất bại. |
-| M5 | Thử tên tiếng Việt, tên trùng, đổi vị trí tệp bên ngoài, thư mục đang có nhiều tài liệu mở, truy cập bằng bàn phím. [Giao diện](../../app/tests/qml/ui_tests.cpp) qua 12/12, quản lý thư mục qua 11/11 ở 100% và 125%. Thử chiều rộng 750–1180 px. |
+| M5 | Thử tên tiếng Việt, tên trùng, đổi vị trí tệp bên ngoài, thư mục đang có nhiều tài liệu mở, truy cập bằng bàn phím. [Giao diện](https://github.com/DamPhuQuy/Folio/blob/3cf9289857a01eaa89270c278d3e259fde9c32a8/app/tests/qml/ui_tests.cpp) qua 12/12, quản lý thư mục qua 11/11 ở 100% và 125%. Thử chiều rộng 750–1180 px. |
 | M6 | Giữ trạng thái và Undo qua 10 tab. Kiểm tra tọa độ nét khi chạm trang kế tiếp và kiểm chứng đích trước khi gỡ trang ở nguồn. Thử kéo bằng chuột cho thứ tự 1, 2, 3 → 2, 1, 3 rồi Undo về 1, 2, 3. |
-| M7 | [Xuất](../../app/tests/sharing/export_tests.cpp) thử phạm vi, ảnh chụp nhất quán, hủy, lỗi ghi, PDF gộp thiếu mục và bản chỉnh sửa sạch. Qt PDF và `pdfimages` kiểm tra chữ Việt, hình bị che và chữ không hiển thị. [Kiểm thử cửa sổ](../../app/tests/qml/ui_tests.cpp) viết tiếp được khi thanh tiến độ xuất đang hiện. |
+| M7 | [Xuất](https://github.com/DamPhuQuy/Folio/blob/3cf9289857a01eaa89270c278d3e259fde9c32a8/app/tests/sharing/export_tests.cpp) thử phạm vi, ảnh chụp nhất quán, hủy, lỗi ghi, PDF gộp thiếu mục và bản chỉnh sửa sạch. Qt PDF và `pdfimages` kiểm tra chữ Việt, hình bị che và chữ không hiển thị. [Kiểm thử cửa sổ](https://github.com/DamPhuQuy/Folio/blob/3cf9289857a01eaa89270c278d3e259fde9c32a8/app/tests/qml/ui_tests.cpp) viết tiếp được khi thanh tiến độ xuất đang hiện. |
 | M8 | Bản Release trên máy qua 22/22 bộ CTest, 10/10 kiểm tra mực trên GPU, `ink_qmllint`, cài đặt vào thư mục tạm và `--smoke-test`. Trong Docker Ubuntu 24.04 với GCC 14, 22/22 bộ cũng đạt. AppImage qua SHA-256 và thử ghi, mở lại tài liệu trên cả Ubuntu và máy chủ Linux. |
 
 GIO nhận diện tệp mẫu là `application/x-folio` trong thư mục cài tạm.
@@ -46,7 +47,7 @@ tài liệu trong mẫu Info.plist. Gói thử giữ số phiên bản nội b�
 
 ### Mở 10 tài liệu và đổi tab
 
-[Mẫu thử](../../app/benchmarks/documents.h) gồm 10 tệp riêng, mỗi tệp 274.432 byte,
+[Mẫu thử](https://github.com/DamPhuQuy/Folio/blob/3cf9289857a01eaa89270c278d3e259fde9c32a8/app/benchmarks/documents.h) gồm 10 tệp riêng, mỗi tệp 274.432 byte,
 1.000 trang Letter, mỗi trang 1, 501 và 1.000 có một nét 100 mẫu. Ứng dụng mở
 ở trang 501, viết, đi qua 20 trang, quay lại rồi đổi tab 30 lần. Các cặp số
 dưới đây là trung vị và lớn nhất, đơn vị ms. Lượt nguội dùng thư mục cache

@@ -47,12 +47,12 @@ zooming and saving.
 ## Capabilities and Constraints
 
 - A page can hold ink, text, pictures and shapes. A versioned SQLite file
-  keeps editable objects, paper, referenced images and saved replay together.
+  keeps editable objects, paper and referenced images together.
 - Import older libraries into a separate copy. Preserve the source. When
   a page has a readable preview but unsupported ink data, keep the preview
   as a protected background and let writers add editable marks above it.
 - PNG, JPEG and PDF exports share visible work. An editable copy
-  exposes covered objects. A full save can contain recorded edits.
+  exposes covered objects. Full copies of older files may retain deleted material.
   Make that distinction clear before people share a note.
 
 ## Product Principles
@@ -60,7 +60,7 @@ zooming and saving.
 1. **Let people write first.** Naming a note and choosing a folder can wait
    until the first save.
 2. **Keep ink under the pen.** Check the first contact, the first stroke
-   after a pause and long highlights with autosave and replay active.
+   after a pause and long highlights with autosave active.
 3. **Protect existing work.** Keep local files recoverable when an import,
    edit or save fails. Preserve what the writer can still read.
 4. **Support Windows and Linux.** Verify writing, saving and reopening

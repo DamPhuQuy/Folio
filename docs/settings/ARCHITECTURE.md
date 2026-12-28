@@ -14,7 +14,7 @@ Tài liệu này mô tả cách tích hợp Settings vào [ứng dụng Qt Quick
 | [WritingSheet](../../app/src/sheet/session/documents.cpp) và [Session](../../app/src/sheet/session/session.h) | Lựa chọn của tab, trạng thái cửa sổ và lệnh áp dụng mặc định | Nhận giá trị từ lớp giao diện khi tạo hoặc kích hoạt tab. |
 | [Canvas](../../app/src/canvas/), [ink](../../app/src/ink/) và [page](../../app/src/page/) | Lấy mẫu, hình học, con trỏ, giấy và dựng hình | Nhận đúng thông số cần dùng qua giá trị. Không mở tệp cấu hình, gọi QML hay phụ thuộc kho Settings. |
 
-[schema.cpp](../../app/src/settings/profile/schema.cpp) kiểm tra giá trị. [store.cpp](../../app/src/settings/profile/store.cpp) xử lý JSON, [themes.cpp](../../app/src/settings/themes.cpp) quản lý theme và [transfer.cpp](../../app/src/settings/transfer.cpp) nhập xuất. [session_store.cpp](../../app/src/sheet/session/session_store.cpp) thuộc miền tài liệu. Giữ kiểu dữ liệu thuật toán ở miền dùng nó. Tái sử dụng [một bộ máy viết](../adr/0002-single-ink-engine.md). Khu thử bút dùng một Canvas tạm, không nối với tài liệu, Undo của người dùng, Autosave hoặc Replay.
+[schema.cpp](../../app/src/settings/profile/schema.cpp) kiểm tra giá trị. [store.cpp](../../app/src/settings/profile/store.cpp) xử lý JSON, [themes.cpp](../../app/src/settings/themes.cpp) quản lý theme và [transfer.cpp](../../app/src/settings/transfer.cpp) nhập xuất. [session_store.cpp](../../app/src/sheet/session/session_store.cpp) thuộc miền tài liệu. Giữ kiểu dữ liệu thuật toán ở miền dùng nó. Tái sử dụng [một bộ máy viết](../adr/0002-single-ink-engine.md). Khu thử bút dùng một Canvas tạm, độc lập với tài liệu, lịch sử Undo và cơ chế tự lưu.
 
 Đăng ký kiểu giao diện và QML trong [app/CMakeLists.txt](../../app/CMakeLists.txt). Danh sách hiện dùng tên tệp làm bí danh tài nguyên, cần tránh trùng tên. Khai báo phần C++ độc lập trong [src/CMakeLists.txt](../../app/src/CMakeLists.txt) và kiểm tra cả thư mục con trong [dependencies.cmake](../../app/tests/dependencies.cmake). Kiểm thử cấu hình đặt dưới `app/tests/settings/`.
 
@@ -30,9 +30,9 @@ Folio dùng thư mục `Settings/` dưới `QStandardPaths::AppLocalDataLocation
 | --- | --- |
 | `settings.json` | Cấu hình cá nhân có phiên bản, mặc định công cụ, bố cục và danh sách ID theme cá nhân. |
 | `themes/<id>.json` | Mỗi bản theme có ID nội bộ riêng. Tên người dùng đặt chỉ để hiển thị. Năm theme tích hợp nằm trong ứng dụng. |
-| `session.json` | Cửa sổ chính, thứ tự tab, tệp, trang, vị trí, công cụ, bố cục phiên khi đóng cửa sổ. Dấu hiệu phục hồi dở dang nằm trong QSettings. Chỉ dùng tại máy. Không lưu lại Undo hoặc replay chưa lưu. |
+| `session.json` | Cửa sổ chính, thứ tự tab, tệp, trang, vị trí, công cụ, bố cục phiên khi đóng cửa sổ. Dấu hiệu phục hồi dở dang nằm trong QSettings. Chỉ dùng tại máy. Không lưu lịch sử Undo. |
 | `QSettings` hiện có | `workspace/*`, `view/<path>`, `lastDocument`, `export`. Giữ lựa chọn thư mục và sao lưu tách biệt với cá nhân hóa. |
-| Tệp `.folio` | Giấy, ảnh, mực, đối tượng và replay được lưu. Cấu hình cá nhân không đi theo tệp. |
+| Tệp `.folio` | Giấy, ảnh, mực và đối tượng. Khi lưu trang cũ, Folio giữ nguyên dữ liệu [`sINK`](../FORMAT.md#legacy-page-metadata) nếu có. Cấu hình cá nhân không đi theo tệp. |
 
 Ví dụ rút gọn cho cấu hình cá nhân ở Q34. `schemaVersion` độc lập với phiên bản Folio và lược đồ tài liệu.
 
@@ -74,8 +74,8 @@ Ghi theme mới dưới ID mới rồi thay `settings.json` **sau cùng** để 
 - **Chạm sang trang khác.** [Canvas::loadPage](../../app/src/canvas/canvas.cpp) thay lớp nền đã chứa nhiều nét khi người viết chạm sang trang khác. Lớp cũ ẩn ngay và nằm ngoài đường cập nhật trang mới. Canvas giữ tối đa một lớp ẩn, hẹn giải phóng sau 200 ms nghỉ bút hoặc khi nạp trang tiếp theo. [Kiểm thử GPU](../../app/tests/canvas/ink_tests.cpp) đối chiếu màu nền và mực mới trước và sau khi giải phóng, kể cả khi giữ bút lâu và hoàn tác.
 - **Trong nét.** Hoãn thay đổi công cụ, con trỏ, theme, tỉ lệ, bố cục và mở Settings đến khi kết thúc thao tác. [Bài kiểm thử độ dày hiện tại](../../app/tests/canvas/input_tests.cpp) cho phép đổi giữa nét, cần cập nhật kỳ vọng theo Q36. Giữ riêng hai trường hợp mất thiết bị và mất focus ở Q46. Không phát sinh bước Undo phụ.
 - **Con trỏ.** [tools.cpp](../../app/src/canvas/tools/tools.cpp) tái sử dụng con trỏ theo thiết bị, công cụ, trạng thái, màu và kích thước hiệu dụng. Cập nhật theo zoom và DPI khi cần. Giữ điểm ngắm trùng vị trí bút. Không tạo pixmap hoặc đọc ngược khung hình mỗi lần di chuyển.
-- **Hiển thị.** Tính màu mực tự động theo giấy thật. Áp dụng Adaptive Paper khi dựng từng loại nội dung. Giữ nguyên ảnh và nền nhập được bảo vệ. Dùng cùng quy tắc cho nét đang viết, nét đã ổn định, trang liền kề, thumbnail, khu thử và replay trực tiếp. [Bộ đệm ảnh](../../app/src/sheet/pages/preview.cpp) cần phân biệt chế độ và phiên bản màu, loại kết quả nền đã lỗi thời. Giữ bản trang nguồn độc lập.
-- **Lưu và xuất.** [Bộ ghi tài liệu](../../app/src/document/objects.cpp) lưu tọa độ, bán kính hoàn chỉnh, lực và màu RGBA. Không chạy lại thuật toán bút trên nét cũ. GIF đã lưu, xem bản sao lưu, sao chép ảnh, xuất và chia sẻ dùng dữ liệu gốc, kể cả khi Adaptive Paper đang bật. Đổi giao diện không đánh dấu tài liệu đã sửa.
+- **Hiển thị.** Tính màu mực tự động theo giấy thật. Áp dụng Adaptive Paper khi dựng từng loại nội dung. Giữ nguyên ảnh và nền nhập được bảo vệ. Dùng cùng quy tắc cho nét đang viết, nét đã ổn định, trang liền kề, ảnh thu nhỏ và khu thử. [Bộ đệm ảnh](../../app/src/sheet/pages/preview.cpp) cần phân biệt chế độ và phiên bản màu, loại kết quả nền đã lỗi thời. Giữ bản trang nguồn độc lập.
+- **Lưu và xuất.** [Bộ ghi tài liệu](../../app/src/document/objects.cpp) lưu tọa độ, bán kính hoàn chỉnh, lực và màu RGBA. Không chạy lại thuật toán bút trên nét cũ. Khi xem trước bản sao lưu, sao chép ảnh, xuất hoặc chia sẻ, Folio dùng màu gốc kể cả khi bật Adaptive Paper. Đổi giao diện không đánh dấu tài liệu đã sửa.
 
 ## Giấy và khả năng đọc lại · Q08, Q19, Q35
 

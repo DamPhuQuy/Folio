@@ -25,7 +25,7 @@ Mỗi bước đánh số là một commit dự kiến, kèm kiểm thử cho h�
 ## M0 · Đo trước khi thay đổi
 
 1. **Chốt đối chứng.** Dựng Release từ `b243162` trong thư mục riêng. Nếu mã ứng dụng đã thay đổi trước lúc bắt đầu, ghi thêm commit ngay trước M1 và đo lại. Lưu môi trường, kết quả CTest, `ink_qmllint`, khởi động, GPU, CPU, RAM, nét đầu sau nghỉ và tô sáng dài theo [quy trình](PERFORMANCE.md).
-2. **Chuẩn bị bộ ca lặp lại.** Dùng hồ sơ nâng cấp và hồ sơ trắng, dữ liệu nháp, hai đích sao lưu, ảnh nền, mực, replay và tệp thiếu hoặc chỉ đọc theo [M0 kiểm chứng](VERIFICATION.md). Bổ sung phép đo chênh lệch RAM, CPU riêng lúc viết và dấu vết sự kiện nếu bộ đo hiện tại còn thiếu. Chạy cùng phép đo trên cả hai bản.
+2. **Chuẩn bị bộ ca lặp lại.** Dùng hồ sơ nâng cấp và hồ sơ trắng, dữ liệu nháp, hai đích sao lưu, ảnh nền, mực, trang cũ có dữ liệu `sINK` và tệp thiếu hoặc chỉ đọc theo [M0 kiểm chứng](VERIFICATION.md). Bổ sung phép đo chênh lệch RAM, CPU riêng lúc viết và dấu vết sự kiện nếu bộ đo hiện tại còn thiếu. Chạy cùng phép đo trên cả hai bản.
 
 **Qua mốc khi** có thể lặp lại cùng chuỗi nét và so sánh dữ liệu trước/sau. Ghi lỗi có sẵn riêng. Chênh lệch hiệu năng chưa có đối chứng cùng máy phải để trống.
 
@@ -52,7 +52,7 @@ Mỗi bước đánh số là một commit dự kiến, kèm kiểm thử cho h�
 3. **Độ mượt và độ bám.** Truyền tham số cho [stroke.cpp](../../app/src/ink/stroke.cpp). So Natural với mẫu M0 trước khi thêm Responsive, Smooth và Custom theo Q22. Đo lại độ trễ, chấm đơn, nét ngắn và đường cong với cả ba bút.
 4. **Lực nhấn và độ thuôn.** Áp dụng Q23 khi tạo nét. Lưu hình học cuối cùng. So nét cũ khi mở lại, tẩy, Undo và xuất. Đo ở hai đầu khoảng điều chỉnh trước khi mở rộng giới hạn cho người dùng.
 5. **Cursor theo thiết bị.** Phân biệt chuột, rê bút, chạm, nhấc và đầu tẩy. Tái dùng ảnh cursor Qt. Thử zoom, DPI, độ tương phản trên ảnh và vị trí tâm. Xác nhận cỡ hiển thị không làm lệch vùng tẩy.
-6. **Vùng thử.** Chỉ nạp Canvas thử khi cần, nối cùng tham số và bộ dựng. Kiểm tra viết, tẩy, Clear và đóng mở mười lần. Đối chiếu số lần lưu, Undo, Replay của tài liệu và RAM sau đóng.
+6. **Vùng thử.** Chỉ nạp Canvas thử khi cần, nối cùng tham số và bộ dựng. Kiểm tra viết, tẩy, Clear và đóng mở mười lần. Đối chiếu số lần lưu và lịch sử Undo của tài liệu. Đo RAM sau khi đóng.
 
 **Qua mốc khi** Natural bảo toàn nét và độ trễ theo Q30, các preset mới đã đo, ba bút nhớ thiết lập độc lập và thử bút không tạo dữ liệu trong ghi chú.
 
@@ -61,7 +61,7 @@ Mỗi bước đánh số là một commit dự kiến, kèm kiểm thử cho h�
 1. **Màu khung.** Tách bảng màu đang cố định trong Main.qml. Dùng chung cho thanh công cụ, sidebar, tab, menu, hộp thoại và trạng thái lỗi. Thêm năm theme, màu nhấn, High contrast và kiểm tra tương phản. Thay màu khi đổi theme mà vẫn giữ nguyên vị trí trang, nét và lịch sử.
 2. **Theme cá nhân.** Tạo, nhân bản, đổi tên, chỉnh HEX, xem trước, khôi phục, xóa và trao đổi JSON. Kiểm tra tên trùng, tệp lỗi và bảo vệ theme gốc. Tái sử dụng bộ kiểm tra khi nhập cấu hình tổng ở M7.
 3. **Giấy mặc định và kế thừa.** Kiểm tra mọi nơi tạo giấy trong [sheet](../../app/src/sheet/) và [workspace](../../app/src/workspace/). Truyền cấu hình lúc tạo. Giữ quy tắc đọc trang cũ của [paper.cpp](../../app/src/page/paper/paper.cpp). Thử thêm, nhân bản, chuyển trang, thay trang cuối, nền khóa và ảnh nhúng. Đối chiếu danh sách trường được giữ trong [bản chia sẻ sạch](../../app/src/sharing/output/batch.cpp).
-4. **Adaptive Paper.** Thống nhất màu xem giữa [scene.cpp](../../app/src/canvas/render/scene.cpp), [stroke_node.cpp](../../app/src/canvas/render/stroke_node.cpp), [preview.cpp](../../app/src/sheet/pages/preview.cpp), vùng thử và [Replay](../../app/src/playback/replay.cpp). Kiểm tra chuyển theme khi tác vụ dựng ảnh cũ chưa trả kết quả. So từng đầu ra Q49 với bản màu gốc.
+4. **Adaptive Paper.** Thống nhất màu xem giữa [scene.cpp](../../app/src/canvas/render/scene.cpp), [stroke_node.cpp](../../app/src/canvas/render/stroke_node.cpp), [preview.cpp](../../app/src/sheet/pages/preview.cpp) và vùng thử. Kiểm tra chuyển theme khi tác vụ dựng ảnh cũ chưa trả kết quả. So từng đầu ra Q49 với bản màu gốc.
 
 **Qua mốc khi** bản sao chỉnh sửa mở trên máy khác còn đúng mực và giấy, ảnh nhập không đổi màu, xuất đúng xem trước. Chỉ cho ghi kiểu khoảng cách mới sau khi chứng minh cách đọc tương thích hoặc mở bảo vệ.
 
