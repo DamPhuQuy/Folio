@@ -7,6 +7,7 @@
 | Verify rendering and measure input latency | [Tests and benchmarks](NATIVE.md#verify-the-build) |
 | Standalone documents, legacy PNGs and editable archives | [Note format](FORMAT.md) |
 | Components and design decisions | [Architecture](ARCHITECTURE.md) |
+| C++26 and memory measurements (Vietnamese) | [Kiểm tra bộ nhớ](CPP26_MEMORY.md) |
 | Automated checks | [Testing a staged installation](AUTOMATION.md) |
 | Handwriting terminology | [Glossary](../GLOSSARY.md) |
 
