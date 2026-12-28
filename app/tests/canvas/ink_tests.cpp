@@ -353,24 +353,67 @@ private slots:
         QCOMPARE(pixel(90, 300), QColor(Qt::white));
     }
 
-    void rebuiltHighlightSkipsUntouchedTiles()
+    void highlightSkipsUntouchedTiles()
     {
-        std::atomic_int tiles = 0;
+        std::atomic_int live = 0, lifted = 0, rebuilt = 0;
         Surface s;
         QVERIFY(showForCapture(s.window));
         connect(&s.window, &QQuickWindow::beforeSynchronizing, &s.window, [&] {
+            const QRectF page(0, 0, 1024, 1024);
             Stroke stroke;
             stroke.color.setAlpha(61);
             stroke.appendExact({20, 20}, 8);
-            stroke.appendExact({1000, 1000}, 8);
             StrokeNode node;
-            node.sync(stroke, &s.window, {0, 0, 1024, 1024}, false);
-            tiles = node.firstChild()->childCount();
+            node.sync(stroke, &s.window, page, true);
+            stroke.appendExact({1000, 1000}, 8);
+            node.sync(stroke, &s.window, page, true);
+            live = node.firstChild()->childCount();
+            node.sync(stroke, &s.window, page, false);
+            lifted = node.firstChild()->childCount();
+            StrokeNode fresh;
+            fresh.sync(stroke, &s.window, page, false);
+            rebuilt = fresh.firstChild()->childCount();
         }, Qt::ConnectionType(Qt::DirectConnection | Qt::SingleShotConnection));
         // Trigger synchronization even if the compositor has paused frame callbacks.
         QVERIFY(!s.window.grabWindow().isNull());
         // Four diagonal tiles and two neighbours at each of three crossings.
-        QTRY_COMPARE(tiles.load(), 10);
+        QTRY_COMPARE(rebuilt.load(), 10);
+        QCOMPARE(live.load(), 10);
+        QCOMPARE(lifted.load(), 10);
+    }
+
+    void shrinkingHighlightClearsThePreviousTile()
+    {
+        Surface s;
+        QVERIFY(showForCapture(s.window));
+        std::atomic_int before = 0, after = 0;
+        connect(&s.window, &QQuickWindow::beforeSynchronizing, &s.window, [&] {
+            Stroke stroke;
+            stroke.color.setAlpha(61);
+            stroke.appendExact({240, 120}, 24);
+            StrokeNode node;
+            node.sync(stroke, &s.window, {0, 0, 512, 256}, true);
+            before = node.firstChild()->childCount();
+            stroke.samples.last().radius = 4;
+            node.sync(stroke, &s.window, {0, 0, 512, 256}, true);
+            after = node.firstChild()->childCount();
+        }, Qt::ConnectionType(Qt::DirectConnection | Qt::SingleShotConnection));
+        s.canvas.setTool(Canvas::Highlighter);
+        s.canvas.setWidthMm(10);
+        s.canvas.setWritingOptions({{"highlighterPressure", true}});
+        // The wide tip crosses x = 256. Reducing pressure leaves that tile empty.
+        s.tablet(QEvent::TabletPress, {240, 120}, 1);
+        const auto wide = s.window.grabWindow();
+        QCOMPARE(before.load(), 2);
+        QCOMPARE(after.load(), 1);
+        s.tablet(QEvent::TabletMove, {240, 120}, 0.1);
+        const auto narrow = s.window.grabWindow();
+        QVERIFY(wide != narrow);
+        s.tablet(QEvent::TabletRelease, {240, 120}, 0);
+        QCOMPARE(s.window.grabWindow(), narrow);
+        s.canvas.undo();
+        s.canvas.redo();
+        QCOMPARE(s.window.grabWindow(), narrow);
     }
 
     void incrementalHighlightMatchesRebuiltTiles()

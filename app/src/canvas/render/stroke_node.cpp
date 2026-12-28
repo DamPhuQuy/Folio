@@ -98,6 +98,7 @@ public:
 class Highlight : public QSGNode {
     struct Tile {
         QSGImageNode *node = nullptr;
+        bool hasInk = false;
         QImage stable; // Supersampled ink without the moving tip.
         QImage pixels; // Last displayed tile, retained only while writing.
     };
@@ -136,11 +137,20 @@ public:
         for (int y = area.top() / side * side; y <= area.bottom(); y += side) {
             for (int x = area.left() / side * side; x <= area.right(); x += side) {
                 const auto patch = area.intersected(QRect(x, y, side, side));
-                // A finished stroke has no previous tip to clear or buffers to keep between frames.
-                if (rebuild && !added.intersects(patch))
+                const QPoint key(x, y);
+                const auto it = tiles.find(key);
+                const bool permanent = (it != tiles.end() && it->hasInk) || added.intersects(patch);
+                if (!permanent && !tip.intersects(patch)) {
+                    // A shrinking tip may have been the only ink in this tile.
+                    if (it != tiles.end()) {
+                        delete it->node;
+                        tiles.erase(it);
+                    }
                     continue;
+                }
                 Tile scratch;
-                auto &[node, stable, pixels] = rebuild ? scratch : tiles[QPoint(x, y)];
+                auto &[node, hasInk, stable, pixels] = rebuild ? scratch : tiles[key];
+                hasInk = permanent;
                 auto rect = patch;
                 if (!node) {
                     node = window->createImageNode();
