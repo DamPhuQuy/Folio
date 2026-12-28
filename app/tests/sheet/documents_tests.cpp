@@ -155,13 +155,17 @@ private slots:
 
     void firstStrokeRecoveryAndSaveAs()
     {
+        bool pendingAfterCreate = false;
         WritingSheet ink;
         QVERIFY(ink.draft() && ink.filePath().isEmpty());
         QVERIFY(text(ink, "Tờ thứ nhất").isEmpty());
         QVERIFY(ink.saving());
         QVERIFY(text(ink, "Sửa khi đang ghi").isEmpty());
-        QTRY_VERIFY(!ink.saving());
-        QVERIFY(ink.modified());
+        // The next autosave can finish between two polls of saving().
+        connect(&ink, &WritingSheet::documentChanged, &ink, [&] {
+            pendingAfterCreate = !ink.saving() && ink.modified();
+        }, Qt::SingleShotConnection);
+        QTRY_VERIFY(pendingAfterCreate);
         QTRY_VERIFY(!ink.modified());
         const auto draft = ink.filePath();
         QVERIFY(ink.drafts().contains(draft));
