@@ -39,5 +39,5 @@ struct Report {
 
 QList<Source> collect(const QStringList &paths);
 QList<int> range(QString text, int count);
-Report run(const Batch &job, const std::function<bool(int, QString)> &progress = {});
+Report run(const Batch &job, FunctionRef<bool(int, const QString &)> progress = [](int, const QString &) { return true; });
 }

@@ -297,7 +297,7 @@ void Exporter::launch(WritingSheet *ink)
         for (const auto &source : batch.sources)
             count += source.pages.size();
         promise.setProgressRange(0, count);
-        promise.addResult(Output::run(batch, [&](int done, QString name) {
+        promise.addResult(Output::run(batch, [&](int done, const QString &name) {
             promise.setProgressValueAndText(done, name);
             return !stopping.load();
         }));

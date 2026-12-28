@@ -1,10 +1,10 @@
 #pragma once
 
+#include "support/function_ref.h"
 #include "settings/profile/profile.h"
 #include <QFileSystemWatcher>
 #include <QTimer>
 #include <QUrl>
-#include <functional>
 
 class Settings : public QObject {
     Q_OBJECT
@@ -72,7 +72,7 @@ private:
     using Profile = Preferences::Profile;
     bool hasPending() const { return !pending.isEmpty() || !pendingThemes.isEmpty(); }
     bool mergePending(Profile &next);
-    bool transact(const std::function<bool(Profile &)> &edit, bool recovery = false);
+    bool transact(FunctionRef<bool(Profile &)> edit = [](Profile &) { return true; }, bool recovery = false);
     void publish(Profile next);
     bool report(const QString &message);
     bool writeExport(const QUrl &file, const QJsonObject &data);

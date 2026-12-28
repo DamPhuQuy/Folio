@@ -43,7 +43,7 @@ void Workspace::readLists()
     favorites = settings.value("favorites").toStringList();
 }
 
-void Workspace::remember(const std::function<void()> &change)
+void Workspace::remember(FunctionRef<void()> change)
 {
     const auto path = preferencesLock();
     QLockFile lock(path);

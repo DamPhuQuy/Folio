@@ -258,7 +258,7 @@ static QString publish(const Batch &job, const QString &relative, Report &report
     return {};
 }
 
-Report run(const Batch &job, const std::function<bool(int, QString)> &progress)
+Report run(const Batch &job, FunctionRef<bool(int, const QString &)> progress)
 {
     Report report;
     if (job.sources.isEmpty() || (!job.mergedName.isEmpty() && job.format != "pdf")
@@ -269,7 +269,7 @@ Report run(const Batch &job, const std::function<bool(int, QString)> &progress)
     }
     int done = 0;
     const auto canceled = [&](const QString &name) {
-        report.canceled = progress && !progress(done, name);
+        report.canceled = !progress(done, name);
         return report.canceled;
     };
     QTemporaryDir snapshots;

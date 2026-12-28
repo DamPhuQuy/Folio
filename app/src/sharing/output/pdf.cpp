@@ -131,7 +131,7 @@ bool paintPage(QPainter &painter, Page page, const QRectF &sheet, Output::Paper 
 }
 }
 
-QString Output::pdf(QFile &file, int count, const std::function<QString(int, Page &)> &load, Paper paper)
+QString Output::pdf(QFile &file, int count, FunctionRef<QString(int, Page &)> load, Paper paper)
 {
     if (count < 1)
         return "Choose at least one page.";

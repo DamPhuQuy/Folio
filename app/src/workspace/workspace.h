@@ -1,5 +1,6 @@
 #pragma once
 
+#include "support/function_ref.h"
 #include <QFileSystemWatcher>
 #include <QQmlEngine>
 #include <QSettings>
@@ -7,7 +8,6 @@
 #include <QThreadPool>
 #include <QTimer>
 #include <QUrl>
-#include <functional>
 #include <stop_token>
 
 class Workspace : public QObject {
@@ -77,7 +77,7 @@ private:
     void watchCurrent();
     void checkCurrent();
     void readLists();
-    void remember(const std::function<void()> &change);
+    void remember(FunctionRef<void()> change);
     void relocate(const QString &from, const QString &to);
     void move(const QString &from, const QString &to, bool copy);
     void checkpoint(const QString &path);

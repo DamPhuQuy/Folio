@@ -69,7 +69,7 @@ Settings::Settings(const QString &path, bool safeMode, QObject *parent)
     if (!QFileInfo::exists(folder + "/settings.json") && !QFileInfo::exists(folder + "/previous.json")) {
         if (upgrading(folder))
             current.values["theme"] = current.values["themeBase"] = "Light";
-        transact({});
+        transact();
     } else {
         reload();
     }
@@ -273,7 +273,7 @@ bool Settings::keep()
     return setValues(changes);
 }
 
-bool Settings::transact(const std::function<bool(Profile &)> &edit, bool recovery)
+bool Settings::transact(FunctionRef<bool(Profile &)> edit, bool recovery)
 {
     if (safe && !recovery)
         return report("Restore or reset your settings in Safe Mode, then restart Folio.");
@@ -299,7 +299,7 @@ bool Settings::transact(const std::function<bool(Profile &)> &edit, bool recover
     }
     if (!recovery && !mergePending(next))
         return false;
-    if (edit && !edit(next))
+    if (!edit(next))
         return false;
     const auto theme = next.values.value("theme").toString();
     if (!Preferences::builtin(theme) && !next.themes.contains(theme))
@@ -315,7 +315,7 @@ bool Settings::transact(const std::function<bool(Profile &)> &edit, bool recover
 
 bool Settings::savePending()
 {
-    return !hasPending() || transact({});
+    return !hasPending() || transact();
 }
 
 void Settings::discardPending()
