@@ -110,7 +110,7 @@ static bool readSelection(const Document::File &file, const QList<int> &indexes,
             else
                 surface = page.background;
         }
-        change.cost += Change::pageCost(page, surfaces);
+        change.cost += EditHistory::pageCost(page, surfaces);
         if (change.cost > Change::limit) {
             error = "This selection is too large to undo safely. Select fewer pages.";
             return false;

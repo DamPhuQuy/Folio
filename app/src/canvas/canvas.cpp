@@ -145,6 +145,11 @@ void Canvas::apply(const PageEdit &edit, bool reverse)
     update();
 }
 
+QString Canvas::record(const PageEdit &edit)
+{
+    return history.commit(edit, current) ? QString() : "This edit is too large to undo safely. Try a smaller change.";
+}
+
 QString Canvas::commit(PageEdit edit)
 {
     if (!edit.paper && edit.before.isEmpty() && edit.after.isEmpty())
@@ -161,7 +166,7 @@ QString Canvas::commit(PageEdit edit)
     return {};
 }
 
-void Canvas::replayEdit(const PageEdit &edit, bool reverse)
+void Canvas::applyHistoryEdit(const PageEdit &edit, bool reverse)
 {
     cancel();
     clearSelection();
@@ -174,11 +179,11 @@ void Canvas::replayEdit(const PageEdit &edit, bool reverse)
 void Canvas::undo()
 {
     if (canUndo())
-        replayEdit(history.undo(), true);
+        applyHistoryEdit(history.undo(), true);
 }
 
 void Canvas::redo()
 {
     if (canRedo())
-        replayEdit(history.redo(), false);
+        applyHistoryEdit(history.redo(), false);
 }

@@ -9,9 +9,8 @@
 #include <vector>
 
 struct Change {
-    static constexpr qsizetype limit = 256 * 1024 * 1024;
+    static constexpr qsizetype limit = EditHistory::limit;
     qsizetype memoryCost() const;
-    static qsizetype pageCost(const Page &page, QSet<qint64> &surfaces);
 
     quint64 serial = 0;
     qsizetype cost = 0;

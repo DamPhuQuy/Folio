@@ -1,3 +1,4 @@
+#include "page/editing/history.h"
 #include "page/format/codec.h"
 #include "page/objects/objects.h"
 #include "page/paper/paper.h"
@@ -35,6 +36,28 @@ QByteArray fixture(const QByteArray &metadata = {}, QColor bg = Qt::white)
 class PageTests : public QObject {
     Q_OBJECT
 private slots:
+    void legacyHistoryBoundsBothStacks()
+    {
+        EditHistory history;
+        Page current;
+        Stroke image;
+        image.picture = QImage(1024, 1024, QImage::Format_RGB32);
+        QVERIFY(!image.picture.isNull());
+        // Each move shares 4 MiB of pixels between its before and after states.
+        for (int i = 0; i < 70; ++i)
+            QVERIFY(history.commit({{{i, image}}, {{i, image}}, {}}, current));
+        for (int i = 69; i >= 7; --i) {
+            QVERIFY(history.canUndo());
+            QCOMPARE(history.undo().before.firstKey(), i);
+        }
+        QVERIFY(!history.canUndo());
+        QCOMPARE(history.redo().before.firstKey(), 7);
+        QVERIFY(history.commit({{}, {{71, image}}, {}}, current));
+        QVERIFY(!history.canRedo());
+        QCOMPARE(history.undo().after.firstKey(), 71);
+        QCOMPARE(history.undo().before.firstKey(), 7);
+    }
+
     void exchangeRetagsOnlyTheNativeChunk()
     {
         const auto prefix = QByteArray(Png::signature) + chunk("sXYZ", "wcVe");

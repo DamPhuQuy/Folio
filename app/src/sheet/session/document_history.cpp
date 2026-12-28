@@ -1,46 +1,13 @@
 #include "sheet/writingsheet.h"
 
-namespace {
-qsizetype bytes(const QMap<int, Stroke> &objects, QSet<qint64> &surfaces)
-{
-    qsizetype total = 0;
-    for (const auto &stroke : objects) {
-        total += sizeof(Stroke) + 48 + sizeof(Sample) * stroke.samples.capacity();
-        if (!stroke.picture.isNull()) {
-            // Moving or scaling a picture shares its pixels and encoded data across both states.
-            if (surfaces.contains(stroke.picture.cacheKey()))
-                continue;
-            surfaces.insert(stroke.picture.cacheKey());
-            total += stroke.picture.sizeInBytes();
-        }
-        for (auto it = stroke.object.begin(); it != stroke.object.end(); ++it)
-            total += it.value().toString().size() * 2;
-    }
-    return total;
-}
-}
-
-qsizetype Change::pageCost(const Page &page, QSet<qint64> &surfaces)
-{
-    qsizetype cost = sizeof(Page) + page.metadata.size() + page.raster.size() + bytes(page.strokes, surfaces);
-    if (!surfaces.contains(page.background.cacheKey())) {
-        surfaces.insert(page.background.cacheKey());
-        cost += page.background.sizeInBytes();
-    }
-    return cost;
-}
-
 qsizetype Change::memoryCost() const
 {
     QSet<qint64> surfaces;
     qsizetype total = sizeof(Change) + (before.size() + after.size()) * sizeof(qint64);
-    total += bytes(edit.before, surfaces);
-    total += bytes(edit.after, surfaces);
-    if (edit.paper)
-        total += pageCost(*edit.paper, surfaces);
+    total += edit.memoryCost(surfaces);
     for (const auto *group : {&added, &removed})
         for (const auto &page : *group)
-            total += pageCost(page, surfaces);
+            total += EditHistory::pageCost(page, surfaces);
     return total;
 }
 
@@ -84,8 +51,12 @@ void WritingSheet::redo()
 
 QString WritingSheet::record(const PageEdit &edit)
 {
-    if (!standalone())
-        return Canvas::record(edit);
+    if (!standalone()) {
+        const auto issue = Canvas::record(edit);
+        if (!issue.isEmpty())
+            fail(issue);
+        return issue;
+    }
     Change change;
     // The initial draft always starts at page id 1, before its first background commit.
     change.page = file().pages.value(number, 1);
@@ -149,7 +120,7 @@ void WritingSheet::step(bool undoing)
         const auto index = file().pages.isEmpty() ? 0 : int(file().pages.indexOf(change.page));
         if (number != index && !goTo(index))
             return;
-        replayEdit(change.edit, undoing);
+        applyHistoryEdit(change.edit, undoing);
     } else if (!save() || !arrange(change, undoing)) {
         return;
     }
