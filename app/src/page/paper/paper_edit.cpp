@@ -39,8 +39,9 @@ QString preparePaper(const Page &page, const QJsonObject &paper, const QImage &c
 
 void swapPaper(Page &page, Page &other)
 {
-    // Keep the latest replay and extension chunks even after undo.
-    QByteArray extra, original;
+    // Keep extension chunks on the page when undoing a paper change.
+    auto updated = std::move(other.metadata);
+    QByteArray original;
     for (auto rest = QByteArrayView(page.metadata); !rest.isEmpty();) {
         const auto full = Png::nextChunk(rest);
         if (full.isEmpty())
@@ -48,11 +49,11 @@ void swapPaper(Page &page, Page &other)
         const auto tag = full.sliced(4, 4);
         if (tag != "sVER" && tag != "sLYT" && tag != "sBKG" && tag != "sCRP" &&
             tag != "sSTD" && tag != "sPNA" && tag != "sBKC" && tag != "sBRL" && tag != "wcBg")
-            extra.append(full.data(), full.size());
+            updated.append(full);
         else
-            original.append(full.data(), full.size());
+            original.append(full);
     }
-    page.metadata = other.metadata + extra;
+    page.metadata = std::move(updated);
     other.metadata = std::move(original);
     page.background.swap(other.background);
     page.raster.swap(other.raster);

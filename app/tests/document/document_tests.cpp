@@ -1,5 +1,4 @@
 #include "document/document.h"
-#include "page/format/codec.h"
 #include "page/objects/objects.h"
 #include "page/objects/paint.h"
 #include "page/paper/paper.h"
@@ -109,8 +108,10 @@ private slots:
         QCOMPARE(page.strokes[40].object["txt"].toString(), "Tiếng Việt");
         QCOMPARE(page.strokes[66].picture.pixelColor(0, 0), QColor(Qt::red));
         QCOMPARE(page.strokes[8].samples.at(1).pressure, 0.75);
-        const auto replay = replayData(page.metadata).toByteArray();
-        QVERIFY(replay.startsWith("GIF89a"));
+        const auto metadata = page.metadata;
+        QVERIFY(metadata.contains("sINK"));
+        page.strokes[8].appendExact({70, 20}, 2.25, 0.5);
+        QVERIFY2(save(file, 0, page, error), qPrintable(error));
         QVERIFY(load(file, 1, page, error));
         QVERIFY(page.strokes.isEmpty());
         page.strokes[8].appendExact({70, 20}, 2.25, 0.5);
@@ -120,7 +121,26 @@ private slots:
         QVERIFY(load(file, 1, page, error));
         QCOMPARE(page.strokes[8].samples.first().radius, 2.25);
         QVERIFY(load(file, 0, page, error));
-        QCOMPARE(replayData(page.metadata), QByteArrayView(replay));
+        QCOMPARE(page.strokes[8].samples.last().point, QPointF(70, 20));
+        QCOMPARE(page.metadata, metadata);
+    }
+
+    void legacyMetadataIntegrity()
+    {
+        QTemporaryDir dir;
+        QString error;
+        File file;
+        auto page = fixture();
+        const auto chunk = Png::chunk("sINK", "opaque");
+        page.metadata = chunk;
+        QVERIFY2(create(file, dir.filePath("legacy.folio"), page, error), qPrintable(error));
+        page.metadata += chunk;
+        QVERIFY(!save(file, 0, page, error));
+        QVERIFY2(load(file, 0, page, error), qPrintable(error));
+        QCOMPARE(page.metadata, chunk);
+        QVERIFY(execute(file.path, "UPDATE pages SET replay_offset=1"));
+        QVERIFY(Document::open(file, file.path, error));
+        QVERIFY(!load(file, 0, page, error));
     }
 
     void roundTrip()
@@ -131,7 +151,7 @@ private slots:
         File file;
         file.metadata = {{"name", "Tiếng Việt"}};
         auto page = fixture();
-        QVERIFY(replaceReplay(page.metadata, "saved recording"));
+        page.metadata += Png::chunk("sINK", "opaque");
         page.metadata += Png::chunk("sXYZ", "extension");
         QVERIFY(makeObject(page.strokes[40], {{"txt", "Tiếng Việt"}, {"x", 32}, {"y", 120},
                                              {"size", 28}, {"bold", true}, {"color", "#102030"}}));
@@ -171,12 +191,11 @@ private slots:
         QCOMPARE(assets, 0);
         QVERIFY2(load(file, 0, check, error), qPrintable(error));
         QCOMPARE(check.strokes[8].samples.size(), 2);
-        QVERIFY(replaceReplay(next.metadata, {}));
         next.strokes.remove(66);
         QVERIFY2(save(moved, 0, next, error), qPrintable(error));
         QVERIFY2(load(moved, 0, check, error), qPrintable(error));
         QVERIFY(!check.strokes.contains(66));
-        QVERIFY(replayData(check.metadata).isEmpty());
+        QCOMPARE(check.metadata, page.metadata);
     }
 
     void packedImagesKeepTheirAssetKeys()
@@ -314,7 +333,7 @@ private slots:
         const auto page = fixture();
         QVERIFY2(create(file, dir.filePath("book.folio"), page, error), qPrintable(error));
         auto changed = page;
-        QVERIFY(replaceReplay(changed.metadata, QByteArray(1000000, 'X')));
+        Png::appendChunk(changed.metadata, "sXYZ", QByteArray(1000000, 'X'));
         for (const char *pragma : {"PRAGMA max_page_count=1", "PRAGMA query_only=ON"}) {
             {
                 QScopedValueRollback guard(simulate, pragma);
@@ -427,7 +446,7 @@ private slots:
                 std::_Exit(47);
             auto changed = page;
             changed.strokes[18].appendExact({108, 40}, 1.125);
-            QVERIFY(replaceReplay(changed.metadata, QByteArray(1000000, 'R')));
+            Png::appendChunk(changed.metadata, "sXYZ", QByteArray(1000000, 'R'));
             QVERIFY2(save(file, 1, changed, error), qPrintable(error));
             if (point == "after")
                 std::_Exit(47);
@@ -455,7 +474,7 @@ private slots:
             QCOMPARE(rendered(check), rendered(page));
             QVERIFY2(load(recovered, 1, check, error), qPrintable(error));
             QCOMPARE(check.strokes[18].samples.size(), phase == "after" ? 3 : 2);
-            QCOMPARE(replayData(check.metadata).size(), phase == "after" ? 1000000 : 0);
+            QCOMPARE(check.metadata.size(), page.metadata.size() + (phase == "after" ? 1000012 : 0));
             QCOMPARE(recovered.revision, file.revision + (phase == "after"));
         }
     }

@@ -12,8 +12,8 @@
 namespace Document {
 using namespace PageLimits;
 
-// Positive asset keys belong to image objects with the same ID.
-enum Asset { Metadata = -1, Raster = -2, Replay = -3 };
+// Positive keys belong to image objects. Folio v1 stores the opaque sINK chunk separately.
+enum Asset { Metadata = -1, Raster = -2, LegacyChunk = -3 };
 static constexpr int maxObjects = 100'000, maxId = 1'000'000'000;
 static constexpr int sampleBytes = 4 * sizeof(double);
 
@@ -44,7 +44,7 @@ static bool validShape(const Stroke &s)
 
 static bool splitMetadata(const QByteArray &bytes, QMap<int, QByteArray> &assets, int &offset)
 {
-    QByteArray metadata;
+    auto metadata = bytes;
     for (auto rest = QByteArrayView(bytes); !rest.isEmpty();) {
         const auto chunk = Png::nextChunk(rest);
         if (chunk.isEmpty())
@@ -52,10 +52,11 @@ static bool splitMetadata(const QByteArray &bytes, QMap<int, QByteArray> &assets
         if (chunk.sliced(4, 4) == "sINK") {
             if (offset >= 0)
                 return false;
-            offset = metadata.size();
-            assets.insert(Replay, chunk.toByteArray());
-        } else {
-            metadata.append(chunk);
+            offset = bytes.size() - rest.size() - chunk.size();
+            // The page owns these bytes until all assets are written.
+            assets.insert(LegacyChunk, QByteArray::fromRawData(chunk.data(), chunk.size()));
+            metadata = bytes.left(offset);
+            metadata.append(rest);
         }
     }
     if (!metadata.isEmpty())
@@ -72,7 +73,7 @@ static bool prune(Database &db, qint64 page, const auto &wanted, const char *sel
     qsizetype retained = 0;
     while (rows.next()) {
         const auto id = rows.number(0);
-        if (id < Replay || id > maxId || obsolete.size() > maxObjects)
+        if (id < LegacyChunk || id > maxId || obsolete.size() > maxObjects)
             return db.fail("Invalid object reference.");
         if (!wanted.contains(int(id)))
             obsolete.append(id);
@@ -99,9 +100,9 @@ bool writeContents(Database &db, qint64 id, const Page &page, const QSet<int> *c
         return db.fail("Invalid or oversized page.");
 
     QMap<int, QByteArray> assets;
-    int replayOffset = -1;
-    if (!splitMetadata(page.metadata, assets, replayOffset))
-        return db.fail("Damaged page metadata or replay.");
+    int offset = -1;
+    if (!splitMetadata(page.metadata, assets, offset))
+        return db.fail("Damaged page metadata.");
     if (!page.raster.isEmpty())
         assets.insert(Raster, page.raster);
 
@@ -184,27 +185,53 @@ bool writeContents(Database &db, qint64 id, const Page &page, const QSet<int> *c
            Query(db, "UPDATE pages SET paper=?,width=?,height=?,reduction=?,flattened=?,"
                      "object_count=?,asset_count=?,replay_offset=? WHERE page=?")
                .run(paper, page.background.width(), page.background.height(), page.reduction, page.flattened,
-                    page.strokes.size(), assets.size(), replayOffset, id) &&
+                    page.strokes.size(), assets.size(), offset, id) &&
            (sqlite3_changes(db.db) == 1 || db.fail("Cannot find the page to update."));
 }
 
-static bool readAssets(Database &db, qint64 id, int count, QMap<int, QByteArray> &assets)
+static bool readAssets(Database &db, qint64 id, int count, qint64 offset, QMap<int, QByteArray> &assets)
 {
-    Query q(db, "SELECT id,data FROM assets WHERE page=?");
+    // Read metadata before the legacy chunk so we can insert it straight from SQLite.
+    Query q(db, "SELECT id,data FROM assets WHERE page=? ORDER BY id DESC");
     if (!q.start(id))
         return false;
-    qsizetype remaining = maxPage, images = ObjectBudget{}.chars;
+    qsizetype remaining = maxPage, images = ObjectBudget{}.chars, legacySize = 0;
     while (q.next()) {
         const auto key = q.number(0);
-        if (key < Replay || key == 0 || key > maxId || assets.size() >= count || assets.contains(key))
+        if (key < LegacyChunk || key == 0 || key > maxId || count == 0 || assets.contains(key))
             return db.fail("Invalid image reference.");
-        auto data = q.bytes(1, key > 0 ? images : remaining);
+        --count;
+        const auto data = q.view(1, key > 0 ? images : remaining);
         if (data.isEmpty())
-            return db.fail("Missing or oversized image, replay or page metadata.");
+            return db.fail("Missing or oversized image or page metadata.");
         (key > 0 ? images : remaining) -= data.size();
-        assets.insert(key, std::move(data));
+        if (key == LegacyChunk) {
+            auto &metadata = assets[Metadata];
+            if (legacySize || offset < 0 || offset > metadata.size())
+                return db.fail("Invalid metadata reference.");
+            metadata.insert(offset, data);
+            legacySize = data.size();
+        } else {
+            assets.insert(key, data.toByteArray());
+        }
     }
-    return db.error.isEmpty() && (assets.size() == count || db.fail("Missing page assets."));
+    if (!db.error.isEmpty())
+        return false;
+    if (count)
+        return db.fail("Missing page assets.");
+    const auto metadata = assets.value(Metadata);
+    for (auto rest = QByteArrayView(metadata); !rest.isEmpty();) {
+        const auto pos = metadata.size() - rest.size();
+        const auto chunk = Png::nextChunk(rest);
+        if (chunk.isEmpty())
+            return db.fail("Corrupt page metadata.");
+        if (chunk.sliced(4, 4) == "sINK") {
+            if (pos != offset || chunk.size() != legacySize)
+                return db.fail("Invalid metadata reference.");
+            offset = -1;
+        }
+    }
+    return offset == -1 || db.fail("Missing page metadata.");
 }
 
 static bool readInk(Stroke &s, QByteArrayView data, ObjectBudget &budget)
@@ -237,7 +264,7 @@ static bool readObjects(Database &db, qint64 id, int count, QMap<int, QByteArray
             return db.fail("Invalid object ID, layer or style.");
         auto json = q.bytes(4, std::min<qsizetype>(maxSettings, available));
         available -= json.size();
-        auto samples = q.bytes(5, available);
+        const auto samples = q.view(5, available);
         available -= samples.size();
         const auto desc = QJsonDocument::fromJson(json);
         if (!db.error.isEmpty() || !desc.isObject())
@@ -276,22 +303,10 @@ bool readContents(Database &db, qint64 id, Page &page)
     page.reduction = scale;
     page.flattened = flat;
     QMap<int, QByteArray> assets;
-    if (!readAssets(db, id, count, assets))
+    if (!readAssets(db, id, count, offset, assets))
         return false;
     page.metadata = assets.take(Metadata);
     page.raster = assets.take(Raster);
-    const auto replay = assets.take(Replay);
-    if (offset < -1 || offset > page.metadata.size() || (offset == -1) != replay.isEmpty())
-        return db.fail("Invalid replay reference.");
-    if (!replay.isEmpty())
-        page.metadata.insert(offset, replay);
-    for (auto rest = QByteArrayView(page.metadata); !rest.isEmpty();) {
-        const auto pos = page.metadata.size() - rest.size();
-        const auto chunk = Png::nextChunk(rest);
-        if (chunk.isEmpty() || (chunk.sliced(4, 4) == "sINK") != (pos == offset) ||
-            (pos == offset && chunk.size() != replay.size()))
-            return db.fail("Corrupt replay or page metadata.");
-    }
 
     const QSize size(w, h);
     if (!page.raster.isEmpty()) {

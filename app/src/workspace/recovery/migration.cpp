@@ -4,7 +4,6 @@
 #include "library/storage/index.h"
 #include "library/pages/page_store.h"
 #include "library/storage/storage.h"
-#include "page/format/codec.h"
 #include "page/objects/objects.h"
 #include "page/paper/paper.h"
 #include "page/format/png.h"
@@ -83,7 +82,7 @@ static bool convertNote(const QString &source, const QString &dest, int count, Q
         if (file.pages != reopened.pages || reopened.pages.size() != i + 1 ||
             page.paper != check.paper || page.background != check.background ||
             page.flattened != check.flattened || vectorBytes(page) != vectorBytes(check) ||
-            replayData(page.metadata) != replayData(check.metadata))
+            page.metadata != check.metadata)
             return fail(QString("Could not verify page %1.").arg(i + 1));
     }
     if (!recovered)

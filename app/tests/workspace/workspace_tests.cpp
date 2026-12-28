@@ -96,7 +96,7 @@ private slots:
             QCOMPARE(page.strokes.keys(), QList<int>({Page::idStride, 2 * Page::idStride}));
             QCOMPARE(page.strokes.first().samples.first().point, QPointF(12, 9));
             QCOMPARE(page.strokes.last().samples.first().point, QPointF(22, 15));
-            QCOMPARE(replayData(page.metadata), QByteArrayView("GIF89a"));
+            QCOMPARE(page.metadata, input.metadata);
             QVERIFY(Document::load(file, 1, page, error));
             QVERIFY(page.strokes.isEmpty());
         }
@@ -205,6 +205,7 @@ private slots:
         QVERIFY(QDir().mkpath(destination));
         Document::File first, second;
         auto page = sheet();
+        const auto metadata = page.metadata;
         QVERIFY(Document::create(first, root + "/first.folio", page, error));
         QVERIFY(Document::create(second, root + "/second.folio", page, error));
         Backup::Sources sources{{root}, {}, tmp.filePath("History")};
@@ -230,7 +231,7 @@ private slots:
             Document::File file;
             QVERIFY(Document::open(file, copy, error));
             QVERIFY(Document::load(file, 0, page, error));
-            QCOMPARE(replayData(page.metadata), QByteArrayView("GIF89a"));
+            QCOMPARE(page.metadata, metadata);
         }
         const auto store = QFileInfo(points.first()).absolutePath();
         const auto before = Backup::bytes(store);

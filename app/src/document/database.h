@@ -88,7 +88,8 @@ public:
         return sqlite3_column_int64(sql, i);
     }
 
-    QByteArray bytes(int i, qsizetype limit) const
+    // SQLite owns the blob until the query advances, resets or is finalized.
+    QByteArrayView view(int i, qsizetype limit) const
     {
         if (sqlite3_column_type(sql, i) != SQLITE_BLOB || sqlite3_column_bytes(sql, i) > limit) {
             database.fail("Invalid or oversized document data.");
@@ -96,6 +97,8 @@ public:
         }
         return {static_cast<const char *>(sqlite3_column_blob(sql, i)), sqlite3_column_bytes(sql, i)};
     }
+
+    QByteArray bytes(int i, qsizetype limit) const { return view(i, limit).toByteArray(); }
 };
 
 constexpr int maxSettings = 1024 * 1024;
