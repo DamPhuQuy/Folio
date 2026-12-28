@@ -207,7 +207,7 @@ Item {
                             Layout.fillWidth: true
                             visible: root.clean
                             wrapMode: Text.Wrap
-                            text: "The copy includes every page. It leaves out replay, deleted items and history. Recipients can move objects and reveal what they cover. Delete sensitive objects before sharing."
+                            text: "The copy includes every page. It leaves out deleted items and history. Recipients can move objects and reveal what they cover. Delete sensitive objects before sharing."
                         }
                         TextField {
                             id: filename

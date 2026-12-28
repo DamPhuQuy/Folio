@@ -14,7 +14,7 @@ struct Rule {
 };
 
 const QStringList builtins{"System", "Light", "Dark", "Paper", "Graphite"};
-const QStringList tools{"Writing", "Editing", "History", "Extras"};
+const QStringList tools{"Writing", "Editing", "History"};
 
 QMap<QString, Rule> rules()
 {
@@ -118,6 +118,21 @@ bool themeName(const QString &name)
 {
     static const QRegularExpression pattern(R"(^[\p{L}\p{N}][\p{L}\p{M}\p{N} _-]{0,47}\z)");
     return name.trimmed() == name && pattern.match(name).hasMatch() && !builtins.contains(name, Qt::CaseInsensitive);
+}
+
+QJsonValue storedValue(const QString &key, const QJsonValue &value)
+{
+    // Older layouts could place or hide a fourth toolbar group.
+    if (key == "toolbarOrder" || key == "hiddenGroups") {
+        auto groups = value.toArray();
+        for (qsizetype i = 0; i < groups.size(); ++i) {
+            if (groups.at(i) == "Extras") {
+                groups.removeAt(i);
+                return groups;
+            }
+        }
+    }
+    return value;
 }
 
 bool valid(const QString &key, const QJsonValue &value)

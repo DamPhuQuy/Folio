@@ -1,7 +1,7 @@
 FROM ubuntu:24.04 AS build
 ARG DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    g++-14 ninja-build libzip-dev zipcmp zipmerge ziptool libgif-dev zlib1g-dev libsqlite3-dev \
+    g++-14 ninja-build libzip-dev zipcmp zipmerge ziptool zlib1g-dev libsqlite3-dev \
     libgl1-mesa-dev libegl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-0 libfontconfig1 \
     libdbus-1-3 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 \
     libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libx11-xcb1 libsm6 libglib2.0-0t64 \

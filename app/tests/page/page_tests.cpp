@@ -55,24 +55,6 @@ private slots:
         QVERIFY(moved.constData() == storage);
     }
 
-    void replayChangesOnlyItsOwnChunks()
-    {
-        const auto extra = chunk("sXYZ", "opaque");
-        const auto original = fixture(extra + chunk("sVec", "legacy"));
-        auto png = original;
-        auto metadata = extra;
-        QVERIFY(replaceReplay(png, metadata, "first"));
-        QVERIFY(replaceReplay(png, metadata, "second"));
-        QCOMPARE(metadata, extra + chunk("sINK", "second"));
-        QCOMPARE(png, fixture(extra + chunk("sVec", "legacy") + chunk("sINK", "second")));
-        QVERIFY(replaceReplay(png, metadata, {}));
-        QCOMPARE(png, original);
-        QCOMPARE(metadata, extra);
-        png[20] ^= 1;
-        QVERIFY(!replaceReplay(png, metadata, "third"));
-        QCOMPARE(metadata, extra);
-    }
-
     void largePreviewNeedsValidVectorsAndPixels()
     {
         const auto logical = paperSize({{"size", "a1"}});

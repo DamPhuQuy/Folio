@@ -231,7 +231,7 @@ Item {
     }
     Files.FileDialog {
         id: exportFile
-        title: "Export editable note with saved replays"
+        title: "Export editable note (may include hidden content)"
         fileMode: Files.FileDialog.SaveFile
         defaultSuffix: "wcanvas"
         nameFilters: ["Folio notes (*.wcanvas)"]

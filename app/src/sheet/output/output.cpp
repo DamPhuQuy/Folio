@@ -1,8 +1,5 @@
 #include "sheet/writingsheet.h"
 #include "library/catalog.h"
-#include "page/format/codec.h"
-#include "playback/replay.h"
-#include "replay/recording.h"
 #include "sharing/archive/exchange.h"
 #include "sharing/output/export.h"
 
@@ -15,8 +12,6 @@
 void WritingSheet::completeOutput()
 {
     auto result = output.future().takeResult();
-    if (result.metadata)
-        setMetadata(*result.metadata);
     if (!result.picture.isNull()) {
         auto *clipboard = QGuiApplication::clipboard();
         clipboard->setImage(result.picture);
@@ -27,11 +22,6 @@ void WritingSheet::completeOutput()
             result.error = "Cannot copy the page to the clipboard.";
     }
     operating = false;
-    if (result.metadata && standalone()) {
-        changed = true;
-        if (!save())
-            result.error = message;
-    }
     message = result.error;
     emit statusChanged();
     emit outputFinished(result.error, !result.picture.isNull() && result.error.isEmpty());
@@ -95,12 +85,12 @@ bool WritingSheet::exportFile(const QUrl &destination, const QString &format)
         if (!save())
             return false;
         return startOutput(QtConcurrent::run([book = book, row = row, path] {
-            return Result{Output::pdf(book, row, path), {}};
+            return Result{Output::pdf(book, row, path)};
         }));
     }
     finishStroke();
     return startOutput(QtConcurrent::run([page = sheet(), path] {
-        return Result{Output::image(page, path), {}};
+        return Result{Output::image(page, path)};
     }));
 }
 
@@ -115,30 +105,5 @@ bool WritingSheet::copyPage()
         if (result.picture.isNull())
             result.error = "Cannot render this page for the clipboard.";
         return result;
-    }));
-}
-
-bool WritingSheet::storeReplay(Replay *replay, bool remove)
-{
-    if (readOnly() || !replay || replay->source() != this ||
-        !(remove ? replay->hasRecording() : replay->available()))
-        return fail("Choose a replay on a saved page.");
-    if (!save())
-        return false;
-    const auto file = standalone() ? QString{} : Library::noteAt(book, row).pageFile(number);
-    const auto recording = remove ? Recording{} : replay->recording();
-    return startOutput(QtConcurrent::run([book = book, file, page = sheet(), recording, remove]() -> Result {
-        const auto gif = remove ? QByteArray{} : recording.encode(page);
-        if (!remove && gif.isEmpty())
-            return {"Cannot encode the replay within 64 MiB.", {}};
-        QByteArray metadata;
-        QString error;
-        if (file.isEmpty()) {
-            metadata = page.metadata;
-            if (!replaceReplay(metadata, gif))
-                return {"Cannot update this recording.", {}};
-        } else if (!Library::saveReplay(book, file, page, gif, metadata, error))
-            return {error, {}};
-        return {{}, metadata};
     }));
 }

@@ -34,6 +34,3 @@ target_link_libraries(folio_sharing PUBLIC folio_library folio_document PRIVATE 
 add_library(folio_workspace STATIC
     workspace/recovery/migration.cpp workspace/recovery/backup.cpp)
 target_link_libraries(folio_workspace PUBLIC folio_sharing Qt6::Concurrent)
-
-add_library(folio_replay STATIC replay/recording.cpp replay/gif.cpp)
-target_link_libraries(folio_replay PUBLIC folio_page PRIVATE GIF::GIF)

@@ -103,10 +103,8 @@ signals:
     void editApplied(const QMap<int, Stroke> &before, const QMap<int, Stroke> &after);
     void textRequested(int id, QPointF point, const QJsonObject &style);
     void pageLoaded(bool storedIds);
-    void recordingChanged();
 
 protected:
-    void setMetadata(QByteArray metadata) { current.metadata = std::move(metadata); emit recordingChanged(); }
     void finishStroke();
     Presets presets;
     virtual bool editable() const { return true; }

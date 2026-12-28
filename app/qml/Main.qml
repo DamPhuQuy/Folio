@@ -259,12 +259,9 @@ ApplicationWindow {
                 Layout.fillHeight: true
                 Layout.fillWidth: true
                 ink: view.sheet
-                replay: playback.recording
                 onGuideRequested: kind => view.chooseGuide(kind)
                 onPictureRequested: pictureFile.open()
                 onPasteRequested: view.placePicture("")
-                onPlayRequested: saved => playback.start(saved)
-                onRemoveReplayRequested: playback.askRemoval()
                 onFailed: reason => failure.show(reason)
             }
             ActionButton {
@@ -479,13 +476,6 @@ ApplicationWindow {
     ExportDialog {
         id: exportDialog
         ink: view.sheet
-    }
-    ReplayDialog {
-        id: playback
-        ink: view.sheet
-        width: Math.min(window.width - 64, 860)
-        height: Math.min(view.height - 24, 900)
-        onFailed: reason => failure.show(reason)
     }
 
     PaperDialog {

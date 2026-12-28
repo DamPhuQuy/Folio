@@ -5,7 +5,7 @@
 #include <QQuickItem>
 
 // Transient strokes use the same incremental mesh as the pen, in a separate
-// scene graph branch that never enters the page, history or recorder.
+// scene graph branch that never enters the page or history.
 class LaserTrail : public QQuickItem {
 public:
     explicit LaserTrail(QQuickItem *parent);

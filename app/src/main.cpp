@@ -63,10 +63,9 @@ int main(int argc, char **argv)
             qCritical("Cannot load the Folio icon.");
             return EXIT_FAILURE;
         }
-        const auto formats = QImageReader::supportedImageFormats();
-        if (!formats.contains("gif") || !formats.contains("jpeg") ||
+        if (!QImageReader::supportedImageFormats().contains("jpeg") ||
             !QImageWriter::supportedImageFormats().contains("jpeg")) {
-            qCritical("Folio requires the Qt GIF and JPEG image plugins.");
+            qCritical("Folio requires the Qt JPEG image plugin.");
             return EXIT_FAILURE;
         }
         QTemporaryDir temp;

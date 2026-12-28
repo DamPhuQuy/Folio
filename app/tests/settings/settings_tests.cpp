@@ -44,6 +44,33 @@ private slots:
         QCOMPARE(settings.values(), defaults);
     }
 
+    void legacyToolbar()
+    {
+        QTemporaryDir tmp;
+        const auto path = tmp.filePath("settings.json");
+        const QJsonArray order{"History", "Extras", "Writing", "Editing"};
+        const QJsonObject layout{{"toolbarOrder", order}, {"hiddenGroups", QJsonArray{"Editing", "Extras"}}};
+        QJsonObject json{{"schemaVersion", 1}, {"values", layout}, {"themes", QJsonObject{}}};
+        QVERIFY(Preferences::writeJson(path, json));
+        const QStringList expected{"History", "Writing", "Editing"};
+        Settings target(tmp.filePath("target"), false);
+        QVERIFY(target.previewImport(QUrl::fromLocalFile(path)));
+        QVERIFY(target.applyImport({"Layout"}, "replace"));
+        QVERIFY(target.keep());
+        QCOMPARE(target.value("toolbarOrder").toStringList(), expected);
+        QCOMPARE(target.value("hiddenGroups").toStringList(), QStringList{"Editing"});
+
+        const QJsonArray original{"Writing", "Editing", "History", "Extras"};
+        const QJsonObject patch{{"old", original}, {"new", order}};
+        json["undo"] = QJsonObject{{"values", QJsonObject{{"toolbarOrder", patch}}}};
+        QVERIFY(Preferences::writeJson(path, json));
+        Settings local(tmp.path(), false);
+        QCOMPARE(local.value("toolbarOrder").toStringList(), expected);
+        QVERIFY(local.undoImport());
+        QCOMPARE(local.value("toolbarOrder").toStringList(), local.defaults()["toolbarOrder"].toStringList());
+        QVERIFY(!local.setValue("hiddenGroups", QStringList{"Extras"}));
+    }
+
     void layout()
     {
         QTemporaryDir tmp;

@@ -95,7 +95,7 @@ Item {
             Heading { text: "Backups" }
             Note {
                 text: "Includes pinned folders, recent documents, favorites, drafts and local history." +
-                      " Backups can contain deleted material and replays. Keep them private."
+                      " Backups can contain deleted material. Keep them private."
             }
             RowLayout {
                 Note { text: dialog.destination || "Choose a backup folder" }

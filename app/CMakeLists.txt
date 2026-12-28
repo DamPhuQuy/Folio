@@ -5,7 +5,6 @@ project(Folio VERSION 0.2.1 LANGUAGES CXX)
 find_package(Qt6 6.12.1 REQUIRED COMPONENTS Quick QuickControls2 QuickDialogs2 Widgets Concurrent)
 find_package(SQLite3 3.37 REQUIRED)
 find_package(ZLIB REQUIRED)
-find_package(GIF 5.1 REQUIRED)
 find_package(libzip CONFIG REQUIRED)
 qt_standard_project_setup(REQUIRES 6.12)
 
@@ -31,7 +30,7 @@ set(qml_files
     qml/Explorer.qml qml/BackupDialog.qml qml/ExportDialog.qml
     qml/DocumentBar.qml qml/PagesPanel.qml
     qml/ActionButton.qml qml/Glyph.qml qml/FolioDialog.qml qml/FolioMenu.qml
-    qml/PaperDialog.qml qml/TextDialog.qml qml/ReplayDialog.qml)
+    qml/PaperDialog.qml qml/TextDialog.qml)
 foreach(file IN LISTS qml_files)
     get_filename_component(name "${file}" NAME)
     set_source_files_properties("${file}" PROPERTIES QT_RESOURCE_ALIAS "${name}")
@@ -51,7 +50,6 @@ qt_add_qml_module(ink STATIC
         src/canvas/tools/stencil.cpp src/canvas/tools/laser_trail.cpp
         src/canvas/editing/objects.cpp src/canvas/editing/shapes.cpp src/canvas/editing/selection.cpp
         src/canvas/render/scene.cpp src/canvas/render/stroke_node.cpp
-        src/playback/replay.h src/playback/replay.cpp
         src/sheet/writingsheet.h src/sheet/writingsheet.cpp
         src/sheet/session/documents.cpp src/sheet/session/document_history.cpp
         src/sheet/session/session_store.cpp src/sheet/session/autosave.cpp
@@ -62,9 +60,9 @@ qt_add_qml_module(ink STATIC
 )
 # Qt's generated type registration includes QML element headers by basename.
 target_include_directories(ink PRIVATE
-    src src/canvas src/playback src/settings src/sheet src/sheet/pages src/sheet/output src/workspace)
+    src src/canvas src/settings src/sheet src/sheet/pages src/sheet/output src/workspace)
 target_link_libraries(ink
-    PUBLIC Qt6::Quick folio_settings folio_library folio_replay folio_workspace
+    PUBLIC Qt6::Quick folio_settings folio_library folio_workspace
     PRIVATE Qt6::QuickControls2 Qt6::QuickDialogs2 Qt6::Widgets Qt6::Concurrent folio_sharing)
 
 qt_add_executable(folio WIN32 src/main.cpp)

@@ -11,9 +11,6 @@
 #include <memory>
 #include <optional>
 
-class Replay;
-Q_MOC_INCLUDE("playback/replay.h")
-
 class WritingSheet : public Canvas {
     Q_OBJECT
     QML_NAMED_ELEMENT(WritingSheet)
@@ -116,7 +113,6 @@ public:
     Q_INVOKABLE bool exportNote(const QUrl &destination);
     Q_INVOKABLE bool exportFile(const QUrl &destination, const QString &format);
     Q_INVOKABLE bool copyPage();
-    Q_INVOKABLE bool storeReplay(Replay *replay, bool remove);
 
 signals:
     void documentChanged();
@@ -168,7 +164,6 @@ private:
     bool completeSave();
     struct Result {
         QString error;
-        std::optional<QByteArray> metadata;
         QImage picture = {};
     };
     bool startOutput(QFuture<Result> task);

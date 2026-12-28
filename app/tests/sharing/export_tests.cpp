@@ -238,7 +238,7 @@ private slots:
     {
         QTemporaryDir tmp;
         auto page = blankPage({{"size", "a8"}, {"template", "blank"}, {"borderLines", false}});
-        page.metadata = "private recording";
+        page.metadata = "private metadata";
         const auto photo = QString::fromLatin1("data:image/png;base64," + solidPng(Qt::magenta).toBase64());
         QVERIFY(makeObject(page.strokes[1], {{"x", 100}, {"y", 100}, {"w", 100}, {"h", 100}, {"data", photo}}));
         auto &cover = page.strokes[2];

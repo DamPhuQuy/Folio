@@ -51,23 +51,4 @@ SaveResult savePage(Book book, int row, int number, const Page &page)
         return {{}, error};
     return {book.index, {}};
 }
-
-bool saveReplay(const Book &book, const QString &file, const Page &page, const QByteArray &gif,
-                QByteArray &metadata, QString &error)
-{
-    QByteArray png;
-    if (!readPng(book, file, png, error))
-        return false;
-    if (png.isEmpty()) {
-        png = writePage(page, error);
-        if (png.isEmpty())
-            return false;
-    }
-    metadata = page.metadata;
-    if (!replaceReplay(png, metadata, gif)) {
-        error = "The page is damaged or would exceed 200 MiB.";
-        return false;
-    }
-    return savePng(book, file, png, error);
-}
 }

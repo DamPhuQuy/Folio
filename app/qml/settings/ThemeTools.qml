@@ -90,7 +90,7 @@ ColumnLayout {
             ActionButton {
                 text: "Move " + group.modelData + " down"
                 path: "M5 9L12 16 19 9"
-                enabled: group.index < 3
+                enabled: group.index < editor.values.toolbarOrder.length - 1
                 onClicked: group.move(1)
             }
         }

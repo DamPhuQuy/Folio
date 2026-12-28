@@ -13,6 +13,7 @@ struct Profile {
 
 const QVariantMap &defaults();
 QString group(const QString &key);
+QJsonValue storedValue(const QString &key, const QJsonValue &value);
 bool valid(const QString &key, const QJsonValue &value);
 bool builtin(const QString &theme);
 bool themeName(const QString &name);

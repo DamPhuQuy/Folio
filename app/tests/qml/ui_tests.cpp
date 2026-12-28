@@ -36,7 +36,7 @@ class UiTests : public QObject {
                            "calligraphy", "pen", "highlighter", width >= 1080 ? "secondInk" : nullptr,
                            "colorButton", "penSize", "eraser", overflow ? nullptr : "selectInk",
                            overflow ? nullptr : "guidesButton", overflow ? nullptr : "insertButton",
-                           "undo", "redo", overflow ? "moreTools" : "replayButton", "saveButton",
+                           "undo", "redo", overflow ? "moreTools" : nullptr, "saveButton",
                            standalone ? "exportButton" : nullptr}) {
             if (!name) continue;
             const auto box = rect(name);
@@ -504,15 +504,16 @@ private slots:
         QTRY_VERIFY(!settings->previewing() && rect("exportButton").isValid());
         QCOMPARE(settings->value("scale").toInt(), 100);
         QCOMPARE(view->property("zoom").toReal(), 1.25);
-        QVERIFY(settings->preview({{"toolbarOrder", QStringList{"History", "Writing", "Editing", "Extras"}},
-                                  {"hiddenGroups", QStringList{"Extras"}}, {"density", "Compact"}}));
+        QVERIFY(settings->preview({{"toolbarOrder", QStringList{"History", "Writing", "Editing"}},
+                                  {"hiddenGroups", QStringList{"Editing"}}, {"density", "Compact"}}));
         QVERIFY(resizeAndPresent(window, {750, 480}));
         QTRY_VERIFY(rect("keepLayout").isValid());
+        QVERIFY(!rect("moreTools").isValid());
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, rect("keepLayout").center().toPoint());
         QTRY_VERIFY(!settings->previewing());
         QVERIFY(resizeAndPresent(window, {1180, 800}));
         QTRY_VERIFY(rect("redo").right() <= rect("calligraphy").left());
-        QVERIFY(rect("calligraphy").width() >= 32 && !rect("replayButton").isValid());
+        QVERIFY(rect("calligraphy").width() >= 32 && !rect("eraser").isValid());
         QCOMPARE(view->property("zoom").toReal(), 1.25);
     }
 
@@ -865,7 +866,7 @@ private slots:
         QVERIFY(view->contains(view->mapFromItem(arc, {arc->width() / 2, 4})));
     }
 
-    void textDialogAndReplay()
+    void textDialog()
     {
         QQmlApplicationEngine engine;
         engine.loadFromModule("Folio", "Main");
@@ -875,14 +876,7 @@ private slots:
         auto *ink = window->findChild<WritingSheet *>("ink");
         auto *input = window->findChild<QQuickItem *>("textInput");
         auto *apply = window->findChild<QQuickItem *>("applyText");
-        auto *play = window->findChild<QQuickItem *>("replayButton");
-        auto *replay = window->findChild<QQuickItem *>("replay");
-        QVERIFY(ink && input && apply && play && replay);
-        QVERIFY(play->mapToScene(play->boundingRect().topRight()).x() <= window->width());
-        const auto click = [&](QQuickItem *item) {
-            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
-                              item->mapToScene(item->boundingRect().center()).toPoint());
-        };
+        QVERIFY(ink && input && apply);
         QTest::keyClick(window, Qt::Key_R);
         QCOMPARE(ink->tool(), Canvas::Rectangle);
         QTest::keyClick(window, Qt::Key_T);
@@ -891,7 +885,8 @@ private slots:
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, point);
         QTRY_VERIFY(input->hasActiveFocus());
         QVERIFY(input->setProperty("text", "Ghi chú"));
-        click(apply);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          apply->mapToScene(apply->boundingRect().center()).toPoint());
         QTRY_VERIFY(ink->isEnabled());
         QCOMPARE(ink->sheet().strokes.size(), 1);
         QCOMPARE(ink->sheet().strokes.first().object["txt"].toString(), "Ghi chú");
@@ -900,24 +895,6 @@ private slots:
         QCOMPARE(input->property("text").toString(), "Ghi chú");
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(ink->isEnabled());
-        QVERIFY(play->isEnabled());
-        click(play);
-        QTRY_VERIFY(replay->isVisible());
-        auto *store = window->findChild<QQuickItem *>("storeReplay");
-        auto *confirm = window->findChild<QObject *>("confirmReplay");
-        QVERIFY(store && confirm && ink->draft());
-        QTRY_VERIFY(store->isVisible() && store->isEnabled());
-        click(store);
-        QTRY_VERIFY(confirm->property("visible").toBool());
-        QVERIFY(!replay->property("hasRecording").toBool());
-        QVERIFY(QMetaObject::invokeMethod(confirm, "accept"));
-        QTRY_VERIFY(ink->isEnabled());
-        QVERIFY2(replay->property("hasOriginal").toBool(), qPrintable(ink->error()));
-        QTemporaryDir tmp;
-        QVERIFY(ink->saveAs(QUrl::fromLocalFile(tmp.filePath("Replay.folio"))));
-        QVERIFY(ink->newDocument());
-        QVERIFY(ink->activateTab(0));
-        QVERIFY(replay->property("hasOriginal").toBool());
     }
 
     void writingSurvivesAutosaveAndPageChanges()

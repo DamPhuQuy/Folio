@@ -1,6 +1,5 @@
 #include "surface.h"
 #include "canvas/tools/laser_trail.h"
-#include "playback/replay.h"
 #include <QtTest>
 
 class EditingTests : public QObject {
@@ -133,14 +132,12 @@ private slots:
         QVERIFY(!s.canvas.canUndo());
     }
 
-    void splittingEarlyInkLeavesLaterStrokesOutOfReplay()
+    void splittingEarlyInkLeavesLaterStrokesOutOfTheEdit()
     {
         Surface s;
         s.stroke({20, 60}, {230, 60});
         for (int i = 0; i < 150; ++i)
             s.stroke({20, 180}, {230, 180});
-        Replay replay;
-        replay.setSource(&s.canvas);
         s.canvas.setTool(Canvas::Eraser);
         QVERIFY(s.canvas.setProperty("segmentEraser", true));
         for (int pass = 0; pass < 3; ++pass) {
@@ -151,9 +148,12 @@ private slots:
                 s.canvas.loadPage(std::move(loaded), pass == 2);
             }
             QCOMPARE(s.canvas.sheet().packedCount, pass == 2 ? 151 : 0);
+            QSignalSpy edits(&s.canvas, &Canvas::editApplied);
             s.stroke({95, 40}, {95, 90});
             QCOMPARE(s.canvas.sheet().strokes.size(), 152);
-            QCOMPARE(replay.recording().frames.constLast().changed.size(), 2);
+            QCOMPARE(edits.size(), 1);
+            const auto after = edits.first().at(1).value<QMap<int, Stroke>>();
+            QCOMPARE(after.size(), 2);
             s.canvas.undo();
             QCOMPARE(s.canvas.sheet().strokes.size(), 151);
         }
@@ -178,8 +178,6 @@ private slots:
         line.appendExact({280, 65}, 1);
         page.strokes[5].appendExact({250, 180}, 1);
         s.canvas.loadPage(page);
-        Replay replay;
-        replay.setSource(&s.canvas);
         QSignalSpy changes(&s.canvas, &Canvas::edited);
         s.canvas.setTool(Canvas::Eraser);
         QVERIFY(s.canvas.setProperty("segmentEraser", true));
@@ -190,7 +188,8 @@ private slots:
         QEvent lost(QEvent::WindowDeactivate);
         QCoreApplication::sendEvent(&s.window, &lost);
         QCOMPARE(ink.keys(), page.strokes.keys());
-        QVERIFY(!s.canvas.canUndo() && !replay.available());
+        QVERIFY(!s.canvas.canUndo());
+        QCOMPARE(changes.count(), 0);
 
         s.tablet(QEvent::TabletPress, {95, 40}, 0.5);
         for (auto p : QPolygonF{{95, 160}, {180, 160}, {180, 40}})
@@ -206,19 +205,16 @@ private slots:
         }
         QCOMPARE(ink[7].object, line.object);
         QCOMPARE(ink[8].bounds, page.strokes[5].bounds);
+        const auto split = ink;
         s.canvas.undo();
         QVERIFY(!s.canvas.canUndo());
         QCOMPARE(ink.keys(), page.strokes.keys());
         QCOMPARE(ink[1].bounds, page.strokes[1].bounds);
         s.canvas.redo();
-        const auto session = replay.recording();
-        QCOMPARE(session.frames.size(), 3);
-        auto played = session.initial;
-        for (const auto &frame : session.frames)
-            frame.apply(played);
-        QCOMPARE(played.keys(), ink.keys());
+        QCOMPARE(changes.count(), 3);
+        QCOMPARE(split.keys(), ink.keys());
         for (int id : ink.keys())
-            QCOMPARE(played[id].bounds, ink[id].bounds);
+            QCOMPARE(split[id].bounds, ink[id].bounds);
     }
 
     void rulerGripsAndEdgeSnap()
@@ -284,8 +280,6 @@ private slots:
         Surface s;
         s.window.show();
         QVERIFY(QTest::qWaitForWindowExposed(&s.window));
-        Replay replay;
-        replay.setSource(&s.canvas);
         QSignalSpy changed(&s.canvas, &Canvas::edited);
         s.canvas.setTool(Canvas::Laser);
         s.stroke({40, 40}, {160, 40});
@@ -304,7 +298,6 @@ private slots:
         QVERIFY(!s.canvas.findChild<QQuickItem *>("laserTrail"));
         QVERIFY(s.canvas.sheet().strokes.isEmpty());
         QVERIFY(!s.canvas.canUndo());
-        QVERIFY(!replay.available());
         QCOMPARE(changed.size(), 0);
     }
 

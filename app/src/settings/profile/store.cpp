@@ -88,9 +88,11 @@ QString load(const QString &folder, const QString &file, Profile &profile)
         return "Cannot read settings. Restore the last saved copy or reset personal settings.";
 
     // Accept flat version 0 without a theme index and upgrade it on the next save.
-    for (auto i = entries.begin(); i != entries.end(); ++i)
-        if (valid(i.key(), i.value()))
-            profile.values[i.key()] = i.value().toVariant();
+    for (auto i = entries.begin(); i != entries.end(); ++i) {
+        const auto value = storedValue(i.key(), i.value());
+        if (valid(i.key(), value))
+            profile.values[i.key()] = value.toVariant();
+    }
     for (auto i = refs.begin(); i != refs.end(); ++i) {
         const auto colors = readTheme(themePath(folder, i.value().toString()));
         if (themeName(i.key()) && !colors.isEmpty())

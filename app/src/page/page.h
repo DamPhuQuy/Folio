@@ -19,7 +19,7 @@ struct Page {
     int reduction = 1;
     QSize documentSize() const { return background.size() * reduction; }
 
-    // Leave room for cuts without renumbering later strokes in undo and replay.
+    // Leave room for cuts without renumbering later strokes in undo history.
     static constexpr int idStride = 8;
     void spaceStrokeIds(int count)
     {

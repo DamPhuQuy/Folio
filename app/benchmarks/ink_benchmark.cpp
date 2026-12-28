@@ -1,7 +1,6 @@
 #include "documents.h"
 #include "sheet/pages/preview.h"
 #include "sheet/writingsheet.h"
-#include "playback/replay.h"
 
 #include <QEventLoop>
 #include <QGuiApplication>
@@ -523,8 +522,6 @@ struct Benchmark : QObject {
                 if (scenario == Dense && !seed)
                     continue;
                 WritingSheet canvas(window.contentItem());
-                Replay replay;
-                replay.setSource(&canvas);
                 canvas.setTransformOrigin(QQuickItem::TopLeft);
                 canvas.setScale(window.width() / canvas.implicitWidth());
                 if (!temp.isValid() || !canvas.createLibrary(QUrl::fromLocalFile(temp.path()), "Benchmark")) {
@@ -589,10 +586,6 @@ struct Benchmark : QObject {
                             return false;
                     }
                 }
-                if (!replay.available()) {
-                    qCritical("No edits captured for replay");
-                    return false;
-                }
                 if (!canvas.save()) {
                     qCritical() << canvas.error();
                     return false;
@@ -602,8 +595,6 @@ struct Benchmark : QObject {
         // Load a full A0 document before timing ink. Its paper upload is a separate cost.
         {
             WritingSheet canvas(window.contentItem());
-            Replay replay;
-            replay.setSource(&canvas);
             canvas.setTransformOrigin(QQuickItem::TopLeft);
             const auto started = Clock::now();
             const auto issue = canvas.setPaper({{"size", "a0"}, {"orientation", "portrait"},

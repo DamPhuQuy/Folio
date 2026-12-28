@@ -1,8 +1,8 @@
 #include "sheet/writingsheet.h"
 #include "library/catalog.h"
 #include "library/pages/pages.h"
+#include "page/format/png.h"
 #include "page/paper/paper.h"
-#include "page/format/codec.h"
 
 WritingSheet::WritingSheet(QQuickItem *parent) : Canvas(parent)
 {
@@ -72,7 +72,7 @@ bool WritingSheet::activate(Library::Book candidate, const QString &newTitle)
     if (keepSheet) {
         // An untouched legacy page is already represented by the blank index entry.
         changed = !sheet().strokes.isEmpty() || !sheet().paper.isEmpty() ||
-                  !sheet().raster.isEmpty() || !replayData(sheet().metadata).isEmpty();
+                  !sheet().raster.isEmpty() || sheet().metadata != Png::paperChunks({});
         for (const auto &entry : session().past)
             if (entry.before.isEmpty() && entry.page == file().pages.value(number))
                 Canvas::record(entry.edit);

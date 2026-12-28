@@ -44,7 +44,7 @@ jobs:
       - name: Install native libraries
         if: runner.os == 'Windows'
         shell: bash
-        run: vcpkg install --triplet "$TRIPLET" 'libzip[core]' giflib zlib sqlite3
+        run: vcpkg install --triplet "$TRIPLET" 'libzip[core]' zlib sqlite3
       - name: Build the desktop app
         if: runner.os == 'Windows'
         shell: bash

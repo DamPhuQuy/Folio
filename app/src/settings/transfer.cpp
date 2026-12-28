@@ -79,7 +79,7 @@ bool Settings::previewImport(const QUrl &file)
     groups.clear();
     conflicts.clear();
     const auto json = Preferences::readJson(file.toLocalFile());
-    const auto entries = json["values"].toObject();
+    auto entries = json["values"].toObject();
     const auto themes = json["themes"].toObject();
     if (!file.isLocalFile() || json.size() != 3 || json["schemaVersion"].toInt() != 1
         || !json["values"].isObject() || !json["themes"].isObject() || entries.size() > defaults().size()
@@ -88,6 +88,7 @@ bool Settings::previewImport(const QUrl &file)
 
     QStringList offered, existing, names;
     for (auto i = entries.begin(); i != entries.end(); ++i) {
+        i.value() = Preferences::storedValue(i.key(), i.value());
         const auto group = portableGroup(i.key());
         if (group.isEmpty() || !Preferences::valid(i.key(), i.value()))
             return report("Invalid or unsupported setting in the selected file.");
@@ -110,6 +111,7 @@ bool Settings::previewImport(const QUrl &file)
     if (!theme.isEmpty() && !Preferences::builtin(theme) && !themes.contains(theme))
         return report("The selected theme is missing from this file.");
     incoming = json;
+    incoming["values"] = entries;
     groups = offered;
     conflicts = existing;
     emit importChanged();
@@ -198,10 +200,11 @@ bool Settings::undoImport()
         const auto themes = next.undo["themes"].toObject();
         for (auto i = entries.begin(); i != entries.end(); ++i) {
             const auto patch = i.value().toObject();
-            if (portableGroup(i.key()).isEmpty() || !Preferences::valid(i.key(), patch["old"])
-                || patch["new"] != QJsonValue::fromVariant(next.values.value(i.key())))
+            const auto old = Preferences::storedValue(i.key(), patch["old"]);
+            if (portableGroup(i.key()).isEmpty() || !Preferences::valid(i.key(), old)
+                || Preferences::storedValue(i.key(), patch["new"]) != QJsonValue::fromVariant(next.values.value(i.key())))
                 return report("An imported setting changed. Undo would overwrite your edits.");
-            next.values[i.key()] = patch["old"].toVariant();
+            next.values[i.key()] = old.toVariant();
         }
         for (auto i = themes.begin(); i != themes.end(); ++i) {
             const auto patch = i.value().toObject();

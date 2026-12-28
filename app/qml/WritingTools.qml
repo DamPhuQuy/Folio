@@ -15,7 +15,7 @@ GridLayout {
     required property bool shortcutsEnabled
     readonly property bool canUseKeys: ink.enabled && shortcutsEnabled
     readonly property bool small: viewport < 820 || minimal
-    readonly property bool overflow: small && (minimal || viewport < 725 || show("Editing") || show("Extras"))
+    readonly property bool overflow: small && (minimal || viewport < 725 || show("Editing"))
     readonly property int target: appearance.dense ? 32 : 36
     function show(group: string): bool { return !appearance.options.hiddenGroups.includes(group) }
     function order(group: string): int { return appearance.options.toolbarOrder.indexOf(group) }
@@ -23,15 +23,12 @@ GridLayout {
     signal saveRequested()
     signal exportRequested()
     signal libraryRequested()
-    required property Replay replay
     readonly property bool compact: viewport < 1140 || appearance.dense || appearance.scale < 1
     property int lastPen: InkCanvas.Calligraphy
 
     signal guideRequested(int kind)
     signal pictureRequested()
     signal pasteRequested()
-    signal playRequested(bool saved)
-    signal removeReplayRequested()
     signal failed(string reason)
 
     Connections {
@@ -132,7 +129,7 @@ GridLayout {
         color: tools.palette.mid
     }
 
-    columns: 5
+    columns: 4
     columnSpacing: 0
     rowSpacing: 0
     Accessible.role: Accessible.ToolBar
@@ -408,32 +405,6 @@ GridLayout {
             onClicked: tools.ink.redo()
         }
     }
-    Tool {
-        objectName: "replayButton"
-        Layout.row: 0
-        Layout.column: tools.order("Extras")
-        visible: tools.show("Extras") && !tools.small
-        text: "Replay"
-        hint: "Replay this page"
-        path: "M7 4 L20 12 L7 20 Z"
-        enabled: tools.replay.available || tools.replay.hasRecording
-        down: pressed || replayMenu.visible
-        onClicked: {
-            if (tools.replay.hasRecording && (tools.replay.available || !tools.replay.hasOriginal)) replayMenu.open()
-            else tools.playRequested(tools.replay.hasOriginal)
-        }
-        FolioMenu {
-            id: replayMenu
-            y: parent.height + 5
-            x: parent.width - width
-            width: 220
-            FolioMenu.Entry { text: "Replay this session"; enabled: tools.replay.available; onTriggered: tools.playRequested(false) }
-            FolioMenu.Entry {
-                text: tools.replay.hasOriginal ? "Play saved recording" : "Remove unreadable replay…"
-                onTriggered: tools.replay.hasOriginal ? tools.playRequested(true) : tools.removeReplayRequested()
-            }
-        }
-    }
     Item {
         Layout.row: 0
         Layout.column: tools.order("Writing")
@@ -443,7 +414,7 @@ GridLayout {
     Tool {
         id: more
         Layout.row: 0
-        Layout.column: 4
+        Layout.column: 3
         objectName: "moreTools"
         visible: tools.overflow
         text: "More tools"
@@ -470,17 +441,7 @@ GridLayout {
                 text: "Insert…"
                 onTriggered: insertMenu.popup(more, 0, more.height)
             }
-            FolioMenu.Entry {
-                visible: tools.show("Extras")
-                text: "Replay"
-                enabled: tools.replay.available || tools.replay.hasRecording
-                onTriggered: {
-                    if (tools.replay.hasRecording && (tools.replay.available || !tools.replay.hasOriginal))
-                        replayMenu.popup(more, 0, more.height)
-                    else tools.playRequested(tools.replay.hasOriginal)
-                }
-            }
-            MenuSeparator { visible: tools.show("Editing") || tools.show("Extras") }
+            MenuSeparator { visible: tools.show("Editing") }
             FolioMenu.Entry {
                 visible: tools.ink.standalone
                 text: "Files and drafts"

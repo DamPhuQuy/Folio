@@ -2,7 +2,7 @@
 version: 1
 slug: "app-qml-main-qml"
 primary_target: "app/qml/Main.qml"
-related_targets: ["app/qml/WritingTools.qml","app/qml/ActionButton.qml","app/qml/DocumentBar.qml","app/qml/Explorer.qml","app/qml/LibraryBar.qml","app/qml/PageControls.qml","app/qml/InkColorButton.qml","app/qml/PageView.qml","app/qml/PagesPanel.qml","app/qml/ExportDialog.qml","app/qml/FolioDialog.qml","app/qml/FolioMenu.qml","app/qml/PaperDialog.qml","app/qml/TextDialog.qml","app/qml/ReplayDialog.qml","app/qml/OrganizeDialog.qml"]
+related_targets: ["app/qml/WritingTools.qml","app/qml/ActionButton.qml","app/qml/DocumentBar.qml","app/qml/Explorer.qml","app/qml/LibraryBar.qml","app/qml/PageControls.qml","app/qml/InkColorButton.qml","app/qml/PageView.qml","app/qml/PagesPanel.qml","app/qml/ExportDialog.qml","app/qml/FolioDialog.qml","app/qml/FolioMenu.qml","app/qml/PaperDialog.qml","app/qml/TextDialog.qml","app/qml/OrganizeDialog.qml"]
 ---
 
 # Folio desktop workspace
