@@ -243,23 +243,8 @@ void StrokeNode::sync(const Stroke &stroke, QQuickWindow *window, const QRectF &
         appendChildNode(image);
         return;
     }
-    if (!stroke.object.isEmpty()) {
-        std::vector<Vertex> mesh;
-        for (qsizetype i = 0; i < stroke.samples.size(); ++i) {
-            const auto &point = stroke.samples[i];
-            if (i) {
-                const auto &prev = stroke.samples[i - 1];
-                const auto n = Ink::normal(point.point - prev.point);
-                strip(mesh, prev, n, point, n);
-            }
-            cap(mesh, point);
-        }
-        auto *geometry = new InkGeometry(stroke.color);
-        geometry->fill(mesh);
-        appendChildNode(geometry);
-        return;
-    }
-    if (stroke.color.alpha() < 255) {
+    const bool shape = !stroke.object.isEmpty();
+    if (!shape && stroke.color.alpha() < 255) {
         if (!firstChild())
             appendChildNode(new Highlight);
         static_cast<Highlight *>(firstChild())->sync(stroke, window, pageRect, writing);
@@ -268,6 +253,7 @@ void StrokeNode::sync(const Stroke &stroke, QQuickWindow *window, const QRectF &
     const auto size = stroke.samples.size();
     auto *tail = static_cast<InkGeometry *>(lastChild());
 #ifdef __cpp_lib_inplace_vector
+    // A shape uses at most one strip and a cap per sample.
     // walkPiece emits at most a cap and two strips, or six strips without a cap.
     constexpr int maxVertices = std::max(capSides * 3 + 2 * 6, 6 * 6);
     thread_local std::inplace_vector<Vertex, (storedChunk + 1) * maxVertices> mesh;
@@ -291,6 +277,16 @@ void StrokeNode::sync(const Stroke &stroke, QQuickWindow *window, const QRectF &
         for (auto i = settled; i < end; ++i) {
             if (i == stable)
                 settledVertices = keep + int(mesh.size());
+            if (shape) {
+                const auto &point = stroke.samples[i];
+                if (i) {
+                    const auto &prev = stroke.samples[i - 1];
+                    const auto n = Ink::normal(point.point - prev.point);
+                    strip(mesh, prev, n, point, n);
+                }
+                cap(mesh, point);
+                continue;
+            }
             const bool hasCap = Ink::walkPiece(stroke.samples, i, Ink::normal, [&](Sample a, QPointF u, Sample b, QPointF v) {
                 strip(mesh, a, u, b, v);
             });

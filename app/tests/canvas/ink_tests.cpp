@@ -4,6 +4,7 @@
 
 #include <QQmlApplicationEngine>
 #include <QQmlProperty>
+#include <QSGGeometryNode>
 #include <QtTest>
 #include <atomic>
 
@@ -492,6 +493,43 @@ private slots:
             s.tablet(QEvent::TabletRelease, {112, 60}, 0);
             QVERIFY(tipColor(s.window.grabWindow()) != blank);
             s.canvas.undo();
+        }
+    }
+
+    void incrementalVerticesMatchRebuiltInkAtChunkBoundaries_data()
+    {
+        QTest::addColumn<bool>("shape");
+        QTest::newRow("pen") << false;
+        QTest::newRow("outline") << true;
+    }
+
+    void incrementalVerticesMatchRebuiltInkAtChunkBoundaries()
+    {
+        QFETCH(bool, shape);
+        const auto vertices = [](const StrokeNode &node) {
+            QByteArray bytes;
+            for (auto *child = node.firstChild(); child; child = child->nextSibling()) {
+                const auto *g = static_cast<QSGGeometryNode *>(child)->geometry();
+                bytes.append(static_cast<const char *>(g->vertexData()), g->vertexCount() * g->sizeOfVertex());
+            }
+            return bytes;
+        };
+        for (int count : {96, 97, 98, 384, 385, 386, 769}) {
+            Stroke stroke;
+            if (shape)
+                stroke.object = {{"kind", "line"}};
+            StrokeNode live, rebuilt;
+            for (int i = 0; i < count; ++i) {
+                stroke.appendExact({qreal(i), i % 2 ? 80. : 0.}, 1 + i % 5);
+                live.sync(stroke, nullptr, {}, true);
+            }
+            live.sync(stroke, nullptr, {}, false);
+            rebuilt.sync(stroke, nullptr, {}, false);
+            // Shapes have one strip per segment. Sharp pen turns can use two.
+            const auto data = vertices(live);
+            const int points = shape ? 66 * count - 6 : 72 * count - 12;
+            QCOMPARE(data.size(), points * qsizetype(sizeof(QSGGeometry::Point2D)));
+            QCOMPARE(data, vertices(rebuilt));
         }
     }
 
