@@ -10,6 +10,9 @@ FolioDialog {
     required property WritingSheet ink
     required property bool continuous
     property list<int> selection
+    property int rangeAnchor: -1
+    onSelectionChanged: if (selection.length && !selection.includes(rangeAnchor)) rangeAnchor = selection[0]
+    readonly property bool canEditSelection: !ink.readOnly && selection.length > 0
     signal modeRequested()
     signal exportRequested(list<int> selection)
     signal paperRequested()
@@ -28,14 +31,14 @@ FolioDialog {
     }
     function choose(index, modifiers) {
         const at = selection.indexOf(index)
-        if (modifiers & Qt.ShiftModifier && selection.length) {
-            const first = selection[0]
+        if (modifiers & Qt.ShiftModifier) {
+            const first = selection.length ? rangeAnchor : index
             const range = []
             for (let n = Math.min(first, index); n <= Math.max(first, index); ++n) range.push(n)
             selection = range
         } else if (modifiers & (Qt.ControlModifier | Qt.MetaModifier)) {
             if (at === -1) selection.push(index)
-            else if (selection.length > 1) selection.splice(at, 1)
+            else selection.splice(at, 1)
         } else if (ink.goTo(index)) close()
         else failed(ink.error)
     }
@@ -55,9 +58,18 @@ FolioDialog {
             Item { Layout.fillWidth: true }
             CheckBox { text: "Continuous"; checked: panel.continuous; onClicked: panel.modeRequested() }
             ActionButton {
-                enabled: !panel.ink.readOnly
-                text: "Page paper…"
-                onClicked: { panel.close(); panel.paperRequested() }
+                objectName: "selectedPagePaper"
+                enabled: panel.canEditSelection && panel.selection.length === 1
+                text: panel.selection.length === 1 ? "Paper for page " + (panel.selection[0] + 1) + "…" : "Page paper…"
+                onClicked: {
+                    const target = panel.selection[0]
+                    if (target !== panel.ink.pageIndex && !panel.ink.goTo(target)) {
+                        panel.failed(panel.ink.error)
+                        return
+                    }
+                    panel.close()
+                    panel.paperRequested()
+                }
             }
         }
         GridView {
@@ -94,12 +106,14 @@ FolioDialog {
                         Drag.source: slot
                         Drag.hotSpot: Qt.point(width / 2, height / 2)
                         PagePreview {
+                            objectName: "pageThumbnail"
                             source: panel.ink
                             index: slot.index
                             thumbnail: true
                             anchors.centerIn: parent
                             anchors.verticalCenterOffset: -10
-                            readonly property size extent: panel.ink.pageSize(slot.index)
+                            // PagePreview.index also notifies when pages change order without changing count.
+                            readonly property size extent: panel.ink.pageSize(index)
                             readonly property real factor: Math.min((tile.width - 22) / extent.width, 116 / extent.height)
                             width: extent.width * factor
                             height: extent.height * factor
@@ -126,6 +140,7 @@ FolioDialog {
                             onCanceled: { tile.Drag.cancel(); reset() }
                         }
                         CheckBox {
+                            objectName: "selectPage"
                             anchors.right: parent.right
                             checked: slot.chosen
                             Accessible.name: "Select page " + (slot.index + 1)
@@ -143,10 +158,20 @@ FolioDialog {
         }
         RowLayout {
             Label { Layout.fillWidth: true; text: panel.selection.length + " selected" }
-            ActionButton { text: "Duplicate"; enabled: !panel.ink.readOnly; onClicked: panel.operate("duplicate") }
-            ActionButton { text: "Move to…"; enabled: !panel.ink.readOnly; onClicked: destination.open() }
-            ActionButton { text: "Delete"; enabled: !panel.ink.readOnly; onClicked: panel.operate("remove") }
-            ActionButton { text: "Export…"; onClicked: { panel.close(); panel.exportRequested(panel.selection) } }
+            ActionButton { text: "Duplicate"; enabled: panel.canEditSelection; onClicked: panel.operate("duplicate") }
+            ActionButton { text: "Move to…"; enabled: panel.canEditSelection; onClicked: destination.open() }
+            ActionButton {
+                objectName: "deletePages"
+                text: "Delete"
+                enabled: panel.canEditSelection
+                onClicked: panel.operate("remove")
+            }
+            ActionButton {
+                objectName: "exportPages"
+                text: "Export…"
+                enabled: panel.selection.length > 0
+                onClicked: { panel.close(); panel.exportRequested(panel.selection) }
+            }
             ActionButton { text: "Done"; highlighted: true; onClicked: panel.close() }
         }
     }

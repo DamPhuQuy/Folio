@@ -34,15 +34,26 @@ QString Canvas::putObject(int id, Stroke stroke)
     return {};
 }
 
+QString Canvas::textIssue(const QJsonObject &style) const
+{
+    return textFitError(style, current.documentSize());
+}
+
 QString Canvas::putText(int id, QPointF point, const QJsonObject &style)
 {
     if (!editable())
         return "This document is read-only.";
-    if (writing() || (id && !current.strokes.value(id).isText()))
+    const auto old = current.strokes.constFind(id);
+    if (writing() || (id && (old == current.strokes.cend() || !old->isText())))
         return "This text is no longer available.";
-    auto entry = id ? current.strokes.value(id).object : QJsonObject{{"color", inkColor().name()}};
-    for (auto key : {"txt", "size", "bold", "italic", "underline"})
-        entry[key] = style.value(key);
+    auto entry = id ? old->object : QJsonObject{{"color", inkColor().name()}};
+    entry["txt"] = style.value("txt");
+    entry["size"] = style.value("size");
+    for (auto key : {"bold", "italic", "underline"})
+        if (!id || entry.contains(key) || style.value(key) != QJsonValue(false))
+            entry[key] = style.value(key);
+    if (id && entry == old->object && point == old->bounds.topLeft())
+        return {};
     entry["x"] = point.x() / pageScale;
     entry["y"] = point.y() / pageScale;
     Stroke text;

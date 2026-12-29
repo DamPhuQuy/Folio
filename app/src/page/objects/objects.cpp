@@ -38,8 +38,9 @@ struct TextLayout {
     QStringList lines;
     qreal step, ascent;
     QRect rect;
+    qsizetype wideLine = 0;
 
-    explicit TextLayout(const QJsonObject &entry)
+    explicit TextLayout(const QJsonObject &entry, int maxWidth = 0)
     {
         const auto size = entry["size"].toDouble();
         font.setPixelSize(qRound(size));
@@ -51,8 +52,13 @@ struct TextLayout {
         step = size * 1.25;
         ascent = metrics.ascent();
         QRectF bounds(0, 0, 1, lines.size() * step);
-        for (qsizetype i = 0; i < lines.size(); ++i)
+        for (qsizetype i = 0; i < lines.size(); ++i) {
             bounds |= metrics.boundingRect(lines.at(i)).translated(0, i * step + ascent);
+            if (maxWidth && bounds.toAlignedRect().width() > maxWidth) {
+                wideLine = i + 1;
+                break;
+            }
+        }
         rect = bounds.toAlignedRect();
     }
 
@@ -72,16 +78,35 @@ void drawTextObject(QPainter &painter, const QJsonObject &entry, QColor color)
     TextLayout(entry).draw(painter, color);
 }
 
-QImage textImage(const QJsonObject &entry, QColor color, ObjectBudget &budget)
+static bool validText(const QJsonObject &entry)
 {
     const auto text = entry["txt"].toString();
     const auto size = entry["size"].toDouble();
-    if (!qobject_cast<QGuiApplication *>(QCoreApplication::instance()) || !color.isValid() ||
+    if (!qobject_cast<QGuiApplication *>(QCoreApplication::instance()) ||
         text.isEmpty() || text.size() > 20000 || !(size >= 1 && size <= 1024))
-        return {};
+        return false;
     for (const auto key : {"bold", "italic", "underline"})
         if (entry.contains(key) && !entry[key].isBool())
-            return {};
+            return false;
+    return true;
+}
+
+QString textFitError(const QJsonObject &entry, QSize paper)
+{
+    if (!validText(entry))
+        return "Enter up to 20,000 characters at a size from 1 to 1024.";
+    const TextLayout layout(entry, paper.width());
+    if (layout.wideLine)
+        return QString("Line %1 is too wide. Press Enter to split it or reduce the size.").arg(layout.wideLine);
+    if (layout.rect.height() > paper.height())
+        return "Text is too tall for this page. Use fewer lines or reduce the size.";
+    return {};
+}
+
+QImage textImage(const QJsonObject &entry, QColor color, ObjectBudget &budget)
+{
+    if (!color.isValid() || !validText(entry))
+        return {};
     const TextLayout layout(entry);
     if (!budget.take(layout.rect.size()))
         return {};

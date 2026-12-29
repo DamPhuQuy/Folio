@@ -38,6 +38,7 @@ Flickable {
     }
 
     function zoomBy(factor, at = Qt.point(width / 2, height / 2)) {
+        ink.finishStroke()
         cancelFlick()
         const paperPoint = ink.mapFromItem(view, at)
         zoom = factor ? Math.max(0.25, Math.min(4, ink.scale * factor)) : 0
@@ -82,7 +83,13 @@ Flickable {
     function reveal(index: int) {
         if (scrolling) return
         cancelFlick()
-        contentY = Math.max(0, Math.min(contentHeight - height, stacked && layout[index] ? layout[index].top : 0))
+        const page = stacked && layout[index]
+        if (page) {
+            const left = (contentWidth - page.width) / 2
+            if (contentX + width <= left || contentX >= left + page.width)
+                contentX = (contentWidth - width) / 2
+        }
+        contentY = Math.max(0, Math.min(contentHeight - height, page ? page.top : 0))
     }
     function focusAt(y: real, pressed: bool) {
         if (!stacked || !layout.length || blocked || !ink.enabled) return

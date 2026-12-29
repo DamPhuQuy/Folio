@@ -9,6 +9,7 @@
 #include <QImageReader>
 #include <QImageWriter>
 #include <QQmlApplicationEngine>
+#include <QQuickWindow>
 #include <cstdio>
 #include <cstring>
 
@@ -48,6 +49,8 @@ int main(int argc, char **argv)
         app.setApplicationName("folio-smoke-" + QString::number(app.applicationPid()));
         QStandardPaths::setTestModeEnabled(true);
     } else {
+        // Only headless package checks may select Qt Quick's software renderer.
+        QQuickWindow::setSceneGraphBackend("rhi");
         Settings::enablePersistence();
     }
     QQmlApplicationEngine engine;

@@ -3,6 +3,7 @@
 #include "canvas/tools/laser_trail.h"
 #include "page/paper/paper.h"
 
+#include <QFontInfo>
 #include <QGuiApplication>
 #include <QQuickWindow>
 #include <QSurfaceFormat>
@@ -10,12 +11,22 @@
 
 void Canvas::configureSurface()
 {
+    QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
+#ifdef Q_OS_LINUX
+    // The 2D scene clips to axis-aligned rectangles. Avoid depth/stencil attachments for MSAA.
+    if (!qEnvironmentVariableIsSet("QSG_NO_DEPTH_BUFFER"))
+        qputenv("QSG_NO_DEPTH_BUFFER", "1");
+    if (!qEnvironmentVariableIsSet("QSG_NO_STENCIL_BUFFER"))
+        qputenv("QSG_NO_STENCIL_BUFFER", "1");
+#endif
     auto format = QSurfaceFormat::defaultFormat();
     format.setSamples(4);
     // Wayland already schedules presentation. Waiting again added a frame in the ink benchmark.
     if (QGuiApplication::platformName().startsWith("wayland"))
         format.setSwapInterval(0);
     QSurfaceFormat::setDefaultFormat(format);
+    // Resolve the default font before the first ruler label blocks scene graph sync.
+    (void)QFontInfo(QGuiApplication::font()).family();
 }
 
 Canvas::Canvas(QQuickItem *parent) : QQuickItem(parent), baseLayer(new BaseLayer(this))
@@ -57,6 +68,8 @@ void Canvas::itemChange(ItemChange change, const ItemChangeData &data)
         rebuildCursors();
         refreshLayer();
     }
+    if (change == ItemTransformHasChanged && baseLayer->tiled)
+        baseLayer->polish();
 }
 
 void Canvas::loadPage(Page page, bool storedIds, bool pressed)

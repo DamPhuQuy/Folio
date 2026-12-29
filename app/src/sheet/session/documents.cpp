@@ -118,6 +118,7 @@ void WritingSheet::rememberView()
     auto &tab = session();
     tab.number = number;
     tab.tools = toolState();
+    tab.tools["lastPen"] = lastPen();
     if (filePath().isEmpty()) {
         tab.blankPaper = sheet().paper;
         return;
@@ -176,11 +177,19 @@ bool WritingSheet::openDocument(const QString &path)
     const auto canonical = QFileInfo(path).canonicalFilePath();
     if (!canonical.endsWith(".folio", Qt::CaseInsensitive))
         return fail("Choose an existing .folio file.");
+    if (modified() && !recovery().isEmpty() && canonical == QFileInfo(recovery()).canonicalFilePath())
+        return fail(pageCount() > 1 ? "Use Save page to keep your changes before opening the recovery draft."
+                                    : "Use Save As to keep your changes before opening the recovery draft.");
     const auto identity = Document::identity(canonical);
     for (int i = 0; i < int(sessions.size()); ++i) {
         const auto &current = sessions[i]->file;
-        if (current.path == canonical || (!identity.isEmpty() && identity == current.identity))
+        if (current.path == canonical)
             return activateTab(i);
+        if (!identity.isEmpty() && identity == current.identity) {
+            if (i != activeTab && Document::identity(current.path) != identity)
+                return finishSession() && loadTab(i, canonical);
+            return activateTab(i);
+        }
     }
     if (!finishSession())
         return false;
@@ -210,18 +219,7 @@ bool WritingSheet::activateTab(int index)
         return fail("No such tab.");
     if (activeTab == index)
         return true;
-    if (!finishSession())
-        return false;
-    auto &next = *sessions[index];
-    Page page;
-    QString error;
-    if (next.deferred)
-        return loadDeferred(index, next.file.path);
-    if (next.file.path.isEmpty())
-        page = blankPage(next.blankPaper);
-    else if (!PagePreview::load(next.file, next.number, page, error))
-        return fail(error);
-    return switchTo(index, std::move(page));
+    return finishSession() && loadTab(index, sessions[index]->file.path);
 }
 
 bool WritingSheet::closeTab(int index)
@@ -249,9 +247,7 @@ bool WritingSheet::closeTab(int index)
 
 bool WritingSheet::reopenTab()
 {
-    if (closed.isEmpty())
-        return fail("No recently closed document.");
-    if (!openDocument(closed))
+    if (!canReopenTab() || !openDocument(closed))
         return false;
     closed.clear();
     return true;
@@ -273,6 +269,9 @@ bool WritingSheet::discardDraft(const QString &path)
         return fail("Cannot discard this draft. It may still be in use.");
     if (closed == path)
         closed.clear();
+    QSettings local;
+    if (local.value("lastDocument").toString() == path)
+        local.remove("lastDocument");
     emit draftsChanged();
     return true;
 }
@@ -290,24 +289,32 @@ void WritingSheet::saved()
 
 bool WritingSheet::saveAs(const QUrl &destination, bool onlyPage)
 {
+    // A failed copy must not replace the original document's save or recovery status.
+    const auto reject = [this](const QString &reason) {
+        emit saveAsFailed(reason);
+        return false;
+    };
     if (!standalone() || !destination.isLocalFile() || busy())
-        return fail("Choose a local destination.");
+        return reject("Choose a local destination.");
     auto path = destination.toLocalFile();
     if (!path.endsWith(".folio", Qt::CaseInsensitive))
         path += ".folio";
     const QFileInfo info(path);
     const auto invalid = Files::nameError(info.fileName());
     if (!invalid.isEmpty())
-        return fail(invalid);
-    if (Files::exists(info.absolutePath(), info.fileName()) || localDraft(path))
-        return fail("Choose a new name outside the managed drafts folder.");
+        return reject(invalid);
+    if (localDraft(path))
+        return reject("Choose a location outside the managed drafts folder.");
+    const auto name = QFileInfo(Files::uniquePath(info.absolutePath(), info.fileName())).fileName();
+    if (name != info.fileName())
+        return reject("A file with this name already exists. Try " + name + " instead.");
     finishStroke();
     if (inFlight)
         completeSave();
     QString error;
     QTemporaryDir stage(info.absolutePath() + "/.folio-save-XXXXXX");
     if (!stage.isValid())
-        return fail(stage.errorString());
+        return reject(stage.errorString());
     const auto staged = stage.filePath("document.folio");
     Document::File next;
     Page check;
@@ -315,20 +322,20 @@ bool WritingSheet::saveAs(const QUrl &destination, bool onlyPage)
     if (!fresh && Document::copy(file(), staged, error)) {
         if (!Document::open(next, staged, error) ||
             (changed && !Document::save(next, number, sheet(), error)))
-            return fail(error);
+            return reject(error);
     } else if (fresh || pageCount() == 1) {
         if (!Document::create(next, staged, sheet(), error))
-            return fail(error);
+            return reject(error);
     } else {
-        return fail(error + " The other pages are unavailable. You can save this page separately.");
+        return reject(error + " The other pages are unavailable. You can save this page separately.");
     }
     const int index = onlyPage ? 0 : number;
     if (!Document::load(next, index, check, error))
-        return fail(error);
+        return reject(error);
     if (Files::exists(info.absolutePath(), info.fileName()) || !QFile::rename(staged, path))
-        return fail("Cannot publish this copy. Choose an unused name in a writable folder.");
+        return reject("Cannot publish this copy. Choose an unused name in a writable folder.");
     if (!Document::open(next, path, error))
-        return fail(error);
+        return reject(error);
     auto &tab = session();
     const bool removeDraft = !onlyPage && draft() && !readOnly() && !filePath().isEmpty();
     const auto previous = filePath();

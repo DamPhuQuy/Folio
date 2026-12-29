@@ -4,8 +4,10 @@
 
 #include <QQmlApplicationEngine>
 #include <QQmlProperty>
+#include <QQuickItemGrabResult>
 #include <QSGGeometryNode>
 #include <QtTest>
+#include <algorithm>
 #include <atomic>
 
 class CanvasTests : public QObject {
@@ -28,6 +30,7 @@ private slots:
     void initTestCase()
     {
         Canvas::configureSurface();
+        QCOMPARE(QQuickWindow::graphicsApi(), QSGRendererInterface::OpenGL);
     }
 
     void adaptiveDisplayLeavesOriginalContentIntact()
@@ -149,6 +152,37 @@ private slots:
         QCOMPARE(sample(), QColor(Qt::green));
     }
 
+    void indexedPaperKeepsMarginsAndCenter()
+    {
+        Surface s;
+        QVERIFY(showForCapture(s.window));
+        Page page;
+        // At half scale this also exercises the reduced paper preview.
+        page.background = QImage(800, 128, QImage::Format_Indexed8);
+        page.background.setColorTable({qRgb(255, 255, 255), qRgb(0, 0, 255), qRgb(255, 0, 0)});
+        page.background.fill(0);
+        for (int y = 0; y < 128; ++y) {
+            auto *line = page.background.scanLine(y);
+            if (y >= 48 && y < 64)
+                std::fill_n(line, 800, 1);
+            std::fill_n(line + 112, 8, 2);
+            std::fill_n(line + 680, 8, 2);
+        }
+        s.canvas.setTransformOrigin(QQuickItem::TopLeft);
+        s.canvas.setScale(0.5 / (pageScale * s.canvas.pixelDensity().width()));
+        s.canvas.loadPage(page);
+        const auto ruled = s.window.grabWindow();
+        for (int x = 0; x < 400; ++x) {
+            const bool margin = (x >= 56 && x < 60) || (x >= 340 && x < 344);
+            QCOMPARE(ruled.pixelColor(x, 27), QColor(margin ? Qt::red : Qt::blue));
+        }
+        // An indexed image may also have details between the margins.
+        for (int y = 0; y < 128; ++y)
+            std::fill_n(page.background.scanLine(y) + 380, 8, 2);
+        s.canvas.loadPage(page);
+        QCOMPARE(s.window.grabWindow().pixelColor(192, 27), QColor(Qt::red));
+    }
+
     void paperDetailFollowsZoom()
     {
         Surface s;
@@ -198,6 +232,19 @@ private slots:
         QCOMPARE(pixels, QPointF(pixels.toPoint()));
         if (window->rendererInterface()->graphicsApi() == QSGRendererInterface::Software)
             QSKIP("GPU ink comparison needs a graphics backend");
+        // Resolve MSAA before reading pixels. OpenGL grabWindow() can miss subpixel strokes.
+        const auto capture = [window]() -> QImage {
+            const auto grab = window->contentItem()->grabToImage();
+            if (!grab || !QSignalSpy(grab.get(), &QQuickItemGrabResult::ready).wait())
+                return {};
+            return grab->image();
+        };
+        // Wayland can resize the window while the first capture is pending.
+        QImage paper;
+        QVERIFY(QTest::qWaitFor([&] {
+            paper = capture();
+            return paper.deviceIndependentSize().toSize() == window->size();
+        }));
         const auto point = [ink](int x, int y) { return ink->mapToScene({qreal(x), qreal(y)}).toPoint(); };
         for (int x = 50; x < 350; x += 20) {
             QTest::mousePress(window, Qt::LeftButton, {}, point(x, 150));
@@ -207,24 +254,120 @@ private slots:
         for (int i = 15; i < 127; ++i)
             dot();
         QCOMPARE(ink->sheet().strokes.size(), 127);
-        const auto before = window->grabWindow();
+        const auto before = capture();
+        QCOMPARE(before.size(), paper.size());
         dot();
         QCOMPARE(ink->sheet().strokes.size(), 128);
         bool cached = false;
         for (auto *item : ink->childItems())
             cached |= QQmlProperty::read(item, "layer.enabled").toBool();
         QVERIFY(cached);
-        const auto after = window->grabWindow();
+        const auto after = capture();
+        QCOMPARE(after.size(), before.size());
         const auto row = point(40, 100) * before.devicePixelRatio();
         const int end = qRound(point(360, 100).x() * before.devicePixelRatio());
         int inkAmount = 0, difference = 0;
         for (int x = row.x(); x < end; ++x) {
             const auto red = qRed(before.pixel(x, row.y()));
-            inkAmount += 255 - red;
+            inkAmount += qRed(paper.pixel(x, row.y())) - red;
             difference += std::abs(red - qRed(after.pixel(x, row.y())));
         }
         QVERIFY(inkAmount > 0);
         QVERIFY(difference < inkAmount * 0.05);
+    }
+
+    void tiledInkSurvivesScrollCutAndZoom()
+    {
+        Surface s;
+        s.window.setColor(Qt::green);
+        QVERIFY(showForCapture(s.window));
+        if (s.window.rendererInterface()->graphicsApi() == QSGRendererInterface::Software)
+            QSKIP("GPU ink comparison needs a graphics backend");
+
+        // A Flickable scrolls an ancestor while the canvas stays in place.
+        auto *content = new QQuickItem(s.window.contentItem());
+        s.canvas.setParentItem(content);
+        s.canvas.setTransformOrigin(QQuickItem::TopLeft);
+        s.canvas.setSize({800, 800});
+        const auto density = s.canvas.pixelDensity().width();
+        s.canvas.setScale(4 / density);
+        Page page;
+        page.background = QImage(625, 625, QImage::Format_RGB32);
+        page.background.fill(Qt::white);
+        page.reduction = 4;
+        for (int id = 1; id < 128; ++id)
+            page.strokes[id].appendExact({20, 20}, 2);
+        // The translucent stroke crosses four tiles at physical pixel (2048, 2048).
+        auto &line = page.strokes[128];
+        line.color = QColor(0, 0, 255, 128);
+        line.appendExact({440, 512}, 4);
+        line.appendExact({584, 512}, 4);
+        s.canvas.loadPage(std::move(page));
+        const QPointF center(200, 200);
+        const auto scroll = [&] { content->setPosition(center - QPointF(512, 512) * s.canvas.scale()); };
+        const auto check = [&](bool cut) {
+            const auto image = s.window.grabWindow();
+            QVERIFY(!image.isNull());
+            const QPoint p(image.width() / 2, image.height() / 2);
+            QCOMPARE(image.pixelColor(p + QPoint(0, 80)), QColor(Qt::white));
+            // A gap would read 255 and a double blend would read 63.
+            for (int y = -2; y <= 2; ++y) {
+                for (int x = -100; x <= 100; ++x) {
+                    if (cut && std::abs(x) > 2 && std::abs(x) < 80)
+                        continue;
+                    const int red = qRed(image.pixel(p + QPoint(x, y)));
+                    QVERIFY(std::abs(red - (cut && std::abs(x) <= 2 ? 255 : 127)) <= 2);
+                }
+            }
+        };
+        const QPoint away = (center * density).toPoint() + QPoint(90, 0);
+        QCOMPARE(s.window.grabWindow().pixelColor(away), QColor(Qt::white));
+        const auto layers = [&] {
+            int count = 0;
+            for (auto *item : s.canvas.findChildren<QQuickItem *>())
+                count += QQmlProperty::read(item, "layer.enabled").toBool();
+            return count;
+        };
+        if (density <= 2) {
+            QCOMPARE(layers(), 1);
+            content->setPosition(center - QPointF(512, 128) * s.canvas.scale());
+            QCOMPARE(s.window.grabWindow().pixelColor(away), QColor(Qt::white));
+            QCOMPARE(layers(), 0);
+        }
+        scroll();
+        check(false);
+        QCOMPARE(layers(), 4);
+        s.canvas.setTool(Canvas::Eraser);
+        s.canvas.setSegmentEraser(true);
+        s.stroke(center, center);
+        QCOMPARE(s.canvas.sheet().strokes.size(), 129);
+        check(true);
+        content->setPosition({});
+        QCOMPARE(s.window.grabWindow().pixelColor(away), QColor(Qt::white));
+        s.canvas.undo();
+        scroll();
+        check(false);
+        for (int scale : {2, 4}) {
+            s.canvas.setScale(scale / density);
+            scroll();
+            check(false);
+        }
+
+        // The preview must leave the upper tiles as the selection moves down.
+        s.canvas.setTool(Canvas::Select);
+        s.stroke(center, center);
+        const auto target = center + QPointF(0, 80 / density);
+        s.tablet(QEvent::TabletPress, center, 0.5);
+        s.tablet(QEvent::TabletMove, target, 0.5);
+        const auto preview = s.window.grabWindow();
+        QCOMPARE(preview.pixelColor((center * density).toPoint()), QColor(Qt::white));
+        QVERIFY(std::abs(preview.pixelColor((target * density).toPoint()).red() - 127) <= 2);
+        s.tablet(QEvent::TabletRelease, target, 0);
+        QVERIFY(!s.window.grabWindow().isNull());
+        QCOMPARE(layers(), 2);
+        s.canvas.undo();
+        check(false);
+        QCOMPARE(layers(), 4);
     }
 
     void leavingDensePageKeepsNewContactIsolated()
@@ -352,6 +495,54 @@ private slots:
         QCOMPARE(pixel(90, 300), QColor(Qt::blue));
         s.canvas.loadPage({});
         QCOMPARE(pixel(90, 300), QColor(Qt::white));
+    }
+
+    void cuttingCachedInkPreservesOverlapOrder()
+    {
+        Surface s;
+        QVERIFY(showForCapture(s.window));
+        if (s.window.rendererInterface()->graphicsApi() == QSGRendererInterface::Software)
+            QSKIP("GPU ink comparison needs a graphics backend");
+        Page page;
+        page.background = QImage(1024, 1024, QImage::Format_RGB32);
+        page.background.fill(Qt::white);
+        for (int id = 1; id <= 128; ++id) {
+            if (id != 64 && id != 65)
+                page.strokes[id].appendExact({20, 200}, 2);
+        }
+        auto &line = page.strokes[64];
+        line.color = Qt::blue;
+        line.appendExact({30, 100}, 4);
+        line.appendExact({240, 100}, 4);
+        auto &dot = page.strokes[65];
+        dot.color = Qt::red;
+        dot.appendExact({190, 100}, 8);
+        s.canvas.loadPage(page);
+        s.canvas.setTool(Canvas::Pen);
+        s.canvas.setInkColor(Qt::green);
+        s.canvas.setWidthMm(2);
+        for (int i = 0; i < 64; ++i)
+            s.stroke({260, 100}, {310, 100});
+        const auto check = [&](QColor center) {
+            const auto image = s.window.grabWindow();
+            const auto pixel = [&](int x) {
+                return image.pixelColor((QPointF(x, 100) * image.devicePixelRatio()).toPoint());
+            };
+            QCOMPARE(pixel(100), center);
+            QCOMPARE(pixel(145), QColor(Qt::blue));
+            QCOMPARE(pixel(190), QColor(Qt::red));
+            QCOMPARE(pixel(285), QColor(Qt::green));
+        };
+        check(Qt::blue);
+        s.canvas.setTool(Canvas::Eraser);
+        s.canvas.setSegmentEraser(true);
+        s.stroke({100, 60}, {100, 140});
+        QCOMPARE(s.canvas.sheet().strokes.size(), 193);
+        check(Qt::white);
+        QTest::qWait(260); // Allow the pending batch to join the cached layer.
+        check(Qt::white);
+        s.canvas.undo();
+        check(Qt::blue);
     }
 
     void highlightSkipsUntouchedTiles()

@@ -68,6 +68,7 @@ public:
     Q_INVOKABLE bool reload();
     Q_INVOKABLE bool activateTab(int index);
     Q_INVOKABLE bool closeTab(int index);
+    Q_INVOKABLE bool canReopenTab() const { return !closed.isEmpty(); }
     Q_INVOKABLE bool reopenTab();
     Q_INVOKABLE bool discardDraft(const QString &path);
     Q_INVOKABLE bool prepareFileOperation(const QString &path);
@@ -116,7 +117,8 @@ public:
 
 signals:
     void documentChanged();
-    void missingTab(int index, const QString &path);
+    void missingTab(int index, const QString &path, const QString &reason);
+    void saveAsFailed(const QString &reason);
     void fileSaved(const QString &path);
     void fileOpened(const QString &path);
     void draftsChanged();
@@ -146,7 +148,7 @@ private:
     void rememberView();
     bool switchTo(int index, Page page);
     void rememberLast();
-    bool loadDeferred(int index, const QString &path);
+    bool loadTab(int index, const QString &path);
     QString sessionFile;
     std::unique_ptr<QLockFile> sessionLock;
     QJsonObject defaultPaper;

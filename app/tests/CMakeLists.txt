@@ -28,6 +28,8 @@ folio_test(sharing export folio_sharing)
 folio_test(sharing exporter inkplugin ink folio_sharing Qt6::Widgets)
 
 folio_test(canvas ink inkplugin ink)
+# Exercise the application's API choice even when the desktop requests a different one.
+set_property(TEST ink APPEND PROPERTY ENVIRONMENT "QSG_RHI_BACKEND=vulkan")
 folio_test(canvas input ink)
 folio_test(canvas editing ink)
 folio_test(sheet sheet ink folio_sharing)
@@ -37,6 +39,7 @@ folio_test(qml ui inkplugin ink)
 find_package(Qt6Pdf QUIET)
 if(TARGET Qt6::Pdf)
     target_link_libraries(export-tests PRIVATE Qt6::Pdf)
+    target_link_libraries(ui-tests PRIVATE Qt6::Pdf)
 endif()
 
 add_test(NAME dependencies COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_SOURCE_DIR}/dependencies.cmake")

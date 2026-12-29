@@ -31,6 +31,7 @@ ActionButton {
     }
     Timer {
         id: hide
+        objectName: "focusHideTimer"
         interval: 3000
         onTriggered: {
             if (handle.writing || handle.sidebarOpen || handle.Overlay.overlay.visible) restart()

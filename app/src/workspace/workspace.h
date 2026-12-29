@@ -64,6 +64,7 @@ signals:
     void entriesChanged();
     void statusChanged();
     void moved(const QString &oldPath, const QString &newPath);
+    void copied(const QString &path, bool directory);
     void unavailable(const QString &path);
     void trashed(const QString &path);
     void failed(const QString &reason);

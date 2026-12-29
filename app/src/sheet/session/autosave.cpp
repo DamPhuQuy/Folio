@@ -91,7 +91,9 @@ void WritingSheet::startSave()
                 Document::create(rescue.file, draftPath("Recovery " + QFileInfo(file.path).completeBaseName().left(30)
                                                        + " p" + QString::number(index + 1)), page, reason)) {
                 result.recovery = std::move(rescue.file);
-                error += " Unsaved original. This page is in Drafts. Retry, reload or use Save As.";
+                error = file.pages.size() > 1
+                    ? "Original unsaved. Use Save page to keep this page before switching tabs. " + error
+                    : "Original unsaved. Use Save As to keep this document before switching tabs. " + error;
             } else {
                 error += " Unsaved. Latest edits are only in memory. " + reason;
             }

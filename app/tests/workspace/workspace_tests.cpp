@@ -8,10 +8,12 @@
 #include "page/format/codec.h"
 #include "page/paper/paper.h"
 #include "page/format/png.h"
+#include "sheet/pages/preview.h"
 
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QQuickItem>
+#include <QScopeGuard>
 #include <QtTest>
 
 class WorkspaceTests : public QObject {
@@ -357,6 +359,61 @@ private slots:
         QTRY_VERIFY(!settingsDialog);
     }
 
+    void quickFindAndReadOnlyRecovery()
+    {
+        QTemporaryDir tmp;
+        QQmlApplicationEngine engine;
+        engine.loadFromModule("Folio", "Main");
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0));
+        QVERIFY(window && QTest::qWaitForWindowActive(window));
+        auto *workspace = window->findChild<Workspace *>("workspace");
+        auto *search = window->findChild<QQuickItem *>("explorerSearch");
+        auto *explorer = window->findChild<QObject *>("explorer");
+        auto *dialog = window->findChild<QObject *>("draftPreview");
+        auto *ink = window->findChild<WritingSheet *>("ink");
+        QVERIFY(workspace && search && explorer && dialog && ink);
+        const auto root = QFileInfo(tmp.path()).canonicalFilePath();
+        workspace->pin(QUrl::fromLocalFile(root));
+        const auto old = workspace->create(root, "QuickFind1", false);
+        const auto match = workspace->create(root, "QuickFind2", false);
+        QVERIFY(!old.isEmpty() && !match.isEmpty());
+        QTest::keyClick(window, Qt::Key_B, Qt::ControlModifier);
+        QTRY_VERIFY(search->hasActiveFocus());
+        QVERIFY(search->setProperty("text", "QuickFind"));
+        QTest::keyClick(window, Qt::Key_1);
+        QTRY_COMPARE(workspace->entries().value(0).toMap()["path"].toString(), old);
+        QSignalSpy opened(ink, &WritingSheet::fileOpened);
+        QTest::keyClick(window, Qt::Key_Backspace);
+        QTest::keyClick(window, Qt::Key_2);
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_COMPARE(ink->filePath(), match);
+        QCOMPARE(opened.size(), 1);
+        workspace->unpin(root);
+
+        QVERIFY(ink->putText(0, {55, 42}, {{"txt", "Unsaved"}, {"size", 32}}).isEmpty());
+        const auto offline = tmp.filePath("offline");
+        QVERIFY(QFile::rename(match, offline));
+        QVERIFY(!ink->save());
+        const auto recovery = ink->recovery();
+        QVERIFY(QFileInfo::exists(recovery));
+        const auto cleanup = qScopeGuard([&] { QFile::remove(recovery); });
+        QVERIFY(QFile::rename(offline, match));
+        const auto decoded = PagePreview::decodedCount();
+        QVERIFY(QMetaObject::invokeMethod(explorer, "choose", Q_ARG(QVariant, recovery)));
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        QVERIFY(!dialog->property("deleting").toBool());
+        auto *preview = dialog->findChild<PagePreview *>();
+        QVERIFY(preview && preview->isVisible());
+        QCOMPARE(preview->property("draftPath").toString(), recovery);
+        QCOMPARE(preview->property("index").toInt(), 0);
+        QTRY_VERIFY(PagePreview::decodedCount() > decoded);
+        QCOMPARE(ink->filePath(), match);
+        QCOMPARE(opened.size(), 1);
+        QVERIFY(ink->modified() && ink->canUndo());
+        QVERIFY(QMetaObject::invokeMethod(dialog, "reject"));
+        QVERIFY(ink->save());
+    }
+
     void stopSearchKeepsCurrentFileWatch()
     {
         QTemporaryDir tmp;
@@ -394,8 +451,15 @@ private slots:
         const auto path = workspace.create(folder, "Đề", false);
         QVERIFY(!path.isEmpty());
         QVERIFY(!workspace.nameError(folder, "đề", false).isEmpty());
+        QSignalSpy copied(&workspace, &Workspace::copied);
         workspace.duplicate(path);
+        QCOMPARE(copied.size(), 1);
+        QCOMPARE(copied.takeFirst(), QVariantList({folder + "/Đề (1).folio", false}));
         QVERIFY(QFileInfo::exists(folder + "/Đề (1).folio"));
+        workspace.duplicate(folder);
+        QCOMPARE(copied.size(), 1);
+        QCOMPARE(copied.takeFirst(), QVariantList({folder + " (1)", true}));
+        QVERIFY(QFileInfo::exists(folder + " (1)/Đề.folio"));
         workspace.recordOpen(path);
         workspace.browse("việt/");
         QTRY_COMPARE(workspace.entries().size(), 2);

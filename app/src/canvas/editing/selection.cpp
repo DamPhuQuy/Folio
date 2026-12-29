@@ -51,7 +51,7 @@ void Canvas::dragSelection(QPointF point)
         drag = point - anchor;
         drag.setX(std::clamp(drag.x(), std::min(0., -box.left()), std::max(0., width() - box.right())));
         drag.setY(std::clamp(drag.y(), std::min(0., -box.top()), std::max(0., height() - box.bottom())));
-        baseLayer->update();
+        baseLayer->refreshInk();
         update();
     } else if (!lasso.isEmpty()) {
         if ((point - lasso.constLast()).manhattanLength() * scale() < 2)

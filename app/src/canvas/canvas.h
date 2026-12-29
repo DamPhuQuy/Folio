@@ -56,7 +56,9 @@ public:
     void setLassoMode(bool enabled);
     Q_INVOKABLE void applyTools(const QVariantMap &values);
     Q_INVOKABLE QVariantMap toolState() const;
+    Q_INVOKABLE int lastPen() const { return previousPen; }
     Q_INVOKABLE void clearTrial();
+    Q_INVOKABLE void finishStroke();
     int tool() const { return selected; }
     void setTool(int tool);
     int guide() const;
@@ -71,6 +73,7 @@ public:
     bool hasSelection() const { return !selection.isEmpty(); }
     Q_INVOKABLE QString setPaper(const QJsonObject &paper, const QUrl &image);
     Q_INVOKABLE QVariantMap paperSettings() const { return current.paper.toVariantMap(); }
+    Q_INVOKABLE QString textIssue(const QJsonObject &style) const;
     Q_INVOKABLE QString putText(int id, QPointF point, const QJsonObject &style);
     Q_INVOKABLE QString insertPicture(const QUrl &file, QPointF center);
     Q_INVOKABLE QString resizeSelection(qreal factor);
@@ -105,7 +108,6 @@ signals:
     void pageLoaded(bool storedIds);
 
 protected:
-    void finishStroke();
     Presets presets;
     virtual bool editable() const { return true; }
     virtual bool hasStrokeHistory(int) const { return false; }
@@ -125,6 +127,7 @@ private:
     static constexpr int idStride = Page::idStride;
 
     class BaseLayer;
+    class InkTile;
     BaseLayer *baseLayer;
     Stencil *stencil = nullptr;
     LaserTrail *laser = nullptr;
@@ -133,7 +136,7 @@ private:
     void scheduleCache();
     void refreshPaper();
     void invalidate(int id);
-    QSGNode *syncPage(QSGNode *old, bool behind);
+    QSGNode *syncPage(QSGNode *old, bool behind, InkTile *tile = nullptr);
 
     enum Input { None, Mouse, Tablet };
 
@@ -160,6 +163,7 @@ private:
     Tool preset() const { return selected > Select ? Pen : selected; }
 
     Tool selected = Calligraphy;
+    Tool previousPen = Calligraphy;
     QSet<int> selection, rebuild;
     bool lassoMode = false;
     QPolygonF lasso;

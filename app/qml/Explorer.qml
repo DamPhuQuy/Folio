@@ -36,6 +36,7 @@ Item {
 
     function dismiss() {
         delay.stop()
+        find.openFirst = false
         shown = false
         selected = []
         workspace.stopBrowsing()
@@ -53,11 +54,16 @@ Item {
     function toggle() { if (shown) dismiss(); else show(false) }
     function search() { show(false) }
     function reviewDrafts() { show(true) }
+    function previewRecovery() { draftPreview.show(ink.recovery, "") }
     function settings() { settingsRequested() }
     function recover() { source.archive = false; source.open() }
     function convert() { library.open() }
     function importNote() { source.archive = true; source.open() }
     function choose(path) {
+        if (path && path === ink.recovery) {
+            previewRecovery()
+            return
+        }
         if (!pinned) dismiss()
         openRequested(path)
     }
@@ -164,12 +170,16 @@ Item {
                     path: "M7 7 L17 17 M7 17 L17 7"
                     onClicked: root.show(false)
                 }
+                property bool openFirst: false
+                onActiveFocusChanged: if (!activeFocus) openFirst = false
+                onTextChanged: openFirst = false
                 onTextEdited: delay.restart()
                 Keys.onDownPressed: files.forceActiveFocus()
                 onAccepted: {
-                    if (!text.trim() || delay.running) return
-                    const first = files.model[0]
-                    if (first && first.path) root.choose(first.path)
+                    if (!text.trim()) return
+                    delay.stop()
+                    openFirst = true
+                    root.workspace.browse(text)
                 }
                 Timer { id: delay; interval: 120; onTriggered: root.workspace.browse(find.text) }
             }
@@ -425,7 +435,11 @@ Item {
             text: root.target.draft ? "Discard draft…" : "Move to trash…"
             palette.windowText: root.palette.brightText
             onTriggered: {
-                confirm.message = root.target.draft ? "Discard this saved draft?" : root.workspace.confirmTrash(root.target.path)
+                if (root.target.draft) {
+                    draftPreview.show(root.target.path, root.target.title)
+                    return
+                }
+                confirm.message = root.workspace.confirmTrash(root.target.path)
                 if (confirm.message) confirm.open()
                 else root.workspace.failed("The selection is unavailable or cannot be inspected.")
             }
@@ -473,16 +487,76 @@ Item {
         }
     }
     FolioDialog {
+        id: draftPreview
+        objectName: "draftPreview"
+        parent: Overlay.overlay
+        property string path
+        property string draftTitle
+        readonly property bool deleting: !!draftTitle
+        title: deleting ? "Discard draft?" : "Saved recovery page"
+        width: 460
+        height: Math.min(540, parent.height - 24)
+        function show(file, name) {
+            path = file
+            draftTitle = name
+            problem.text = ""
+            open()
+        }
+        contentItem: ColumnLayout {
+            Label {
+                Layout.fillWidth: true
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                text: draftPreview.deleting
+                      ? draftPreview.draftTitle + "\nAll pages will be permanently deleted."
+                        + (problem.text ? "" : "\nPreview of the first saved page")
+                      : root.ink.pageCount > 1
+                        ? "Your original stays open. Use Save page to keep this page before switching documents."
+                        : "Your original stays open. Use Save As to save a new copy before switching documents."
+            }
+            PagePreview {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                visible: !problem.text
+                draftPath: draftPreview.visible ? draftPreview.path : ""
+                index: 0
+                thumbnail: draftPreview.deleting
+                onPreviewFailed: reason => problem.text = reason
+            }
+            Label {
+                id: problem
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                visible: !!text
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: palette.brightText
+            }
+            RowLayout {
+                Item { Layout.fillWidth: true }
+                ActionButton {
+                    text: draftPreview.deleting ? "Cancel" : "Close"
+                    onClicked: draftPreview.reject()
+                }
+                ActionButton {
+                    visible: draftPreview.deleting
+                    text: "Delete permanently"
+                    palette.buttonText: root.palette.brightText
+                    onClicked: { draftPreview.close(); root.discardRequested(draftPreview.path) }
+                }
+            }
+        }
+    }
+    FolioDialog {
         id: confirm
         parent: Overlay.overlay
         property string message
         width: 430
-        title: root.target.draft ? "Discard draft" : "Move to trash"
+        title: "Move to trash"
         standardButtons: Dialog.Ok | Dialog.Cancel
         contentItem: Label { text: confirm.message; textFormat: Text.PlainText; wrapMode: Text.Wrap }
         onAccepted: {
-            if (root.target.draft) root.discardRequested(root.target.path)
-            else if (root.prepare(root.target.path)) root.workspace.trash(root.target.path, message)
+            if (root.prepare(root.target.path)) root.workspace.trash(root.target.path, message)
         }
     }
     Files.FolderDialog {
@@ -521,7 +595,20 @@ Item {
     }
     Connections {
         target: root.workspace
+        function onEntriesChanged() {
+            if (!find.openFirst) return
+            find.openFirst = false
+            const first = root.workspace.entries[0]
+            if (first?.path) root.choose(first.path)
+        }
+        function onCopied(path, directory) {
+            summary.title = directory ? "Folder copied" : "Document copied"
+            summary.paths = directory ? [] : [path]
+            reportText.text = path
+            summary.open()
+        }
         function onConverted(report, folder, paths) {
+            summary.title = "Conversion report"
             summary.paths = paths
             summary.folder = folder
             reportText.text = report
@@ -533,9 +620,8 @@ Item {
         parent: Overlay.overlay
         property list<string> paths
         property string folder
-        title: "Conversion report"
         width: 590
-        height: Math.min(420, root.height)
+        height: Math.min(420, parent.height - 24)
         standardButtons: Dialog.Close
         contentItem: ColumnLayout {
             ScrollView {

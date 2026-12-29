@@ -133,7 +133,8 @@ public:
         const auto bounds = previousTip | added.controlPointRect() | tip.controlPointRect();
         previousTip = tip.controlPointRect();
         const auto area = bounds.adjusted(-1, -1, 1, 1).intersected(page).toAlignedRect();
-        constexpr int side = 256;
+        // Replay a short stored highlight once. Keep large and live strokes in small patches.
+        const int side = rebuild && qint64(area.width()) * area.height() <= 128 * 1024 ? 1024 : 256;
         for (int y = area.top() / side * side; y <= area.bottom(); y += side) {
             for (int x = area.left() / side * side; x <= area.right(); x += side) {
                 const auto patch = area.intersected(QRect(x, y, side, side));

@@ -153,6 +153,59 @@ private slots:
         QCOMPARE(reopened.filePath(), QFileInfo(moved.toLocalFile()).canonicalFilePath());
     }
 
+    void reopeningRenamedTabKeepsHistoryAndChecksIdentity()
+    {
+        WritingSheet ink;
+        const auto first = path("before-rename"), next = path("after-rename"), other = path("other-tab");
+        QVERIFY(ink.saveAs(first));
+        QVERIFY(text(ink, "Original").isEmpty());
+        QVERIFY(ink.newDocument());
+        QVERIFY(ink.saveAs(other));
+        QVERIFY(QFile::rename(first.toLocalFile(), next.toLocalFile()));
+        QSignalSpy missing(&ink, &WritingSheet::missingTab);
+        QVERIFY(!ink.activateTab(0));
+        QCOMPARE(missing.size(), 1);
+        QCOMPARE(missing.first().at(1).toString(), first.toLocalFile());
+        QVERIFY(!ink.locateTab(0, other));
+        QVERIFY(ink.error().isEmpty());
+        QCOMPARE(ink.filePath(), other.toLocalFile());
+        QVERIFY(ink.openUrl(next));
+        QCOMPARE(ink.tabs().size(), 2);
+        QCOMPARE(ink.tabIndex(), 0);
+        QCOMPARE(ink.filePath(), QFileInfo(next.toLocalFile()).canonicalFilePath());
+        QVERIFY(ink.canUndo());
+        ink.undo();
+        QVERIFY(ink.sheet().strokes.isEmpty());
+        QVERIFY(ink.save());
+        QVERIFY(ink.activateTab(1));
+        QVERIFY(QFile::rename(next.toLocalFile(), first.toLocalFile()));
+        QVERIFY(ink.locateTab(0, first));
+        QVERIFY(ink.canRedo());
+    }
+
+    void discardedLastDraftDoesNotReopen()
+    {
+        const auto session = temp.filePath("discard-session.json");
+        {
+            WritingSheet ink;
+            QVERIFY(ink.beginSession(session, "blank", nullptr));
+            QVERIFY(text(ink, "Draft").isEmpty());
+            QVERIFY(ink.save());
+            const auto draft = ink.filePath();
+            QCOMPARE(QSettings().value("lastDocument").toString(), draft);
+            QVERIFY(!ink.canReopenTab());
+            QVERIFY(!ink.reopenTab());
+            QVERIFY(ink.error().isEmpty());
+            QVERIFY(ink.canUndo());
+            QVERIFY(ink.discardDraft(draft));
+            QVERIFY(!ink.canReopenTab());
+            QVERIFY(ink.storeSession(nullptr));
+        }
+        WritingSheet reopened;
+        QVERIFY(reopened.beginSession(session, "continue", nullptr));
+        QVERIFY(reopened.draft() && reopened.filePath().isEmpty() && reopened.error().isEmpty());
+    }
+
     void firstStrokeRecoveryAndSaveAs()
     {
         bool pendingAfterCreate = false;
@@ -176,7 +229,14 @@ private slots:
         QVERIFY(QFileInfo::exists(draft));
         QVERIFY2(ink.saveAs(path("Bài học")), qPrintable(ink.error()));
         QVERIFY(!ink.draft() && !QFileInfo::exists(draft));
+        QSignalSpy rejected(&ink, &WritingSheet::saveAsFailed);
         QVERIFY(!ink.saveAs(path("BÀI HỌC")));
+        QCOMPARE(rejected.size(), 1);
+        QVERIFY(rejected.first().first().toString().contains("BÀI HỌC (1).folio"));
+        QVERIFY(!ink.saveAs(path("Bài học")));
+        QCOMPARE(rejected.size(), 2);
+        QVERIFY(rejected.last().first().toString().contains("Bài học (1).folio"));
+        QVERIFY(ink.error().isEmpty() && ink.canUndo());
         QVERIFY(ink.saveAs(path("Copy")));
         QVERIFY(text(ink, "Tách riêng").isEmpty());
         QVERIFY(ink.save());
@@ -235,6 +295,10 @@ private slots:
         QVERIFY(!ink.save());
         QVERIFY(ink.modified() && !QFileInfo::exists(ink.filePath()));
         QVERIFY(ink.drafts().contains(ink.recovery()));
+        QVERIFY(!ink.openDocument(ink.recovery()));
+        QVERIFY(ink.error().contains("Save As"));
+        QVERIFY(ink.modified());
+        QCOMPARE(ink.sheet().strokes.size(), 1);
         QVERIFY(QFile::rename(offline, ink.filePath()));
         QVERIFY2(ink.save(), qPrintable(ink.error()));
         QVERIFY(!ink.modified());
@@ -261,12 +325,16 @@ private slots:
         QVERIFY(!ink.save());
         const auto first = ink.recovery();
         QVERIFY(!first.isEmpty());
+        QVERIFY(!ink.openDocument(first));
+        QVERIFY(ink.error().contains("Save page"));
         WritingSheet rescue;
         QVERIFY(rescue.openDocument(first));
         QVERIFY(text(ink, "Sau khi mất ổ").isEmpty());
         QVERIFY(!ink.save());
         QVERIFY(ink.recovery() != first);
+        const auto warning = ink.error();
         QVERIFY(!ink.saveAs(path("missing pages")));
+        QCOMPARE(ink.error(), warning);
         QVERIFY(!QFileInfo::exists(path("missing pages").toLocalFile()));
         QVERIFY(ink.modified());
         QVERIFY(ink.saveAs(path("page only"), true));

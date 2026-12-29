@@ -30,8 +30,10 @@ Exporter::Exporter(QQuickItem *parent) : QQuickPaintedItem(parent)
         QStringList details = report.errors;
         for (const auto &path : report.skipped)
             details.append("Skipped — " + path);
-        details += report.written;
-        emit finished(summary, details, !job.sources.isEmpty());
+        QList<QUrl> written;
+        for (const auto &path : report.written)
+            written.append(QUrl::fromLocalFile(path));
+        emit finished(summary, details + report.written, written, !job.sources.isEmpty());
     });
 }
 
@@ -105,6 +107,7 @@ QString Exporter::prepare(WritingSheet *ink, const QList<int> &selection, const 
     if (!ink || active)
         return {};
     clear();
+    previewSheet = ink;
     current = paths.isEmpty();
     selected = selection;
     if (current) {
@@ -127,7 +130,7 @@ QString Exporter::prepare(WritingSheet *ink, const QList<int> &selection, const 
 }
 
 QVariantMap Exporter::plan(int scope, const QString &range, const QString &format, const QString &name,
-                           bool merge, bool background, bool pattern)
+                           bool merge, bool background, bool pattern, const QUrl &keepBothIn)
 {
     if (active || sources.isEmpty())
         return {{"error", "No Folio documents found."}};
@@ -151,10 +154,7 @@ QVariantMap Exporter::plan(int scope, const QString &range, const QString &forma
             return {{"error", QString("Choose pages between 1 and %1.").arg(count)}};
     }
     if (merge || sources.size() == 1) {
-        auto error = Files::nameError(name);
-        if (error.isEmpty())
-            error = Files::nameError(name + '.' + format);
-        if (!error.isEmpty())
+        if (const auto error = Files::nameError(name); !error.isEmpty())
             return {{"error", error}};
         if (merge)
             job.mergedName = name;
@@ -164,15 +164,31 @@ QVariantMap Exporter::plan(int scope, const QString &range, const QString &forma
     job.numbered = (format == "png" || format == "jpg")
                    && (sources.size() > 1 || job.sources.first().pages.size() > 1);
     QStringList files;
+    QHash<QString, QSet<QString>> taken;
+    const auto folder = keepBothIn.toLocalFile();
+    bool renamed = false;
     const auto targets = job.targets();
     for (const auto &output : targets) {
-        files.append(output.name);
+        const auto prefix = output.name.left(output.name.lastIndexOf('/') + 1);
+        const auto filename = output.name.sliced(prefix.size());
+        if (const auto error = Files::nameError(filename); !error.isEmpty()) {
+            pages.clear();
+            return {{"error", error}};
+        }
+        auto planned = filename;
+        if (!folder.isEmpty()) {
+            if (!taken.contains(prefix))
+                taken.insert(prefix, Files::taken(QDir(folder).filePath(prefix)));
+            planned = Files::reserveName(taken[prefix], filename);
+            renamed |= planned != filename;
+        }
+        files.append(prefix + planned);
         pages += output.pages;
     }
     QStringList order;
     for (const auto &source : std::as_const(sources))
         order.append(source.file.path);
-    return {{"pages", pages.size()}, {"files", files}, {"order", order}};
+    return {{"pages", pages.size()}, {"files", files}, {"order", order}, {"renamed", renamed}};
 }
 
 QString Exporter::preview(int index)
@@ -182,7 +198,7 @@ QString Exporter::preview(int index)
         return {};
     }
     const auto [number, page] = pages.at(index);
-    const auto &source = job.sources.at(number);
+    auto source = job.sources.at(number);
     const auto caption = source.folder + source.name + QString(" • Page %1").arg(page + 1);
     // prepare() fixes the sources for the dialog. Renaming only changes the caption and targets.
     const PreviewKey key{number, page, job.paper.background, job.paper.pattern};
@@ -194,6 +210,21 @@ QString Exporter::preview(int index)
     requested = key;
     previewStop = {};
     const auto stop = previewStop.get_token();
+    // A local autosave can advance the revision between opening Export and turning a page.
+    if (previewSheet && source.current >= 0 && page != source.current) {
+        const auto &saved = previewSheet->file();
+        if (source.file.identity == saved.identity && source.file.id == saved.id &&
+            source.file.path == saved.path && source.file.pages == saved.pages)
+            source.file = saved;
+        if (previewSheet->saving()) {
+            connect(previewSheet, &WritingSheet::statusChanged, this, [this, stop, index] {
+                if (stop.stop_requested()) return;
+                requested = {};
+                preview(index);
+            }, Qt::SingleShotConnection);
+            return caption;
+        }
+    }
     static QThreadPool pool;
     pool.setMaxThreadCount(1);
     pool.setThreadPriority(QThread::LowPriority);

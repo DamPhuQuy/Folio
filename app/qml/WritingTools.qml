@@ -13,6 +13,7 @@ GridLayout {
     required property bool minimal
     required property bool sidebarOpen
     required property bool shortcutsEnabled
+    required property Menu documentMenu
     readonly property bool canUseKeys: ink.enabled && shortcutsEnabled
     readonly property bool small: viewport < 820 || minimal
     readonly property bool overflow: small && (minimal || viewport < 725 || show("Editing"))
@@ -24,21 +25,11 @@ GridLayout {
     signal exportRequested()
     signal libraryRequested()
     readonly property bool compact: viewport < 1140 || appearance.dense || appearance.scale < 1
-    property int lastPen: InkCanvas.Calligraphy
 
     signal guideRequested(int kind)
     signal pictureRequested()
     signal pasteRequested()
     signal failed(string reason)
-
-    Connections {
-        target: tools.ink
-        function onToolChanged() {
-            const tool = tools.ink.tool
-            if (tool === InkCanvas.Pen || tool === InkCanvas.Calligraphy || tool === InkCanvas.Highlighter)
-                tools.lastPen = tool
-        }
-    }
 
     function resizeSelection(factor) {
         const issue = tools.ink.resizeSelection(factor)
@@ -59,14 +50,14 @@ GridLayout {
         sequence: "E"
         autoRepeat: false
         enabled: tools.canUseKeys && !penSize.pressed
-        onActivated: tools.ink.tool = tools.ink.tool === InkCanvas.Eraser ? tools.lastPen : InkCanvas.Eraser
+        onActivated: tools.ink.tool = tools.ink.tool === InkCanvas.Eraser ? tools.ink.lastPen() : InkCanvas.Eraser
     }
     Shortcut { sequence: "H"; enabled: tools.canUseKeys; onActivated: tools.ink.tool = InkCanvas.Highlighter }
     Shortcut {
         sequence: "P"
         autoRepeat: false
         enabled: tools.canUseKeys
-        onActivated: tools.ink.tool = tools.ink.tool === InkCanvas.Laser ? tools.lastPen : InkCanvas.Laser
+        onActivated: tools.ink.tool = tools.ink.tool === InkCanvas.Laser ? tools.ink.lastPen() : InkCanvas.Laser
     }
     Shortcut { sequence: "S"; enabled: tools.canUseKeys; onActivated: tools.ink.tool = InkCanvas.Select }
     Shortcut { sequence: "T"; enabled: tools.canUseKeys; onActivated: tools.ink.tool = InkCanvas.Text }
@@ -85,7 +76,7 @@ GridLayout {
         onActivated: {
             if (tools.ink.guide !== InkCanvas.NoGuide) tools.ink.setGuide(InkCanvas.NoGuide, Qt.point(0, 0))
             else if (tools.ink.hasSelection) tools.ink.clearSelection()
-            else tools.ink.tool = tools.lastPen
+            else tools.ink.tool = tools.ink.lastPen()
         }
     }
 
@@ -343,7 +334,7 @@ GridLayout {
                 y: parent.height + 5
                 width: 232
                 function choose(kind: int) {
-                    tools.ink.tool = tools.lastPen
+                    tools.ink.tool = tools.ink.lastPen()
                     tools.guideRequested(kind)
                 }
                 FolioMenu.Entry { objectName: "showRuler"; text: "Ruler"; onTriggered: guides.choose(InkCanvas.Ruler) }
@@ -442,6 +433,14 @@ GridLayout {
                 onTriggered: insertMenu.popup(more, 0, more.height)
             }
             MenuSeparator { visible: tools.show("Editing") }
+            FolioMenu.Entry {
+                objectName: "overflowDocument"
+                visible: !!tools.documentMenu
+                enabled: !!tools.documentMenu
+                height: tools.documentMenu ? implicitHeight : 0
+                text: "Document…"
+                onTriggered: tools.documentMenu.popup(more, more.width - tools.documentMenu.width, more.height)
+            }
             FolioMenu.Entry {
                 visible: tools.ink.standalone
                 text: "Files and drafts"

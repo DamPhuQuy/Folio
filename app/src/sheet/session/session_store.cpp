@@ -14,6 +14,7 @@ namespace {
 QVariantMap toolFields(const QVariantMap &model, const QVariantMap &defaults)
 {
     auto result = defaults;
+    result["lastPen"] = int(Canvas::Calligraphy);
     for (auto [key, value] : result.asKeyValueRange())
         if (model.contains(key))
             value = model.value(key);
@@ -61,40 +62,54 @@ void WritingSheet::rememberLast()
         QSettings().setValue("lastDocument", filePath());
 }
 
-bool WritingSheet::loadDeferred(int index, const QString &path)
+bool WritingSheet::loadTab(int index, const QString &path)
 {
     auto &tab = *sessions[index];
-    Document::File file;
+    if (tab.file.path.isEmpty())
+        return switchTo(index, blankPage(tab.blankPaper));
+    const auto unavailable = [&](const QString &issue) {
+        emit missingTab(index, tab.file.path, issue);
+        return false;
+    };
+    auto file = tab.file;
     QString reason;
-    const auto resolved = QFileInfo(path).canonicalFilePath();
-    if (resolved.isEmpty() || !resolved.endsWith(".folio", Qt::CaseInsensitive)) {
-        emit missingTab(index, path);
-        return fail("Locate or close the missing tab — " + QFileInfo(path).fileName());
+    int pageNumber = tab.number;
+    if (tab.deferred || path != tab.file.path) {
+        const auto resolved = QFileInfo(path).canonicalFilePath();
+        if (!resolved.endsWith(".folio", Qt::CaseInsensitive))
+            return unavailable("Choose an existing .folio file.");
+        file.path = resolved;
+        if (tab.deferred) {
+            if (!Document::open(file, resolved, reason))
+                return unavailable(reason);
+            for (const auto &other : sessions)
+                if (other.get() != &tab && (other->file.path == resolved || other->file.identity == file.identity))
+                    return unavailable("This document is already open.");
+            if (!tab.file.id.isEmpty() && tab.file.id != file.id)
+                return unavailable("This file was replaced. Open it separately to inspect the new document.");
+            pageNumber = qMax(0, int(file.pages.indexOf(tab.deferredPage)));
+        }
     }
-    if (!Document::open(file, resolved, reason))
-        return fail(reason);
-    for (const auto &other : sessions)
-        if (other.get() != &tab && (other->file.path == resolved || other->file.identity == file.identity))
-            return fail("This document is already open.");
-    if (!tab.file.id.isEmpty() && tab.file.id != file.id)
-        return fail("This file was replaced. Open it separately to inspect the new document.");
-    const auto pageNumber = qMax(0, int(file.pages.indexOf(tab.deferredPage)));
+    // For a live tab, check the original identity and revision before retaining its undo history.
     Page page;
     if (!PagePreview::load(file, pageNumber, page, reason))
-        return fail(reason);
-    tab.file = std::move(file);
-    tab.number = pageNumber;
-    tab.deferred = false;
-    tab.draft = QFileInfo(resolved).absolutePath() ==
-        QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/Drafts";
-    takeLock(tab);
+        return unavailable(reason);
+    if (tab.deferred || tab.file.path != file.path) {
+        tab.file = std::move(file);
+        tab.number = pageNumber;
+        tab.draft = QFileInfo(tab.file.path).absolutePath() ==
+            QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/Drafts";
+        if (tab.deferred)
+            takeLock(tab);
+        tab.deferred = false;
+    }
     return switchTo(index, std::move(page));
 }
 
 bool WritingSheet::locateTab(int index, const QUrl &url)
 {
-    return url.isLocalFile() && index >= 0 && index < int(sessions.size()) && sessions[index]->deferred &&
-        finishSession() && loadDeferred(index, url.toLocalFile());
+    return url.isLocalFile() && index >= 0 && index < int(sessions.size()) && index != activeTab &&
+        finishSession() && loadTab(index, url.toLocalFile());
 }
 
 bool WritingSheet::beginSession(const QString &path, const QString &startup, QObject *window)
@@ -174,7 +189,7 @@ bool WritingSheet::beginSession(const QString &path, const QString &startup, QOb
     if (!chosen)
         chosen = 1;
     const auto name = sessions[chosen]->file.path;
-    if (!open(name, [&] { return loadDeferred(chosen, name); })) {
+    if (!open(name, [&] { return loadTab(chosen, name); })) {
         emit documentChanged();
         return false;
     }

@@ -2,6 +2,7 @@
 
 #include "sharing/output/batch.h"
 #include <QFutureWatcher>
+#include <QPointer>
 #include <QQuickPaintedItem>
 #include <atomic>
 #include <stop_token>
@@ -29,7 +30,7 @@ public:
     Q_INVOKABLE QString localPath(const QUrl &url) const { return url.toLocalFile(); }
     Q_INVOKABLE QString prepare(WritingSheet *ink, const QList<int> &selection, const QStringList &paths);
     Q_INVOKABLE QVariantMap plan(int scope, const QString &range, const QString &format, const QString &name,
-                                 bool merge, bool background, bool pattern);
+                                 bool merge, bool background, bool pattern, const QUrl &keepBothIn = {});
     Q_INVOKABLE QString preview(int index);
     Q_INVOKABLE QString start(WritingSheet *ink, const QUrl &destination, int collision);
     Q_INVOKABLE void retry();
@@ -40,7 +41,7 @@ signals:
     void documentsChosen(const QStringList &paths);
     void statusChanged();
     void previewReady(const QString &error);
-    void finished(const QString &summary, const QStringList &details, bool retry);
+    void finished(const QString &summary, const QStringList &details, const QList<QUrl> &written, bool retry);
 
 private:
     void launch(WritingSheet *ink = nullptr);
@@ -51,6 +52,7 @@ private:
         bool operator==(const PreviewKey &) const = default;
     } requested;
     std::stop_source previewStop{std::nostopstate};
+    QPointer<WritingSheet> previewSheet;
     QList<Output::Source> sources;
     QList<int> selected;
     QList<Output::Target::Part> pages;

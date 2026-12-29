@@ -5,6 +5,13 @@
 class Canvas::BaseLayer : public QQuickItem {
 public:
     explicit BaseLayer(Canvas *canvas);
+    void updatePolish() override;
+    void refreshInk()
+    {
+        if (tiled)
+            polish();
+        update();
+    }
 
     QSGNode *updatePaintNode(QSGNode *old, UpdatePaintNodeData *) override
     {
@@ -20,6 +27,9 @@ public:
 
     QTimer cacheTimer;
     QPointer<BaseLayer> retiring;
+    QHash<QPoint, InkTile *> tiles;
+    bool tiled = false;
+    bool firstTileContact = false;
     int lastInkId = 0;
     int paperWidth = 0;
     bool replaced = false;

@@ -8,6 +8,7 @@ class PagePreview : public QQuickPaintedItem {
     Q_OBJECT
     QML_ELEMENT
     Q_PROPERTY(WritingSheet *source MEMBER source NOTIFY requestChanged)
+    Q_PROPERTY(QString draftPath MEMBER draftPath NOTIFY requestChanged)
     Q_PROPERTY(int index MEMBER index NOTIFY requestChanged)
     Q_PROPERTY(bool thumbnail MEMBER thumbnail NOTIFY requestChanged)
 public:
@@ -23,10 +24,12 @@ public:
     void paint(QPainter *painter) override;
 signals:
     void requestChanged();
+    void previewFailed(const QString &reason);
 private:
     void request();
     QMetaObject::Connection changed, paletteChanged;
     QPointer<WritingSheet> source;
+    QString draftPath;
     int index = -1;
     bool thumbnail = false;
     QImage image;

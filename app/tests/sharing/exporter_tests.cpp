@@ -58,6 +58,19 @@ private slots:
         QVERIFY(dialog->setProperty("folder", QUrl::fromLocalFile(tmp.path())));
         auto *button = window->findChild<QQuickItem *>("confirmExport");
         QVERIFY(button && button->isEnabled());
+        auto *scope = window->findChild<QQuickItem *>("exportScope");
+        auto *range = window->findChild<QQuickItem *>("exportRange");
+        auto *issue = window->findChild<QQuickItem *>("exportIssue");
+        QVERIFY(scope && range && issue);
+        QVERIFY(scope->setProperty("currentIndex", 2));
+        QVERIFY(range->setProperty("text", "1,4"));
+        QVERIFY(QMetaObject::invokeMethod(range, "textEdited"));
+        QTRY_VERIFY(issue->isVisible() && issue->height() > 0 && !button->isEnabled());
+        QVERIFY(issue->property("text").toString().contains("between 1 and 1"));
+        QTRY_VERIFY(QRectF(0, 0, 750, 480).contains(issue->mapRectToScene(issue->boundingRect())));
+        QVERIFY(range->setProperty("text", "1"));
+        QVERIFY(QMetaObject::invokeMethod(range, "textEdited"));
+        QTRY_VERIFY(!issue->isVisible() && button->isEnabled());
         const auto rect = button->mapRectToScene(button->boundingRect());
         QVERIFY(QRectF(0, 0, 750, 480).contains(rect));
         QSignalSpy completed(exporter, &Exporter::finished);
@@ -66,6 +79,8 @@ private slots:
         QVERIFY(!ink->busy());
         QVERIFY(ink->filePath().isEmpty());
         QVERIFY(QFileInfo::exists(tmp.filePath("Untitled.pdf")));
+        const auto written = dialog->property("written").value<QList<QUrl>>();
+        QCOMPARE(written, QList{QUrl::fromLocalFile(tmp.filePath("Untitled.pdf"))});
         QCOMPARE(exporter->defaults().value("destination").toUrl(), QUrl::fromLocalFile(tmp.path()));
         Document::File file;
         QString error;
@@ -195,6 +210,80 @@ private slots:
         QCOMPARE(QImage(tmp.filePath("Writing/Writing-001.png")).pixelColor(58, 58), page.strokes[1].color);
         QVERIFY(!QFileInfo::exists(tmp.filePath("Writing/Writing-002.png")));
         QVERIFY(QFileInfo::exists(tmp.filePath("Writing/Writing-003.png")));
+    }
+
+    void plannedNamesMatchPublishedFiles()
+    {
+        QTemporaryDir output;
+        QVERIFY(output.isValid());
+        const auto folder = QUrl::fromLocalFile(output.path());
+        WritingSheet sheet;
+        Document::File file;
+        QString error;
+        const auto page = blankPage({{"size", "a8"}});
+        QVERIFY(Document::create(file, output.filePath("Notes.folio"), page, error));
+        QVERIFY(Document::insert(file, 1, page, error));
+        QVERIFY(Document::insert(file, 2, page, error));
+        QVERIFY(sheet.openDocument(file.path));
+        Exporter exporter;
+        exporter.prepare(&sheet, {0, 2}, {});
+        const auto plan = [&](const QString &name) {
+            return exporter.plan(2, {}, "png", name, false, true, true, folder);
+        };
+        QVERIFY(plan(QString(248, 'A'))["error"].toString().contains("1 UTF-8 byte"));
+        QVERIFY(!exporter.start(&sheet, folder, Output::KeepBoth).isEmpty());
+        QCOMPARE(plan(QString(247, 'A'))["pages"].toInt(), 2);
+        QVERIFY(QDir(output.path()).mkdir("Notes"));
+        QFile original(output.filePath("Notes/Notes-001.png"));
+        QVERIFY(original.open(QIODevice::WriteOnly));
+        QCOMPARE(original.write("old"), 3);
+        original.close();
+        const auto result = plan("Notes");
+        const QStringList names{"Notes/Notes-001 (1).png", "Notes/Notes-003.png"};
+        QVERIFY(result["renamed"].toBool());
+        QCOMPARE(result["files"].toStringList(), names);
+        QSignalSpy done(&exporter, &Exporter::finished);
+        QCOMPARE(exporter.start(&sheet, folder, Output::KeepBoth), QString());
+        QTRY_COMPARE(done.size(), 1);
+        const auto written = done.first().at(2).value<QList<QUrl>>();
+        QCOMPARE(written.size(), 2);
+        for (int i = 0; i < names.size(); ++i) {
+            QCOMPARE(written[i].toLocalFile(), output.filePath(names[i]));
+            QVERIFY(!QImage(written[i].toLocalFile()).isNull());
+        }
+        QVERIFY(original.open(QIODevice::ReadOnly));
+        QCOMPARE(original.readAll(), "old");
+    }
+
+    void previewAfterLocalAndExternalSaves()
+    {
+        Document::File file;
+        const auto blank = blankPage({{"size", "a8"}});
+        QString error;
+        QVERIFY(Document::create(file, tmp.filePath("Preview.folio"), blank, error));
+        QVERIFY(Document::insert(file, 1, blank, error));
+        QVERIFY(Document::insert(file, 2, blank, error));
+        WritingSheet sheet;
+        QVERIFY(sheet.openDocument(file.path));
+        QVERIFY(sheet.putText(0, {20, 20}, {{"txt", "Edit"}, {"size", 20}}).isEmpty());
+        Exporter exporter;
+        exporter.prepare(&sheet, {}, {});
+        exporter.plan(1, {}, "pdf", "Preview", false, true, true);
+        QSignalSpy ready(&exporter, &Exporter::previewReady);
+        connect(&sheet, &WritingSheet::statusChanged, &exporter, [&] {
+            if (sheet.saving()) exporter.preview(1);
+        });
+        QTRY_VERIFY(sheet.file().revision > file.revision);
+        QTRY_COMPARE(ready.size(), 1);
+        QCOMPARE(ready.first().first().toString(), QString());
+        exporter.preview(2);
+        QTRY_COMPARE(ready.size(), 2);
+        QCOMPARE(ready.last().first().toString(), QString());
+        auto external = sheet.file();
+        QVERIFY(Document::save(external, 1, blank, error));
+        exporter.preview(1);
+        QTRY_COMPARE(ready.size(), 3);
+        QVERIFY(!ready.last().first().toString().isEmpty());
     }
 
     void confirmDuringAutosave()

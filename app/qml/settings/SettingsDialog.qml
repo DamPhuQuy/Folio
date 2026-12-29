@@ -41,6 +41,8 @@ FolioDialog {
     }
     function showTrial() { selectSection("Writing") }
     function fieldFor(key: string): Item {
+        if (key === "toolbarOrder" && themeTools.item)
+            return (themeTools.item as ThemeTools).toolbarGroups
         for (let i = 0; i < rows.count; ++i) {
             const field = rows.itemAt(i)
             if (field && field.key === key) return field
@@ -68,6 +70,9 @@ FolioDialog {
         selectSection(field.section)
         highlightKey = field.key
         Qt.callLater(() => {
+            // A section change creates new rows before the layout has positioned them.
+            contentItem.ensurePolished()
+            contents.ensurePolished()
             const row = fieldFor(highlightKey)
             if (row) {
                 reveal(row)
@@ -117,7 +122,7 @@ FolioDialog {
                     else event.accepted = false
                 }
             }
-            CheckBox { id: changed; text: "Changed only"; Accessible.name: text }
+            CheckBox { id: changed; objectName: "settingsChangedOnly"; text: "Changed only"; Accessible.name: text }
             FolioMenu.Choice {
                 visible: dialog.narrow
                 Layout.preferredWidth: 198
@@ -179,6 +184,7 @@ FolioDialog {
                         {key:"toolbarOrder", section:"Appearance", label:"Toolbar groups", keywords:"nhom cong cu"}
                     ])
                     return source.filter(f => (!changed.checked ||
+                        (f.key === "toolbarOrder" && catalog.effective.hiddenGroups.length > 0) ||
                         JSON.stringify(catalog.effective[f.key]) !== JSON.stringify(dialog.settings.defaults[f.key])) &&
                         dialog.normalized([f.label, f.section, f.keywords, f.filter || "", f.labels || ""].join(" ")).includes(query))
                 }
@@ -285,12 +291,14 @@ FolioDialog {
                         onClicked: { dialog.ink.applyDefaults(dialog.values); dialog.status("Defaults applied to open tabs") }
                     }
                     Loader {
+                        id: themeTools
                         active: dialog.section === "Appearance"
                         visible: active
                         Layout.fillWidth: true
                         sourceComponent: ThemeTools {
                             settings: dialog.settings
                             appearance: appearanceColors
+                            highlightGroups: dialog.highlightKey === "toolbarOrder"
                             onSuccess: text => dialog.status(text)
                             onExportTheme: name => { output.theme = name; output.open() }
                             onConfirmDelete: name => dialog.confirm("Delete theme", name)

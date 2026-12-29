@@ -39,6 +39,7 @@ ApplicationWindow {
     readonly property string displayedLayout: previewLayout || sessionLayout
     readonly property bool sessionSidebar: sidebar.shown && sidebar.pinned
     readonly property bool focusMode: displayedLayout === "Focus"
+    onActiveFocusItemChanged: if (window.focusMode && window.header.activeFocus) handle.interact()
     readonly property bool minimal: displayedLayout !== "Standard"
     readonly property real available: width / Math.max(1, look.scale)
     readonly property bool compact: available < 1000 || look.dense || look.scale < 1
@@ -153,6 +154,7 @@ ApplicationWindow {
     Connections {
         target: view.sheet
         function onToolsEdited() {
+            handle.interact()
             if (!profile.safeMode && look.options.rememberLastUsed)
                 profile.setValue("lastTools", view.sheet.toolState())
         }
@@ -189,13 +191,14 @@ ApplicationWindow {
         }
     }
 
-    header: Rectangle {
+    header: FocusScope {
         visible: !window.focusMode || handle.expanded
+        onVisibleChanged: if (!visible && activeFocus) handle.forceActiveFocus(Qt.TabFocusReason)
         // Reuse the toolbar while only the ink changes.
         layer.enabled: visible && GraphicsInfo.api !== GraphicsInfo.Software && width * Screen.devicePixelRatio <= 4096
         layer.samples: 4
         height: visible ? Math.round((look.dense ? 46 : 52) * look.scale) : 0
-        color: look.toolbar
+        Rectangle { anchors.fill: parent; color: look.toolbar }
         palette.window: look.toolbar
         palette.windowText: look.textOn(look.toolbar)
         palette.buttonText: look.textOn(look.toolbar)
@@ -228,6 +231,7 @@ ApplicationWindow {
                     window.closingAfterSave = false
                 }
                 onCanceled: window.closingAfterSave = false
+                onNotice: reason => settingsLayer.report(reason)
                 onPaperRequested: paperDialog.choose()
                 onFailed: reason => failure.show(reason)
             }
@@ -247,6 +251,7 @@ ApplicationWindow {
             }
             WritingTools {
                 Layout.leftMargin: Math.max(0, (window.available - 1180) / 2)
+                documentMenu: view.sheet.standalone && !documents.visible ? documents.actions : null
                 shortcutsEnabled: !sidebar.editing && !sidebar.blockingInput
                 sidebarOpen: sidebar.shown
                 appearance: look
@@ -403,7 +408,11 @@ ApplicationWindow {
                     enabled: !view.sheet.modified || !!view.sheet.recovery
                     onClicked: documents.check(view.sheet.reload())
                 }
-                ActionButton { visible: !!view.sheet.recovery; text: "Drafts"; onClicked: sidebar.reviewDrafts() }
+                ActionButton {
+                    visible: !!view.sheet.recovery
+                    text: "View recovery"
+                    onClicked: sidebar.previewRecovery()
+                }
             }
         }
     }
@@ -448,6 +457,7 @@ ApplicationWindow {
     FocusControls {
         id: handle
         visible: window.focusMode
+        onVisibleChanged: if (!visible && activeFocus) view.sheet.forceActiveFocus()
         position: look.options.focusPosition
         writing: visible && view.sheet.writing
         sidebarOpen: sidebar.shown

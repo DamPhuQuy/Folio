@@ -2,6 +2,9 @@
 
 Folio stores notes locally. The same C++ application handles handwriting,
 library management, paper templates and export on Linux and Windows.
+Folio and its ink benchmark use OpenGL on both platforms. Setting
+`QSG_RHI_BACKEND` does not change the graphics API. Headless tests and
+package smoke checks can still use Qt Quick's software renderer.
 
 ## Build and run
 
@@ -49,7 +52,8 @@ read the new files. They will only show the edits in the original library.
 
 - Write on the blank sheet. After the first edit, Folio requests a local
   recovery draft. Use **Files and drafts** to return to it. Closing a tab
-  or canceling the save dialog keeps the draft.
+  or canceling the save dialog keeps the draft. **Discard draft…** previews
+  the first saved page and shows the last edit time before deleting all pages.
 - Choose **Save** to name a draft and place it in an existing folder.
   **Save As…** changes the active file after verifying the copy. Pick a new
   name. Two documents may have the same name in different folders.
@@ -58,7 +62,8 @@ read the new files. They will only show the edits in the original library.
 - A second window opens the same document read-only. If the original is
   replaced or disappears, keep the window open. Check the status above
   the page, reconnect the drive and retry or save a copy. A recovery
-  draft holds the affected page. It cannot reconstruct other pages on
+  draft holds the affected page. **View recovery** previews that saved
+  page while your unsaved document stays open. It cannot reconstruct other pages on
   a disconnected drive. Use **Save page…** to keep that one page in a
   new document. Reload keeps a saved recovery draft.
 - After a crash, open the original with Folio in the same folder as its
@@ -68,19 +73,23 @@ read the new files. They will only show the edits in the original library.
 
 Use `Ctrl+B` to browse files, pin folders and open drafts. Pinning the
 sidebar reserves space beside the page. Unpinning a folder leaves its
-contents on disk. Use `Ctrl+K` to search by name or path. Clear the search
+contents on disk. Use `Ctrl+K` to search by name or path. Press `Enter` to
+open the first match as soon as the results arrive. Clear the search
 with the × in the field or close the sidebar with `Esc`.
 
 Open any document with `Ctrl+O` or pass its path to the executable. A
 folder's **New Document** creates a file there. `Ctrl+N` always starts a
 draft. Use `Ctrl+Tab` or `Ctrl+Shift+Tab` to switch, `Ctrl+W` to close
-and `Ctrl+Shift+T` to reopen the last closed file.
+and `Ctrl+Shift+T` to reopen the last closed file. If a tab's file was
+renamed outside Folio, use **Locate…** or open the renamed file with `Ctrl+O`.
 
 ### Organize pages
 
 Scroll vertically or click the page counter and turn off **Continuous**.
-Use the checkboxes in the page grid to select multiple pages. Drag to
-reorder. Undo applies to edits and page operations across the document.
+Use the checkboxes in the page grid to select or deselect pages.
+Shift-click a thumbnail to extend the range from the first selection.
+Select one page to change its paper. Check the page number on the button.
+Drag to reorder. Undo applies to edits and page operations across the document.
 Moving every page leaves a blank source page. Undoing a transfer restores
 the source and leaves the verified copy at the destination to protect later
 edits there. If a selection would exhaust undo memory, move fewer pages
@@ -167,7 +176,9 @@ cannot be opened.
 
 - Choose **Insert → Text** (`T`) and tap the page. Enter plain text, choose a
   size in document pixels and apply bold, italic or underline. Tap existing
-  text with the same tool to edit it. Add line breaks for long lines.
+  text with the same tool to edit it. If a line is too wide, press Enter
+  to split it. Clicking outside keeps the dialog open. Use **Cancel** or
+  `Esc` to discard the edit.
 - Choose **Line** (`L`), **Arrow**, **Rectangle** (`R`) or **Ellipse** (`O`).
   Drag to draw, or tap for a default size. Use the tool menu to switch
   shapes. Shapes share the Pen color and width. New text uses the Pen color.
@@ -213,8 +224,11 @@ then check the scope, paper, file names and destination in the preview.
 Use a range such as `1–5, 8, 12–15` or select pages in the grid first.
 Export a folder from its context menu. Keep both files on a collision,
 skip the item or explicitly replace it. Cancel leaves completed files in
-place. A merged PDF needs every input. Check the summary before retrying.
+place. **Keep both** previews the available names. In **Results**, use
+**Open** next to a file to open the version just exported. A merged PDF
+needs every input. Check the summary before retrying.
 
+If the document title is hidden, use **More tools → Document…**.
 **Copy page as picture** puts a rendered page on the clipboard.
 **Share editable copy…** rebuilds every page from current objects and
 leaves out deleted items and old page metadata. Recipients can still move
@@ -263,7 +277,8 @@ data that reveals deleted writing, text or pictures. Keep those copies private.
   Moving, resizing or deleting a group takes one undo step per action.
 - Use **−** and **+** below and above the zoom percentage, or hold `Ctrl`
   and scroll over the page. Click the percentage or press `Ctrl+0`
-  to reset. Scrollbars let you reach the edges of a magnified page.
+  to reset. Zooming finishes a pen or eraser stroke at its last point.
+  Scrollbars let you reach the edges of a magnified page.
 - Undo with `Ctrl+Z` and redo with `Ctrl+Y` or `Ctrl+Shift+Z`.
 
 For a stylus check, write “Tiếng Việt” in small letters along one rule. Check
@@ -281,6 +296,7 @@ zero pressure should leave the line where the last contact ended.
 ctest --test-dir out/app -C Release --output-on-failure
 ./out/app/ink-tests
 ./out/app/ink-benchmark
+./out/app/ink-benchmark --stress
 ./out/app/ink-benchmark --resume-ui
 ```
 
@@ -308,21 +324,40 @@ time to rendering, preparation of the render pass, recording and submission.
 Prefer an active desktop session. Qt's offscreen OpenGL backend can defer
 work across frames, so record its results separately.
 
-The default benchmark uses a temporary native library with autosave enabled.
-It measures a long highlighter stroke alongside the pen and resume checks. It sends
-synthetic stylus contacts at a nominal 200 Hz. It sends a
-separate release after the last contact and checks that the app accepts it.
-It pairs each contact with the first frame that synchronises after it and measures up to
-Qt's `frameSwapped` signal. This includes application and rendering time.
-The measurement ends when Qt submits the frame showing the filtered stroke.
-It does not measure how far the ink trails the latest contact.
-Digitiser latency, driver delivery, compositor presentation and panel scanout
-are outside this measurement. The largest gap between submitted ink updates
-includes the wait for the first frame of each run and excludes planned pauses.
+The default benchmark uses a temporary library with autosave enabled.
+`--stress` isolates three cases on a page seeded with 1,000 strokes of
+200 samples each. It writes one long stroke, 40 short strokes, then 10 more
+short strokes immediately after cutting a cached stroke. The last case
+measures writing after the cut. The cut itself is outside that interval.
 
-At 60 Hz each run must have a 99th percentile at or below 33.3 ms and no
-update gap above 50 ms. The executable returns failure if a limit is missed,
-an input is rejected or a frame fails to arrive.
+Synthetic contacts have fixed deadlines 5 ms apart (200 Hz). A late callback
+sends overdue samples with their scheduled timestamps and keeps the remaining
+deadlines intact. The benchmark checks that the app accepts every contact
+and the separate release. It pairs each contact with the first frame that
+synchronises after it. The `frames` column counts Qt submissions with new
+input. The compositor can replace a submission before presenting it.
+
+- `p99`, `first_press` and `max_press` measure from each scheduled contact
+  to Qt's `frameSwapped`. The last value covers every pen-down in the case.
+- `dispatch_p99` starts when the GUI thread dispatches the event. Compare
+  this with `p99` to investigate stalls. `max_late` and `late_gt5ms` give
+  the worst delay before dispatch and the count over one sample period.
+- `max_gap` includes the wait from the first deadline to the first submission
+  and the gaps between submissions with new ink. It excludes planned pauses.
+
+At 60 Hz, P99 and every press must be at most 33.3 ms, and the largest
+update gap at most 50 ms. Missed limits, rejected input and missing frames
+cause a nonzero exit status.
+
+On Linux, `--presentation` adds Wayland feedback to the timing cases.
+Building the probe requires matching Qt Gui private headers, Qt Wayland
+Client, Wayland protocol tools, the presentation-time XML and a C compiler.
+An explicit request fails if support is unavailable or the data is incomplete.
+The probe counts presented and discarded submissions and estimates
+`p99_present` from the first presented frame carrying each sample.
+These additional timings are diagnostic. The pass thresholds still apply
+to submission. Neither measurement includes digitiser delay or panel scanout.
+See the [Radeon stress test](VULKAN_STRESS.md) for measurement limits.
 
 **Historical results.** The measurements below come from earlier Linux builds.
 Some of those builds also captured each edit in memory. Rerun the benchmark
@@ -398,13 +433,28 @@ frame separately.
 At 128 page items, Qt Quick caches the paper, pictures and finished ink
 at the current zoom and display density. The cache aligns to the screen
 pixel grid to preserve thin upstrokes and realigns after zooming or scrolling.
-New ink stays above this layer
-and below text. Once 64 more items accumulate, the canvas updates the
-cache on the next layer redraw or after 200 ms of inactivity. A new pen
-press cancels the timer. Editing an old stroke refreshes the layer. The cache only
-affects display and each stroke remains individually editable. Above
-4,096 pixels on either axis or 8 million pixels for the whole page,
-the canvas draws the vectors directly to bound GPU memory use.
+New ink stays above this layer and below text. The canvas groups cached ink
+by ranges of 64 original stroke IDs so a cut can rebuild a smaller batch.
+Once 64 more items accumulate, the canvas updates the cache on the next
+layer redraw or after 200 ms of inactivity. Erasing refreshes the affected
+ink immediately and leaves new strokes separate until the idle timer fires.
+A new pen press cancels the timer. The cache only affects display and each
+stroke remains individually editable. Above 4,096 pixels on either axis or
+8 million pixels for the whole page, the canvas caches finished ink in
+1,024 × 1,024 device-pixel tiles. The canvas allocates a tile only when
+it intersects both the window and a cached stroke's padded bounds. Paper
+and pictures stay underneath. Scrolling drops tiles outside the window.
+Edits release tiles that no longer contain ink. Zooming rebuilds the grid
+at the new density. The GPU test `tiledInkSurvivesScrollCutAndZoom` checks
+tile counts and blending at a four-tile corner through scrolling, erasing,
+moving a selection, undo and changes in scale.
+
+On Linux the canvas uses 4× MSAA without depth or stencil attachments.
+The current scene uses axis-aligned rectangular clips. Recheck this setting
+before introducing rotated clips or 3D content. On Wayland, the first
+stylus stroke after a tile rebuild posts one update request so that Qt can
+draw the contact while the compositor is presenting the preceding frame.
+Subsequent strokes use Qt's normal scheduling.
 
 On a headless 60 Hz Wayland output with the Radeon 780M (OpenGL,
 1916 × 1054 window, Qt 6.12.1 Release), the old renderer passed the
@@ -414,6 +464,9 @@ all 13 checks each. The dense stroke took 16.7 and 16.8 ms at p99,
 with maximum gaps of 19.5 and 19.0 ms respectively.
 
 ### Calligraphy regression checks
+
+See the [Radeon 780M results](INK_RENDERING.md) for thin strokes, paper
+rendering and the earlier comparison of OpenGL and Vulkan.
 
 With the default 0.6 mm nib, a pressure-only tablet report used to move
 the tip up to four page pixels. A 0.01 pixel reversal could switch a

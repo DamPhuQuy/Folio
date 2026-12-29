@@ -1,31 +1,53 @@
 #pragma once
 
 #include "canvas/render/stroke_node.h"
+#include "page/page.h"
 #include <QMap>
 #include <QSGClipNode>
 #include <QSGImageNode>
+#include <utility>
 
 struct PageNode final : QSGNode {
+    struct Clip final : QSGClipNode {
+        QSGGeometry quad{QSGGeometry::defaultAttributes_Point2D(), 4};
+
+        explicit Clip(QRectF rect)
+        {
+            setGeometry(&quad);
+            setIsRectangular(true);
+            resize(rect);
+        }
+
+        void resize(QRectF rect)
+        {
+            QSGGeometry::updateRectGeometry(&quad, rect);
+            setClipRect(rect);
+            markDirty(DirtyGeometry);
+        }
+    };
+
     QSGImageNode *paper = nullptr;
-    QSGClipNode *tip = nullptr;
+    int paperWidth = 0;
+    Clip *tip = nullptr;
+    QRectF pageRect;
+    QMap<int, Clip *> batches;
     QMap<QPair<int, int>, StrokeNode *> nodes;
 
-    // A persistent clip keeps the growing stroke in its own Qt Quick batch.
-    // Its position in the tree puts it above settled ink and below text.
-    void setPageRect(QRectF rect)
+    // Isolate the growing stroke and limit how much cached geometry Qt rebatches after a cut.
+    static int batch(int id) { return (id - 1) / (64 * Page::idStride); }
+
+    void setPageRect(QRectF rect, bool behind)
     {
-        if (!tip) {
-            tip = new QSGClipNode;
-            tip->setGeometry(new QSGGeometry(QSGGeometry::defaultAttributes_Point2D(), 4));
-            tip->setFlag(OwnsGeometry);
-            tip->setIsRectangular(true);
+        if (!behind && !tip) {
+            tip = new Clip(rect);
             appendChildNode(tip);
+        } else if (rect != pageRect) {
+            if (tip)
+                tip->resize(rect);
+            for (auto *clip : std::as_const(batches))
+                clip->resize(rect);
         }
-        if (tip->clipRect() != rect) {
-            QSGGeometry::updateRectGeometry(tip->geometry(), rect);
-            tip->setClipRect(rect);
-            tip->markDirty(DirtyGeometry);
-        }
+        pageRect = rect;
     }
 
     StrokeNode *stroke(int layer, int id, bool live)
@@ -37,17 +59,31 @@ struct PageNode final : QSGNode {
         if (live) {
             if (!node->parent())
                 tip->appendChildNode(node);
-        } else if (node->parent() != this) {
+        } else if (!node->parent() || node->parent() == tip) {
             if (node->parent())
                 tip->removeChildNode(node);
             const auto next = nodes.upperBound(key);
             QSGNode *sibling = next == nodes.cend() ? nullptr : next.value();
-            if (tip && layer == 1 && (!sibling || next.key().first == 2 || sibling->parent() == tip))
+            QSGNode *parent = this;
+            if (!tip && layer == 1) {
+                auto *&clip = batches[batch(id)];
+                if (!clip) {
+                    clip = new Clip(pageRect);
+                    if (sibling)
+                        insertChildNodeBefore(clip, sibling->parent());
+                    else
+                        appendChildNode(clip);
+                }
+                parent = clip;
+            } else if (tip && layer == 1 && (!sibling || next.key().first == 2)) {
                 sibling = tip;
-            if (sibling)
-                insertChildNodeBefore(node, sibling);
+            } else if (sibling && sibling->parent() != this) {
+                sibling = sibling->parent();
+            }
+            if (sibling && sibling->parent() == parent)
+                parent->insertChildNodeBefore(node, sibling);
             else
-                appendChildNode(node);
+                parent->appendChildNode(node);
         }
         return node;
     }
@@ -56,5 +92,7 @@ struct PageNode final : QSGNode {
     {
         for (int layer = 0; layer < 3; ++layer)
             delete nodes.take({layer, id});
+        if (auto *clip = batches.value(batch(id)); clip && !clip->firstChild())
+            delete batches.take(batch(id));
     }
 };

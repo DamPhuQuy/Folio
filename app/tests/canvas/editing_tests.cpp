@@ -350,6 +350,26 @@ private slots:
             QCOMPARE(strokes.size(), 1);
         }
     }
+
+    void tappedShapesStayInsideThePage()
+    {
+        Surface s;
+        for (auto tool : {Canvas::Rectangle, Canvas::Ellipse, Canvas::Line, Canvas::Arrow}) {
+            s.canvas.setTool(tool);
+            s.canvas.setWidthMm(4);
+            for (auto corner : {QPointF(1, 1), QPointF(399, 399)}) {
+                s.stroke(corner, corner);
+                const auto &shape = s.canvas.sheet().strokes.last();
+                const auto r = shape.maxRadius;
+                QVERIFY(s.canvas.boundingRect().contains(shape.bounds.adjusted(-r, -r, r, r)));
+                QCOMPARE(shape.bounds.width(), 110.);
+            }
+        }
+        s.canvas.setTool(Canvas::Select);
+        s.stroke({1, 1}, {399, 399});
+        s.canvas.deleteSelection();
+        QVERIFY(s.canvas.sheet().strokes.isEmpty());
+    }
 };
 
 QTEST_MAIN(EditingTests)

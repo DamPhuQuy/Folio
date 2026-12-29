@@ -7,6 +7,8 @@ import QtQuick.Layouts
 ColumnLayout {
     id: editor
     required property FolioSettings settings
+    required property bool highlightGroups
+    readonly property alias toolbarGroups: groups
     readonly property var values: settings.values
     readonly property bool custom: settings.themeNames.includes(values.theme)
     signal exportTheme(string name)
@@ -57,41 +59,51 @@ ColumnLayout {
         ActionButton { text: "Export theme…"; onClicked: editor.exportTheme(editor.values.theme) }
         ActionButton { text: "Delete…"; onClicked: editor.confirmDelete(editor.values.theme) }
     }
-    Label { text: "Toolbar groups"; font.weight: Font.Bold; Layout.topMargin: 12 }
-    Repeater {
-        model: editor.values.toolbarOrder
-        delegate: RowLayout {
-            id: group
-            required property string modelData
-            required property int index
-            Layout.fillWidth: true
-            function move(delta: int) {
-                const order = editor.values.toolbarOrder.slice()
-                order.splice(index, 1)
-                order.splice(index + delta, 0, modelData)
-                editor.settings.preview({ toolbarOrder: order })
-            }
-            CheckBox {
+    ColumnLayout {
+        id: groups
+        objectName: "field-toolbarOrder"
+        Layout.fillWidth: true
+        Layout.topMargin: 12
+        Label {
+            text: "Toolbar groups"
+            font.weight: Font.Bold
+            color: editor.highlightGroups ? palette.highlight : palette.text
+        }
+        Repeater {
+            model: editor.values.toolbarOrder
+            delegate: RowLayout {
+                id: group
+                required property string modelData
+                required property int index
                 Layout.fillWidth: true
-                text: group.modelData
-                checked: !editor.values.hiddenGroups.includes(group.modelData)
-                onToggled: {
-                    const hidden = editor.values.hiddenGroups.filter(name => name !== group.modelData)
-                    if (!checked) hidden.push(group.modelData)
-                    editor.settings.preview({ hiddenGroups: hidden })
+                function move(delta: int) {
+                    const order = editor.values.toolbarOrder.slice()
+                    order.splice(index, 1)
+                    order.splice(index + delta, 0, modelData)
+                    editor.settings.preview({ toolbarOrder: order })
                 }
-            }
-            ActionButton {
-                text: "Move " + group.modelData + " up"
-                path: "M5 15L12 8 19 15"
-                enabled: group.index > 0
-                onClicked: group.move(-1)
-            }
-            ActionButton {
-                text: "Move " + group.modelData + " down"
-                path: "M5 9L12 16 19 9"
-                enabled: group.index < editor.values.toolbarOrder.length - 1
-                onClicked: group.move(1)
+                CheckBox {
+                    Layout.fillWidth: true
+                    text: group.modelData
+                    checked: !editor.values.hiddenGroups.includes(group.modelData)
+                    onToggled: {
+                        const hidden = editor.values.hiddenGroups.filter(name => name !== group.modelData)
+                        if (!checked) hidden.push(group.modelData)
+                        editor.settings.preview({ hiddenGroups: hidden })
+                    }
+                }
+                ActionButton {
+                    text: "Move " + group.modelData + " up"
+                    path: "M5 15L12 8 19 15"
+                    enabled: group.index > 0
+                    onClicked: group.move(-1)
+                }
+                ActionButton {
+                    text: "Move " + group.modelData + " down"
+                    path: "M5 9L12 16 19 9"
+                    enabled: group.index < editor.values.toolbarOrder.length - 1
+                    onClicked: group.move(1)
+                }
             }
         }
     }

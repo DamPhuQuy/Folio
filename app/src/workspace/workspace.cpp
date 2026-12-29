@@ -351,6 +351,7 @@ void Workspace::move(const QString &from, const QString &to, bool copy)
         if (!(source.isDir() ? copyFolder(from, to, reason) : copyFile(from, to, reason)))
             return emit failed(reason.isEmpty() ? "Cannot copy " + from : reason);
         refresh();
+        emit copied(to, source.isDir());
     } else if (QDir().rename(from, to)) {
         relocate(from, to);
     } else {

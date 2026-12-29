@@ -132,6 +132,12 @@ void Canvas::applyTools(const QVariantMap &values)
         delete std::exchange(laser, nullptr);
         selected = Tool(tool);
     }
+    if (selected == Calligraphy || selected == Pen || selected == Highlighter)
+        previousPen = selected;
+    else if (values.contains("lastPen")) {
+        const int saved = values.value("lastPen").toInt();
+        previousPen = saved == Pen || saved == Highlighter ? Tool(saved) : Calligraphy;
+    }
     for (const auto pen : {Calligraphy, Pen, Highlighter, Eraser}) {
         const auto key = toolKey(pen);
         bool ok = false;

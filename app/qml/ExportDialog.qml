@@ -16,10 +16,12 @@ Item {
     property bool clean
     property bool configuring
     property url folder
+    onFolderChanged: refresh(index)
     property var plan: ({})
     property int index: 0
     property string summary
     property list<string> details
+    property list<url> written
     property bool retry
     readonly property list<string> formats: ["pdf", "png", "jpg"]
 
@@ -56,7 +58,8 @@ Item {
     function refresh(page = 0) {
         if (configuring || !dialog.visible || running) return
         plan = exporter.plan(scope.custom ? 3 : scope.currentIndex, range.text, clean ? "folio" : formats[format.currentIndex],
-                             filename.text, merged, background.checked, pattern.checked)
+                             filename.text, merged, background.checked, pattern.checked,
+                             collision.currentIndex === 0 ? folder : "")
         issue.text = plan.error || ""
         flip(page)
     }
@@ -102,9 +105,10 @@ Item {
                             onPreviewReady: (error) => {
                                 if (error && !root.plan.error) caption.text += " — " + error
                             }
-                            onFinished: (summary, details, retry) => {
+                            onFinished: (summary, details, written, retry) => {
                                 root.summary = summary
                                 root.details = details
+                                root.written = written
                                 root.retry = retry
                             }
                         }
@@ -241,26 +245,32 @@ Item {
                                 Layout.fillWidth: true
                                 Accessible.name: "Existing files"
                                 model: ["Keep both", "Skip", "Replace"]
+                                onActivated: root.refresh(root.index)
                             }
-                        }
-                        Label {
-                            id: issue
-                            Layout.fillWidth: true
-                            visible: text.length > 0
-                            color: palette.brightText
-                            textFormat: Text.PlainText
-                            wrapMode: Text.Wrap
                         }
                     }
                 }
+            }
+            Label {
+                id: issue
+                objectName: "exportIssue"
+                Layout.fillWidth: true
+                visible: text.length > 0
+                color: palette.brightText
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
             }
             RowLayout {
                 Label {
                     Layout.fillWidth: true
                     textFormat: Text.PlainText
                     elide: Text.ElideMiddle
-                    text: root.plan.files ? (root.plan.files.length > 1 ? root.plan.files.length + " files • " : "")
+                    text: root.plan.files ? (root.plan.renamed ? "Name conflict • " : "")
+                                            + (root.plan.files.length > 1 ? root.plan.files.length + " files • " : "")
                                             + root.plan.files[0] : ""
+                    ToolTip.text: text
+                    ToolTip.visible: truncated && nameHover.hovered
+                    HoverHandler { id: nameHover }
                 }
                 ActionButton {
                     visible: (root.plan.files?.length ?? 0) > 1
@@ -328,12 +338,24 @@ Item {
                 spacing: 8
                 ScrollBar.vertical: ScrollBar {}
                 model: dialog.visible ? root.plan.files : root.details
-                delegate: Label {
+                delegate: RowLayout {
+                    id: result
+                    required property int index
                     required property string modelData
-                    text: modelData
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                    readonly property int fileIndex: index - (root.details.length - root.written.length)
                     width: ListView.view.width - 12
+                    Label {
+                        Layout.fillWidth: true
+                        text: result.modelData
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                    }
+                    ActionButton {
+                        visible: !dialog.visible && result.fileIndex >= 0
+                        text: "Open"
+                        Accessible.name: "Open " + result.modelData
+                        onClicked: Qt.openUrlExternally(root.written[result.fileIndex])
+                    }
                 }
             }
             RowLayout {

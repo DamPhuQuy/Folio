@@ -3,6 +3,8 @@
 #include "canvas/tools/laser_trail.h"
 #include "canvas/tools/stencil.h"
 
+#include <QGuiApplication>
+#include <QQuickWindow>
 #include <algorithm>
 #include <optional>
 #include <utility>
@@ -59,6 +61,12 @@ void Canvas::begin(Input source, QPointF point, qreal pressure, quint64 timestam
             stencil->press(point);
             if (stencil->dragging())
                 return;
+        }
+        // Wayland can hold update() until the tile frame is presented. Expedite just the first pen contact.
+        if (source == Tablet && baseLayer->firstTileContact && !baseLayer->replaced) {
+            baseLayer->firstTileContact = false;
+            if (host && QGuiApplication::platformName().startsWith("wayland"))
+                QCoreApplication::postEvent(host, new QEvent(QEvent::UpdateRequest));
         }
         nextId += idStride;
         auto &stroke = current.strokes[nextId];
@@ -200,14 +208,25 @@ void Canvas::finish(QPointF point, qreal pressure, quint64 timestamp)
         if (point != previous)
             move(point, 0, previousTime);
     } else if (shapeTool()) {
-        if ((point - anchor).manhattanLength() < 2) {
+        const bool tap = (point - anchor).manhattanLength() < 2;
+        if (tap) {
             const QPointF half(55, selected == Line || selected == Arrow ? 0 : 34);
             point = anchor + half;
             anchor -= half;
         }
         drawShape(point);
+        auto &shape = current.strokes[nextId];
+        if (tap) {
+            const auto r = shape.maxRadius;
+            const auto bounds = shape.bounds.adjusted(-r, -r, r, r);
+            const QPointF shift(std::max(-bounds.left(), std::min(0., width() - bounds.right())),
+                                std::max(-bounds.top(), std::min(0., height() - bounds.bottom())));
+            shape.bounds.translate(shift);
+            for (auto &sample : shape.samples)
+                sample.point += shift;
+        }
         update();
-        pending.after.insert(nextId, current.strokes.value(nextId));
+        pending.after.insert(nextId, shape);
     } else {
         if (stencil && stencil->snapping()) {
             if (point != previous)

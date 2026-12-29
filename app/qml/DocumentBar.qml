@@ -10,8 +10,10 @@ RowLayout {
     required property Workspace workspace
     required property Explorer explorer
     required property ExportDialog exports
+    readonly property alias actions: menu
     signal paperRequested()
     signal failed(string reason)
+    signal notice(string reason)
     signal saved()
     signal canceled()
     readonly property bool blocked: saveFile.visible || openFile.visible || locate.visible
@@ -36,13 +38,17 @@ RowLayout {
     Timer { id: copied; interval: 1800 }
     Connections {
         target: bar.ink
-        function onMissingTab(index, path) {
+        function onSaveAsFailed(reason) { bar.failed(reason) }
+        function onMissingTab(index, path, reason) {
             missing.index = index
             missing.path = path
+            missing.reason = reason
             missing.open()
         }
         function onOutputFinished(error, copy) {
-            if (copy) copied.restart()
+            if (!copy) return
+            if (bar.visible) copied.restart()
+            else bar.notice("Page copied")
         }
     }
     Shortcut { sequences: [StandardKey.Save]; enabled: bar.shortcuts; onActivated: bar.save() }
@@ -53,7 +59,14 @@ RowLayout {
     Shortcut { sequence: "Ctrl+B"; enabled: bar.sidebarKeys; onActivated: bar.explorer.toggle() }
     Shortcut { sequence: "Ctrl+K"; enabled: bar.sidebarKeys; onActivated: bar.explorer.search() }
     Shortcut { sequence: "Ctrl+W"; enabled: bar.shortcuts; onActivated: bar.check(bar.ink.closeTab(bar.ink.tabIndex)) }
-    Shortcut { sequence: "Ctrl+Shift+T"; enabled: bar.shortcuts; onActivated: bar.check(bar.ink.reopenTab()) }
+    Shortcut {
+        sequence: "Ctrl+Shift+T"
+        enabled: bar.shortcuts
+        onActivated: {
+            if (bar.ink.canReopenTab()) bar.check(bar.ink.reopenTab())
+            else bar.notice("No recently closed document.")
+        }
+    }
     Shortcut {
         sequence: "Ctrl+Tab"
         enabled: bar.shortcuts
@@ -117,18 +130,17 @@ RowLayout {
                 font.pixelSize: 12
             }
         }
-        onClicked: menu.open()
+        onClicked: menu.popup(titleButton, 0, titleButton.height)
         FolioMenu {
             id: menu
             width: 252
-            y: parent.height
             FolioMenu.Entry { text: "New draft"; onTriggered: bar.check(bar.ink.newDocument()) }
             FolioMenu.Entry { text: "Open document…"; onTriggered: openFile.open() }
             MenuSeparator {}
             FolioMenu.Entry { text: "Save As…"; onTriggered: bar.save(true) }
             FolioMenu.Entry { text: "Export…"; onTriggered: bar.exports.choose() }
-            FolioMenu.Entry { text: "Share editable copy…"; onTriggered: bar.exports.shareCopy() }
-            FolioMenu.Entry { text: "Copy page as picture"; onTriggered: bar.check(bar.ink.copyPage()) }
+            FolioMenu.Entry { objectName: "shareCopy"; text: "Share editable copy…"; onTriggered: bar.exports.shareCopy() }
+            FolioMenu.Entry { objectName: "copyPage"; text: "Copy page as picture"; onTriggered: bar.check(bar.ink.copyPage()) }
             MenuSeparator {}
             FolioMenu.Entry { text: "Page paper…"; enabled: !bar.ink.readOnly; onTriggered: bar.paperRequested() }
             FolioMenu.Entry { text: "Import .wcanvas…"; onTriggered: bar.explorer.importNote() }
@@ -146,8 +158,9 @@ RowLayout {
         objectName: "missingTab"
         property int index
         property string path
+        property string reason
         implicitWidth: 550
-        title: "Document not found"
+        title: "Cannot open this tab"
         contentItem: ColumnLayout {
             Label {
                 text: missing.path
@@ -156,6 +169,12 @@ RowLayout {
                 wrapMode: Text.Wrap
                 maximumLineCount: 3
                 elide: Text.ElideMiddle
+            }
+            Label {
+                text: missing.reason
+                textFormat: Text.PlainText
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
             }
             RowLayout {
                 ActionButton {
@@ -193,13 +212,14 @@ RowLayout {
         property bool pageOnly
         title: pageOnly ? "Save only this page as a new document" : "Save as a new document"
         fileMode: Files.FileDialog.SaveFile
+        options: Files.FileDialog.DontConfirmOverwrite
         currentFolder: bar.workspace.defaultFolder
         nameFilters: ["Folio (*.folio)"]
         defaultSuffix: "folio"
         onRejected: bar.canceled()
         onAccepted: {
             if (bar.ink.saveAs(selectedFile, pageOnly)) bar.saved()
-            else { bar.canceled(); bar.failed(bar.ink.error) }
+            else bar.canceled()
         }
     }
 }

@@ -129,14 +129,14 @@ PagePreview::~PagePreview()
 
 void PagePreview::request()
 {
-    if (!source || index < 0 || index >= source->pageCount())
+    if (index < 0 || (source ? index >= source->pageCount() : draftPath.isEmpty()))
         return;
-    const auto file = source->file();
-    const bool live = index == source->pageIndex() && (source->modified() || file.path.isEmpty());
+    auto file = source ? source->file() : Document::File{};
+    const bool live = source && index == source->pageIndex() && (source->modified() || file.path.isEmpty());
     const auto id = key(file, index);
-    const bool adaptive = source->adaptivePaper();
+    const bool adaptive = source && source->adaptivePaper();
     const auto name = id + (thumbnail ? "small" : "full") + (adaptive ? "-adaptive" : "");
-    if (auto *cached = images.object(name); cached && !live) {
+    if (auto *cached = images.object(name); cached && source && !live) {
         image = *cached;
         update();
         return;
@@ -144,19 +144,19 @@ void PagePreview::request()
     static QThreadPool pool;
     pool.setMaxThreadCount(1);
     pool.setThreadPriority(QThread::LowPriority);
-    struct Result { Page page; QImage image; };
+    struct Result { Page page; QImage image; QString error; };
     pending = std::make_shared<std::atomic_bool>(false);
     auto initial = live ? source->sheet() : Page{};
-    if (!live)
+    if (source && !live)
         if (auto *cached = pages.object(id))
             initial = *cached;
-    QtConcurrent::run(&pool, [file, number = index, token = pending, initial, adaptive, small = thumbnail]() mutable {
+    QtConcurrent::run(&pool, [file, path = draftPath, number = index, token = pending, initial, adaptive, small = thumbnail]() mutable {
         Result result;
-        QString reason;
         if (*token)
             return result;
         if (initial.background.isNull()) {
-            if (!Document::load(file, number, initial, reason))
+            if ((!path.isEmpty() && !Document::open(file, path, result.error)) ||
+                !Document::load(file, number, initial, result.error))
                 return result;
             ++decoded;
         }
@@ -167,8 +167,10 @@ void PagePreview::request()
         }
         return result;
     }).then(this, [this, id, name, live, token = pending](const Result &result) {
-        if (*token || result.image.isNull())
+        if (*token)
             return;
+        if (result.image.isNull())
+            return emit previewFailed(result.error.isEmpty() ? "Preview unavailable." : result.error);
         image = result.image;
         if (!live && source && id == key(source->file(), index)) {
             if (!result.page.background.isNull())
@@ -185,6 +187,11 @@ void PagePreview::paint(QPainter *painter)
         painter->fillRect(boundingRect(), Qt::white);
     else {
         painter->setRenderHint(QPainter::SmoothPixmapTransform);
-        painter->drawImage(boundingRect(), image);
+        auto rect = boundingRect();
+        if (!draftPath.isEmpty()) {
+            rect.setSize(QSizeF(image.size()).scaled(rect.size(), Qt::KeepAspectRatio));
+            rect.moveCenter(boundingRect().center());
+        }
+        painter->drawImage(rect, image);
     }
 }

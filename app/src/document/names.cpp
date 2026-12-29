@@ -2,7 +2,6 @@
 
 #include <QDir>
 #include <QRegularExpression>
-#include <QSet>
 
 namespace Files {
 static const QRegularExpression invalid(R"([\x00-\x1f<>:"/\\|?*])");
@@ -25,8 +24,8 @@ QString nameError(const QString &name)
         return "Choose a name without a leading dot or a reserved device name.";
     if (name.endsWith('.') || name != name.trimmed())
         return "Remove the final dot or surrounding spaces.";
-    if (name.toUtf8().size() > 255)
-        return "Shorten the name to fit 255 UTF-8 bytes.";
+    if (const auto excess = name.toUtf8().size() - 255; excess > 0)
+        return QString("Shorten the name by %1 UTF-8 byte%2.").arg(excess).arg(excess == 1 ? "" : "s");
     return {};
 }
 
@@ -55,7 +54,7 @@ static QString key(const QString &name)
     return name.normalized(QString::NormalizationForm_C).toCaseFolded();
 }
 
-static QSet<QString> taken(const QString &folder)
+QSet<QString> taken(const QString &folder)
 {
     QSet<QString> names;
     const auto entries = QDir(folder).entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
@@ -69,9 +68,8 @@ bool exists(const QString &folder, const QString &name)
     return taken(folder).contains(key(name));
 }
 
-QString uniquePath(const QString &folder, const QString &name)
+QString reserveName(QSet<QString> &names, const QString &name)
 {
-    const auto names = taken(folder);
     const int dot = name.lastIndexOf('.');
     const auto suffix = dot > 0 && name.mid(dot).toUtf8().size() < 128 ? name.mid(dot) : QString();
     const auto stem = name.chopped(suffix.size());
@@ -80,6 +78,13 @@ QString uniquePath(const QString &folder, const QString &name)
         const auto tail = QString(" (%1)").arg(n) + suffix;
         candidate = shorten(stem, 255 - tail.toUtf8().size()) + tail;
     }
-    return QDir(folder).filePath(candidate);
+    names.insert(key(candidate));
+    return candidate;
+}
+
+QString uniquePath(const QString &folder, const QString &name)
+{
+    auto names = taken(folder);
+    return QDir(folder).filePath(reserveName(names, name));
 }
 }
