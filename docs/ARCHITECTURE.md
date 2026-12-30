@@ -94,8 +94,15 @@ page can move its own cached layer. Other selections transform individual
 nodes. On oversized pages and cropped pages of short strokes, visible
 tiles use the inverse transform to identify
 strokes entering each tile. On release, Folio rebuilds the affected geometry
-from the committed samples. Adjacent strips and round caps in settled ink
-share indexed vertices while retaining the same triangles as the live stroke.
+from the committed samples. The [stroke renderer](../app/src/canvas/render/stroke_node.cpp)
+shares indexed vertices across adjacent strips and within each round cap.
+Only the last chunk of a growing stroke needs rebuilding. Completed chunks
+retain their triangles as new samples arrive.
+
+On Wayland, the canvas marks each tablet edit dirty immediately. If another
+window update arrives while Qt is submitting the ink frame, the canvas
+requests a single update after `afterFrameEnd`. A 20 ms timer retries an
+outstanding tip update when the compositor callback is late.
 
 The [highlighter](../app/src/canvas/render/stroke_node.cpp) keeps the settled stroke
 and a display image for each active tile. Only the region touched by the

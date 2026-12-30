@@ -476,11 +476,11 @@ on the current build before comparing timings.
 
 ### Writing after a pause
 
-The renderer keeps the current pen stroke in a separate Qt Quick batch until
-lift. Within each chunk it updates the last two pieces and any new samples.
-Pen strokes and shape outlines reuse one scratch buffer per render thread.
-It uses `std::inplace_vector` when available and `std::vector` otherwise.
-The chunk size does not limit stroke length.
+The build measured here kept the current pen stroke in a separate Qt Quick
+batch until lift. Within each chunk it updated the last two pieces and any
+new samples. The [current renderer](ARCHITECTURE.md#rendering-and-ownership)
+uses indexed triangles for live ink and shape outlines. The chunk size
+does not limit stroke length.
 `successiveStrokesMatchRebuiltInk` checks pressure changes, chunk boundaries
 and a second press before the next frame.
 

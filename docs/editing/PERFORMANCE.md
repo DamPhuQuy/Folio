@@ -190,6 +190,16 @@ Mười lần chạy bản chẩn đoán ở 4K ghi thời gian các lệnh DRM 
 
 [Dữ liệu khung](measurements/m7/frames.tsv) ghi `original` cho lượt tắt và `wait` cho lượt bật. `unmatched_syncs` chỉ đo ở lượt bật. [Lệnh chậm từ 1 ms](measurements/m7/alloc.tsv) ghi `-1` khi chưa thu kích thước. [Mã băm](measurements/m7/probes.tsv) đối chiếu 68 bộ nhật ký gốc. Các số đo có đầu dò dùng để chẩn đoán. Đánh giá CPU và độ trễ phát hành dựa trên bản Release riêng.
 
+### Nét đầu sau khi đổi sang Pen
+
+Trên `34ceb3b`, bài `--stress` đạt cả 42 chuỗi. Trong 23.800 mẫu mỗi bản, Wayland bỏ 8 khung trung gian ở RC6 và 1.044 ở v0.3.1. Đã nhận đủ phản hồi cho từng mẫu. Với `--burst`, CPU giảm 0,8479% ở 1180 × 800 và giảm 1,3991% ở 4K. Ở cỡ nhỏ cả 714 nét đạt, P99 xấu nhất 19,099 ms. Tại 4K, ứng viên trượt 4/714 và v0.3.1 trượt 6/714. Cả bốn lần trượt của ứng viên đều ở nét đầu, với P99 từ 38,238 đến 66,655 ms.
+
+[Thử bật và tắt hiệu ứng gạch chân](measurements/m7/motion.tsv) trên thanh công cụ, mỗi bên 16 lượt viết năm nét ở 4K. Cả hai bên đều có 64 lần cấp vùng nhớ 2 MiB trong nét đầu. Trong một lượt khi hiệu ứng bật, riêng lần cấp 2 MiB lúc kết thúc khung chiếm 133,116 ms, với 117,662 ms CPU trong nhân Linux. Giữ nguyên hiệu ứng.
+
+[Tám cặp khác](measurements/m7/mesh.tsv) giữ nguyên giao diện, thử dùng chỉ số đỉnh cho cả nét đang viết. Số lần cấp 2 MiB ở nét đầu giảm từ 32 còn 16. Cả hai bên đều đạt độ trễ trong 40 nét. P99 xấu nhất là 18,450 ms khi tắt và 20,288 ms khi bật. Dữ liệu thăm dò này cho thấy số lần cấp phát giảm. Chưa thể suy ra giới hạn thời gian của từng lần cấp phát.
+
+Đã dùng chung hàm dựng tam giác cho nét đang viết, nét lưu sẵn và đường viền hình. So với `34ceb3b`, chuỗi tọa độ sau khi khai triển chỉ số trùng từng byte trong 3.540 lần chụp trên 20 nét, mỗi nét 1.200 mẫu, gồm lúc viết, dựng lại và nhấc bút. Mã SHA-256 của danh sách đối chiếu là `51098956bdbe671770acaef6ad21bfd84c39d46868c0eb8aadd90acbfc1657e1`. [Ca biên](../../app/tests/canvas/ink_tests.cpp) kiểm tra trực tiếp đỉnh dùng chung và thứ tự tam giác tại 96, 97, 98, 384, 385, 386 và 769 mẫu.
+
 ## Lượt bị gián đoạn
 
 Hai lượt tải ở 1180 × 800 dừng tại 244,412 giây (188 vòng hoàn chỉnh) và 624,431 giây (485 vòng). Lượt đầu thiếu mẫu DRM. Lượt sau dừng do SIGTERM và có một lần trượt ở vòng 129. P99 là 52,485 ms, khoảng cập nhật 55,342 ms và bước chuẩn bị khung mất 40,756 ms. Chưa xác định được nguyên nhân của lần trượt. Kiểm tra tính toàn vẹn SQLite và khóa ngoại đạt trên toàn bộ 20 tệp còn lại. Cả hai lượt đều thiếu bước đối chiếu nội dung sau khi đóng và mở lại, nên chưa đủ cho V37.

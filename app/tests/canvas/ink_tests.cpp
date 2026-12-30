@@ -913,12 +913,18 @@ private slots:
                 stroke.appendExact({qreal(i), i % 2 ? 80. : 0.}, 1 + i % 5);
                 live.sync(stroke, nullptr, {}, true);
             }
+            const auto drawing = vertices(live);
+            for (auto *child = live.firstChild(); child; child = child->nextSibling()) {
+                const auto *g = static_cast<QSGGeometryNode *>(child)->geometry();
+                QVERIFY(g->indexCount() > 2 * g->vertexCount());
+            }
             live.sync(stroke, nullptr, {}, false);
             rebuilt.sync(stroke, nullptr, {}, false);
             // Shapes have one strip per segment. Sharp pen turns can use two.
             const auto data = vertices(live);
             const int points = shape ? 66 * count - 6 : 72 * count - 12;
             QCOMPARE(data.size(), points * qsizetype(sizeof(QSGGeometry::Point2D)));
+            QCOMPARE(data, drawing);
             QCOMPARE(data, vertices(rebuilt));
             if (!shape) {
                 const auto *corners = static_cast<QSGGeometryNode *>(rebuilt.firstChild())->geometry();
