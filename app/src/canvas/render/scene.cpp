@@ -294,7 +294,6 @@ void Canvas::refreshLayer()
     }
     qDeleteAll(baseLayer->tiles);
     baseLayer->tiles.clear();
-    baseLayer->firstCachedContact = dense;
     if (side)
         baseLayer->polish();
     if (cache) {

@@ -200,7 +200,26 @@ Trên `34ceb3b`, bài `--stress` đạt cả 42 chuỗi. Trong 23.800 mẫu mỗ
 
 Đã dùng chung hàm dựng tam giác cho nét đang viết, nét lưu sẵn và đường viền hình. So với `34ceb3b`, chuỗi tọa độ sau khi khai triển chỉ số trùng từng byte trong 3.540 lần chụp trên 20 nét, mỗi nét 1.200 mẫu, gồm lúc viết, dựng lại và nhấc bút. Mã SHA-256 của danh sách đối chiếu là `51098956bdbe671770acaef6ad21bfd84c39d46868c0eb8aadd90acbfc1657e1`. [Ca biên](../../app/tests/canvas/ink_tests.cpp) kiểm tra trực tiếp đỉnh dùng chung và thứ tự tam giác tại 96, 97, 98, 384, 385, 386 và 769 mẫu.
 
+### Lần chạm ngay sau khi tạo bộ đệm
+
+Trên `5e3fb2d`, cả 66 chuỗi của `--settings` đều đạt. Trong 42 chuỗi của `--stress`, có một lần chạm đầu ở 4K mất 60,777 ms, riêng bước đổi bộ đệm chiếm 60,195 ms. Ở `--burst`, trượt 4/714 nét tại 1180 × 800 và 2/714 ở 4K. Cả sáu lần đều rơi vào ba nét đầu. Bước chuẩn bị khung ở lần ngắt dài nhất của các nét này mất từ 20,034 đến 72,012 ms.
+
+[Đo riêng 88 lượt có đầu dò](measurements/m7/cache-contact.tsv). Với năm nét ngắn trên trang 5.000 nét, đã thử giữ nguyên (`orig`), làm tròn dung lượng hình học (`fix`), chỉ làm tròn số đỉnh (`vert`) và đặt `StreamPattern` cho Qt (`stream`). Mỗi cách có bốn lượt ở mỗi kích thước. Ở 4K, tổng số lần cấp 2 MiB tương ứng là 16, 16, 20 và 16. Không giữ các thay đổi này.
+
+Trong 56 lượt còn lại, so sánh yêu cầu vẽ sớm ở M1 (`push`) với để Wayland điều phối (`paced`). Cột `expedite_requested` đếm lần thỏa điều kiện cũ ở cả hai cách. Chỉ `push` gửi yêu cầu. Mỗi ô dưới đây có bảy lượt, mỗi lượt viết 80 mẫu ngay sau khi tạo bộ đệm cho trang 1.000 nét. Đếm lần cấp bộ đệm màn hình trong 19 ms đầu. Các mốc thời gian là giá trị xấu nhất tính bằng ms.
+
+| Cửa sổ | Gửi sớm | Cấp thêm | Chạm đầu | P99 | Khoảng cập nhật |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1180 × 800 | Có | 7 | 17,446 | 22,567 | 18,498 |
+| 1180 × 800 | Không | 0 | 22,556 | 22,556 | 22,556 |
+| 3840 × 2160 | Có | 6 | 9,889 | 31,169 | 29,860 |
+| 3840 × 2160 | Không | 0 | 25,117 | 25,117 | 25,117 |
+
+Khi thử lại với năm nét ngắn, cả 28 lượt đều đạt. P99 cao nhất từ 19,103 xuống 17,769 ms ở cỡ nhỏ và từ 23,566 xuống 19,219 ms ở 4K. Lần chạm ngay sau khi tạo bộ đệm có thể chậm hơn. Đã bỏ yêu cầu gửi sớm và giữ [bộ hẹn giờ 20 ms](../../app/src/canvas/input/gesture.cpp) để [thử lại khi khung vẫn đang chờ](../../app/src/canvas/canvas.cpp).
+
 ## Lượt bị gián đoạn
+
+Trong bài `--settings` của `5e3fb2d` ở 4K, lần đầu chạy ứng viên cho cặp nóng số 5, Linux trả lỗi I/O khi đọc chế độ nguồn sau khi tiến trình thoát. Lượt đó khởi động trong 498,403 ms và đạt cả ba chuỗi. P99 của Calligraphy, Pen và Highlighter lần lượt là 16,871, 17,107 và 17,473 ms. Giữ riêng lượt này vì không đủ bằng chứng về chế độ nguồn ở cuối lượt. Mã SHA-256 của log là `6b8506235884ee506937f0671d57cf4fbc3d07a6a8485cdadbf6bd31b5f99296`. Mã của bộ đếm DRM là `bddb622ca2680f1758342d8d8a75392714959ee11fd5d0d8052ea4e1a901248b`. Đã kiểm tra nguồn và chạy lại từ đầu cặp số 5. Trình thu số liệu thử đọc lại cảm biến nếu gặp lỗi I/O, tối đa bốn lần cách nhau 150 ms, trước hoặc sau tiến trình đo.
 
 Hai lượt tải ở 1180 × 800 dừng tại 244,412 giây (188 vòng hoàn chỉnh) và 624,431 giây (485 vòng). Lượt đầu thiếu mẫu DRM. Lượt sau dừng do SIGTERM và có một lần trượt ở vòng 129. P99 là 52,485 ms, khoảng cập nhật 55,342 ms và bước chuẩn bị khung mất 40,756 ms. Chưa xác định được nguyên nhân của lần trượt. Kiểm tra tính toàn vẹn SQLite và khóa ngoại đạt trên toàn bộ 20 tệp còn lại. Cả hai lượt đều thiếu bước đối chiếu nội dung sau khi đóng và mở lại, nên chưa đủ cho V37.
 

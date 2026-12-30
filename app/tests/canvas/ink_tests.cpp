@@ -534,12 +534,17 @@ private slots:
         QSignalSpy frame(&s.window, &QQuickWindow::frameSwapped);
         QVERIFY(frame.wait());
         QCoreApplication::sendPostedEvents(&s.window, QEvent::UpdateRequest);
-        updates.requests = 0;
         for (int i = 0; i < 2; ++i) {
-            s.stroke({10, 40}, {80, 40});
+            updates.requests = 0;
+            frame.clear();
+            const qreal y = 40 + 20 * i;
+            s.stroke({10, y}, {80, y});
+            // The first contact must not force an extra buffer while Wayland presents the cache.
             QCoreApplication::sendPostedEvents(&s.window, QEvent::UpdateRequest);
-            QCOMPARE(updates.requests, 1);
+            QCOMPARE(updates.requests, 0);
+            QTRY_VERIFY_WITH_TIMEOUT(!frame.isEmpty(), 300);
         }
+        QCOMPARE(s.canvas.sheet().strokes.size(), 132);
     }
 
     void tabletUpdatesDuringSubmission()

@@ -5,7 +5,6 @@
 #include "page/objects/objects.h"
 
 #include <QGuiApplication>
-#include <QQuickWindow>
 #include <algorithm>
 #include <cmath>
 #include <optional>
@@ -74,12 +73,6 @@ void Canvas::begin(Input source, QPointF point, qreal pressure, quint64 timestam
             stencil->press(point);
             if (stencil->dragging())
                 return;
-        }
-        // Wayland can hold update() until presentation. Save the extra request until the cache has synced.
-        if (source == Tablet && baseLayer->firstCachedContact && !baseLayer->replaced && baseLayer->dirty.isEmpty()) {
-            baseLayer->firstCachedContact = false;
-            if (host && QGuiApplication::platformName().startsWith("wayland"))
-                QCoreApplication::postEvent(host, new QEvent(QEvent::UpdateRequest));
         }
         nextId += idStride;
         auto &stroke = current.strokes[nextId];

@@ -47,11 +47,12 @@ trục. Folio giữ MSAA 4× và bỏ bộ đệm độ sâu cùng stencil của
 [lớp Qt Quick](https://github.com/qt/qtdeclarative/blob/v6.12.1/src/quick/scenegraph/qsgrhilayer.cpp#L261-L314).
 Cần kiểm tra lại nếu thêm vùng cắt xoay hoặc nội dung 3D.
 
-Khi vừa dựng lại các ô, Folio gửi một yêu cầu vẽ sớm cho lần đặt bút
+Khi vừa dựng lại các ô, bản đo dưới đây gửi một yêu cầu vẽ sớm cho lần đặt bút
 đầu trên Wayland. Qt có thể đồng bộ thêm một lần nếu yêu cầu thông thường
 vẫn đang chờ. Bản thử gửi yêu cầu cho mọi nét khiến khung cuối một số
 ca bị bỏ qua và bộ đo báo thiếu phản hồi trong cả ba lượt. Bản chính chỉ
-gửi một lần cho mỗi lần dựng lại lưới ô.
+gửi một lần cho mỗi lần dựng lại lưới ô. Đến [M7 của v0.4.0](editing/PERFORMANCE.md#lần-chạm-ngay-sau-khi-tạo-bộ-đệm),
+Folio đã bỏ yêu cầu này sau khi đo số lần cấp thêm bộ đệm màn hình.
 
 Mỗi API có cùng số lượt trước và sau. Cột GTT là đỉnh quan sát được
 trong `drm-memory-gtt` của tiến trình, lấy mẫu khoảng 230 ms một lần.

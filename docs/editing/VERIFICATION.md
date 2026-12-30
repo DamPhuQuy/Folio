@@ -87,7 +87,7 @@ Mốc nằm trong `History/Cuts`, tách khỏi bản sao lưu định kỳ. Mố
 
 ### V33 · Kiểm tra lại lần chạm đầu
 
-Với một texture, [lớp nền](../../app/src/canvas/render/scene.cpp) từng bỏ qua đường yêu cầu khung hình sớm của các trang chia ô. Chỉ mở rộng điều kiện sang cả hai loại bộ đệm vẫn có thể dùng mất yêu cầu này trong loạt nét tạo bộ đệm. [Bài thử Wayland](../../app/tests/canvas/ink_tests.cpp) gửi liên tiếp 130 nét, chờ đồng bộ rồi đếm `UpdateRequest` qua hai lần chạm tiếp theo. Bản thử đầu nhận 0 thay vì 1 dù 15/15 ca đo thời gian đạt. Sau khi [chờ lớp nền đồng bộ](../../app/src/canvas/input/gesture.cpp), ba lần thử độc lập và lần chạy cả bộ đều nhận đúng một yêu cầu.
+Ở M1, [lớp nền](../../app/src/canvas/render/scene.cpp) chỉ yêu cầu vẽ sớm khi chia ô. Mở rộng điều kiện sang trang có một texture có thể dùng mất yêu cầu này trong loạt nét tạo bộ đệm. Bài thử gửi liên tiếp 130 nét, chờ đồng bộ rồi đếm `UpdateRequest` qua hai lần chạm tiếp theo. Lần đầu nhận 0 thay vì 1 dù 15/15 ca đo thời gian đạt. Sau khi chờ đồng bộ, ba lần thử độc lập và lần chạy cả bộ đều nhận đúng một yêu cầu. Ở [M7](PERFORMANCE.md#lần-chạm-ngay-sau-khi-tạo-bộ-đệm), đã đo chi phí của yêu cầu này và bỏ nó. [Bài thử Wayland](../../app/tests/canvas/ink_tests.cpp) hiện kiểm tra cả hai nét đều được gửi mà không cần yêu cầu thêm.
 
 Đo lại bằng `ink-benchmark --stress --presentation` theo [quy trình M0](#v33--thiết-bị-và-phương-pháp). Dùng đúng tệp thực thi đối chứng M0. Mỗi kích thước có năm cặp xen kẽ. Tách riêng năm cặp thăm dò ở 1180 × 800 trước khi sửa lần cuối. Lượt đối chứng đầu trong loạt thăm dò trùng khoảng năm giây với kiểm thử ngoài màn hình. Loạt chính chạy sau khi các bộ kiểm thử kết thúc.
 

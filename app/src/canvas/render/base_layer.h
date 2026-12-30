@@ -35,7 +35,6 @@ public:
     QPointer<BaseLayer> retiring;
     QHash<QPoint, InkTile *> tiles;
     int tileSide = 0;
-    bool firstCachedContact = false;
     int lastInkId = 0;
     int groupStart = 0;
     QPointer<QQuickItem> transformed;
