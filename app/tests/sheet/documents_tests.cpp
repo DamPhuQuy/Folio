@@ -26,6 +26,8 @@ private slots:
     {
         QVERIFY(temp.isValid());
         QCoreApplication::setOrganizationName("Folio tests");
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, temp.filePath("settings"));
         Canvas::configureSurface();
     }
 
@@ -99,6 +101,64 @@ private slots:
         QVERIFY(!ink.beginSession(path, "restore", nullptr));
         QVERIFY(ink.storeSession(nullptr));
         QCOMPARE(QFileInfo(path).size(), size);
+    }
+
+    void unchangedViewDoesNotRewriteSettings()
+    {
+        WritingSheet ink;
+        QVERIFY(ink.beginSession(temp.filePath("unchanged.json"), "blank", nullptr));
+        QVERIFY(ink.saveAs(path("unchanged")));
+        ink.captureView(1.25, 40, 60);
+        QVERIFY(ink.finishSession());
+        QFile file(QSettings().fileName());
+        QVERIFY(file.fileName().startsWith(temp.path() + '/'));
+        QVERIFY(file.open(QIODevice::ReadWrite));
+        QVERIFY(file.setFileTime(QDateTime::fromSecsSinceEpoch(1600000000), QFileDevice::FileModificationTime));
+        file.close();
+        const auto before = QFileInfo(file).lastModified();
+        QVERIFY(ink.finishSession());
+        QCOMPARE(QFileInfo(file).lastModified(), before);
+        ink.captureView(1.25, 40, 61);
+        QVERIFY(ink.finishSession());
+        const auto key = "view/" + QString::fromLatin1(QUrl::toPercentEncoding(ink.filePath()));
+        QCOMPARE(QSettings().value(key).toList().value(3).toDouble(), 61.);
+        QCOMPARE(QSettings().value("lastDocument").toString(), ink.filePath());
+    }
+
+    void switchingTabsSavesEditsAndRecordsTheFinalVisit()
+    {
+        WritingSheet ink;
+        QVERIFY(ink.beginSession(temp.filePath("cycling.json"), "blank", nullptr));
+        const auto a = path("cycling-a"), b = path("cycling-b"), c = path("cycling-c");
+        QVERIFY(ink.saveAs(a));
+        QVERIFY(ink.newDocument());
+        QVERIFY(ink.saveAs(b));
+        QVERIFY(ink.newDocument());
+        QVERIFY(ink.saveAs(c));
+        QVERIFY(text(ink, "Giữ lại").isEmpty());
+        QSignalSpy visits(&ink, &WritingSheet::fileOpened);
+        QVERIFY(ink.activateTab(0));
+        QVERIFY(ink.activateTab(1));
+        QCOMPARE(visits.size(), 0);
+        Document::File file;
+        QString error;
+        Page page;
+        QVERIFY(Document::open(file, c.toLocalFile(), error));
+        QVERIFY(Document::load(file, 0, page, error));
+        QCOMPARE(page.strokes.size(), 1);
+        QCOMPARE(page.strokes.first().object["txt"].toString(), "Giữ lại");
+        QTRY_COMPARE(visits.size(), 1);
+        QCOMPARE(visits.first().first().toString(), b.toLocalFile());
+        QCOMPARE(QSettings().value("lastDocument").toString(), b.toLocalFile());
+        QVERIFY(ink.activateTab(0));
+        QVERIFY(ink.finishSession());
+        QCOMPARE(visits.size(), 2);
+        QCOMPARE(QSettings().value("lastDocument").toString(), a.toLocalFile());
+        QVERIFY(ink.activateTab(1));
+        QVERIFY(ink.saveAs(path("cycling-copy")));
+        QTest::qWait(320);
+        QCOMPARE(visits.size(), 3);
+        QCOMPARE(visits.last().first().toString(), ink.filePath());
     }
 
     void restoreOnlyActiveTab()

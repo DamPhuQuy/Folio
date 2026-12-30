@@ -205,6 +205,8 @@ Cả sáu tệp thử qua `integrity_check` và `foreign_key_check`. Đã đối
 
 Đã kiểm tra riêng điều hướng bàn phím trong cửa sổ thật qua AT-SPI, gồm thứ tự Tab, tên, trạng thái và tiêu điểm. Bổ sung tên ô cỡ chữ, sửa đường Tab trong khung chữ. Ca xuất PDF ở kích thước nhỏ nay kiểm tra cả kích thước thực của cửa sổ sau khi trình quản lý cửa sổ xếp ô. **Chưa xác minh** lời đọc thực tế bằng trình đọc màn hình.
 
+Khi so nút Done giữa General và Writing ở 750 × 480 trên OpenGL, 5/10 cặp ảnh giống hệt. Năm cặp còn lại khác đúng một điểm ảnh ở cạnh chữ trong 2.664 điểm ảnh, tối đa một mức trên thang 0–255. [Bài thử](../../app/tests/qml/ui_tests.cpp) vẫn kiểm tra đúng kích thước và độ trong suốt của từng điểm ảnh. Chỉ trên OpenGL mới cho phép mỗi kênh RGB sai lệch một mức. Bản dựng phần mềm vẫn so toàn bộ ảnh chính xác.
+
 ## Ma trận V01–V40
 
 | Ca | Q | Thao tác | Điều kiện đạt |

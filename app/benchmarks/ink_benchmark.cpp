@@ -349,6 +349,7 @@ struct Benchmark : QObject {
     bool shown(const char *action, Clock::time_point start, int limit, QList<double> &samples)
     {
         // Use the same sync fence as pen events. A frame already in flight cannot complete this sample.
+        const auto issued = Clock::now();
         received.push_back(start);
         QEventLoop wait;
         QObject::connect(host, &QQuickWindow::frameSwapped, &wait, [&] {
@@ -368,6 +369,15 @@ struct Benchmark : QObject {
         samples.append(ms);
         qInfo("%s tab=%d page=%d %.3f ms %s", action, ui->tabIndex() + 1, ui->pageIndex() + 1, ms,
               ms <= limit ? "PASS" : "FAIL");
+        if (QCoreApplication::arguments().contains("--samples")) {
+            if (trace.empty() || trace.back().end != received.size())
+                return false;
+            const auto &[sync, ready, render, pass, done] = trace.back().phases;
+            qInfo("action_ms %s api=%.3f wait=%.3f sync=%.3f prepare=%.3f render=%.3f swap=%.3f",
+                  action, Milliseconds(issued - start).count(), Milliseconds(sync - issued).count(),
+                  Milliseconds(ready - sync).count(), Milliseconds(pass - ready).count(),
+                  Milliseconds(done - pass).count(), Milliseconds(submitted.back() - done).count());
+        }
         passed &= ms <= limit;
         return true;
     }
@@ -525,6 +535,10 @@ struct Benchmark : QObject {
         if (presetIndex >= 0 && !Measurements::preset(window, args.value(presetIndex + 1)))
             return false;
         if (!attach(*window))
+            return false;
+        // Tab changes in the primary window also persist the last active document.
+        if ((args.contains("--documents") || args.contains("--soak")) &&
+            (!temp.isValid() || !ui->beginSession(temp.filePath("session.json"), "blank", window)))
             return false;
         if (args.contains("--editing") || args.contains("--soak")) {
             QList<double> times;

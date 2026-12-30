@@ -59,8 +59,11 @@ void WritingSheet::applyDefaults(const QVariantMap &values)
 
 void WritingSheet::rememberLast()
 {
-    if (sessionLock && !filePath().isEmpty())
-        QSettings().setValue("lastDocument", filePath());
+    if (!sessionLock || filePath().isEmpty())
+        return;
+    QSettings local;
+    if (local.value("lastDocument").toString() != filePath())
+        local.setValue("lastDocument", filePath());
 }
 
 bool WritingSheet::loadTab(int index, const QString &path)
@@ -75,7 +78,8 @@ bool WritingSheet::loadTab(int index, const QString &path)
     auto file = tab.file;
     QString reason;
     int pageNumber = tab.number;
-    if (tab.deferred || path != tab.file.path) {
+    const bool live = !tab.deferred && path == tab.file.path;
+    if (!live) {
         const auto resolved = QFileInfo(path).canonicalFilePath();
         if (!resolved.endsWith(".folio", Qt::CaseInsensitive))
             return unavailable("Choose an existing .folio file.");
@@ -104,7 +108,7 @@ bool WritingSheet::loadTab(int index, const QString &path)
             takeLock(tab);
         tab.deferred = false;
     }
-    return switchTo(index, std::move(page));
+    return switchTo(index, std::move(page), live);
 }
 
 bool WritingSheet::locateTab(int index, const QUrl &url)

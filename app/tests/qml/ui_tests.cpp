@@ -553,10 +553,22 @@ private slots:
                     const auto dpr = image.devicePixelRatio();
                     const auto button = image.copy(QRectF(done->mapToScene({0, 0}) * dpr, done->size() * dpr).toRect());
                     QVERIFY(!button.isNull());
-                    if (section == "General")
+                    if (section == "General") {
                         footer = button;
-                    else
+                    } else if (window->rendererInterface()->graphicsApi() == QSGRendererInterface::OpenGL) {
+                        // Antialiased glyph edges can round one RGB level differently on the GPU.
+                        QCOMPARE(button.size(), footer.size());
+                        for (int y = 0; y < button.height(); ++y) {
+                            for (int x = 0; x < button.width(); ++x) {
+                                const auto a = button.pixel(x, y), b = footer.pixel(x, y);
+                                if (a != b)
+                                    QVERIFY(qAlpha(a) == qAlpha(b) && std::abs(qRed(a) - qRed(b)) <= 1 &&
+                                            std::abs(qGreen(a) - qGreen(b)) <= 1 && std::abs(qBlue(a) - qBlue(b)) <= 1);
+                            }
+                        }
+                    } else {
                         QCOMPARE(button, footer);
+                    }
                 }
                 if (!screenshots.isEmpty()) {
                     const auto path = QString("%1/settings-%2-%3.png").arg(screenshots).arg(size.width()).arg(section);

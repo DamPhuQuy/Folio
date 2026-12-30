@@ -112,7 +112,7 @@ void WritingSheet::captureView(qreal zoom, qreal x, qreal y)
     session().view = QVector3D(zoom, x, y);
 }
 
-void WritingSheet::rememberView()
+void WritingSheet::rememberView(bool persistVisit)
 {
     emit captureRequested();
     auto &tab = session();
@@ -127,10 +127,28 @@ void WritingSheet::rememberView()
     if (!tab.readOnly) {
         const auto canonical = QFileInfo(filePath()).canonicalFilePath();
         const auto pos = tab.view;
-        QSettings().setValue(viewKey(canonical.isEmpty() ? filePath() : canonical),
-                             QVariantList{file().pages.value(number), pos.x(), pos.y(), pos.z()});
+        const auto key = viewKey(canonical.isEmpty() ? filePath() : canonical);
+        const QVariantList view{file().pages.value(number), pos.x(), pos.y(), pos.z()};
+        QSettings local;
+        if (local.value(key).toList() != view)
+            local.setValue(key, view);
     }
+    if (persistVisit) {
+        if (tabVisit.isActive())
+            recordVisit();
+        else
+            rememberLast();
+    }
+}
+
+void WritingSheet::recordVisit()
+{
+    tabVisit.stop();
+    if (!standalone() || filePath().isEmpty())
+        return;
     rememberLast();
+    if (!draft())
+        emit fileOpened(filePath());
 }
 
 bool WritingSheet::finishSession()
@@ -142,7 +160,7 @@ bool WritingSheet::finishSession()
     return true;
 }
 
-bool WritingSheet::switchTo(int index, Page page)
+bool WritingSheet::switchTo(int index, Page page, bool live)
 {
     activeTab = index;
     auto &tab = session();
@@ -154,9 +172,11 @@ bool WritingSheet::switchTo(int index, Page page)
     documentUpdated();
     const auto view = tab.view;
     emit restoreView(view.x(), view.y(), view.z());
-    rememberLast();
-    if (!draft())
-        emit fileOpened(filePath());
+    // Cycling through open tabs only needs one update to Recent and the startup document.
+    if (live)
+        tabVisit.start();
+    else
+        recordVisit();
     return true;
 }
 
@@ -220,7 +240,10 @@ bool WritingSheet::activateTab(int index)
         return fail("No such tab.");
     if (activeTab == index)
         return true;
-    return finishSession() && loadTab(index, sessions[index]->file.path);
+    if (!save())
+        return false;
+    rememberView(false);
+    return loadTab(index, sessions[index]->file.path);
 }
 
 bool WritingSheet::closeTab(int index)
@@ -359,8 +382,8 @@ bool WritingSheet::saveAs(const QUrl &destination, bool onlyPage)
     saved();
     if (onlyPage)
         emit pageRequested(0);
-    rememberView();
-    emit fileOpened(filePath());
+    rememberView(false);
+    recordVisit();
     documentUpdated();
     if (removeDraft) {
         if (Document::identity(previous) != oldIdentity || !QFile::remove(previous))

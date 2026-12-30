@@ -83,6 +83,12 @@ draft. Use `Ctrl+Tab` or `Ctrl+Shift+Tab` to switch, `Ctrl+W` to close
 and `Ctrl+Shift+T` to reopen the last closed file. If a tab's file was
 renamed outside Folio, use **Locate…** or open the renamed file with `Ctrl+O`.
 
+Folio saves edits before leaving a tab. When you cycle through tabs that
+are already open, **Recent** and the startup document follow the tab you
+stop on. Folio waits about a quarter of a second and lets any current
+stroke finish before updating these preferences. Closing normally saves
+the choice immediately.
+
 ### Organize pages
 
 Scroll vertically or click the page counter and turn off **Continuous**.
@@ -400,7 +406,12 @@ reported window size, refresh rate, DPR and OpenGL renderer for every
 run. On a matching output, pass `-qwindowgeometry 3840x2160` if the
 application retains its initial window size. `--samples` logs the time
 from each scheduled event to dispatch and submission in microseconds.
-With `--presentation` it also logs the time to Wayland presentation.
+For actions such as opening a file or switching tabs, `action_ms` splits
+the total into application work, waiting for the frame, synchronization,
+preparation, rendering and submission. The ten-tab `--documents` and
+`--soak` cases use a temporary primary session to exercise saving the
+last active file. With `--presentation` the benchmark also logs the time
+to Wayland presentation for pen input and selection operations.
 
 ### Measuring input latency
 

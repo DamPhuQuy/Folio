@@ -161,11 +161,13 @@ private:
     static void takeLock(Session &tab);
     static QString draftPath(const QString &prefix);
     void saved();
-    void rememberView();
-    bool switchTo(int index, Page page);
+    void rememberView(bool persistVisit = true);
+    bool switchTo(int index, Page page, bool live = false);
+    void recordVisit();
     void rememberLast();
     bool loadTab(int index, const QString &path);
     QString sessionFile;
+    QTimer tabVisit;
     std::unique_ptr<QLockFile> sessionLock;
     QJsonObject defaultPaper;
     QVariantMap defaultTools;

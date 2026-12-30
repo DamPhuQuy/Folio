@@ -13,6 +13,14 @@ WritingSheet::WritingSheet(QQuickItem *parent) : Canvas(parent)
     defaultTools = toolState();
     loadPage(blankPage());
     setupAutosave();
+    tabVisit.setSingleShot(true);
+    tabVisit.setInterval(250);
+    connect(&tabVisit, &QTimer::timeout, this, [this] {
+        if (writing())
+            tabVisit.start();
+        else
+            recordVisit();
+    });
     connect(QGuiApplication::clipboard(), &QClipboard::dataChanged, this, &WritingSheet::clipboardChanged);
     connect(&output, &QFutureWatcher<Result>::finished, this, &WritingSheet::completeOutput);
 }
