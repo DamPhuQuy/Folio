@@ -15,23 +15,23 @@ Các phép đo [V33–V37](VERIFICATION.md#ma-trận-v01v40) dùng ngưỡng đ�
 
 ## V34 · Chỉnh sửa và viết tiếp sau khi dán
 
-**Mã `a1e415b` đạt 108/108 lượt**, gồm 9 kịch bản, mỗi kịch bản chạy 1 lần nguội và 5 lần nóng ở từng kích thước. Không có đối chứng cho thao tác dán và xoay nhóm trên v0.3.1. Mỗi nét có 200 mẫu. Phóng trang vừa vùng làm việc, tỷ lệ 0,637137 ở 1180 × 800 và 1,85414 ở 3840 × 2160.
+**RC8 `42f157b` đạt 108/108 lượt**, gồm 9 kịch bản, mỗi kịch bản chạy 1 lần nguội và 5 lần nóng ở từng kích thước. Lượt trước trên `a1e415b` cũng đạt 108/108. Không có đối chứng cho thao tác dán và xoay nhóm trên v0.3.1. Mỗi nét có 200 mẫu. Phóng trang vừa vùng làm việc, tỷ lệ 0,637137 ở 1180 × 800 và 1,85414 ở 3840 × 2160.
 
 Bảng ghi giá trị xấu nhất trong sáu lượt chuẩn cho mỗi ô, đơn vị ms. Hai cột nhả bút tính tới khung hoàn chỉnh sau khi bỏ bản xem trước. Thời gian Copy gồm tạo bản sửa được trong Folio và cung cấp PNG trên clipboard. Bài thử đọc PNG từ ứng dụng khác khi đang viết được báo riêng ở V35.
 
 | Số nét | Cửa sổ | Chọn | Copy | Paste | Kéo P99 | Xoay P99 | Nhả sau kéo | Nhả sau xoay |
 | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1.000 | 1180 × 800 | 6,957 | 48,554 | 29,927 | 17,922 | 17,989 | 36,783 | 36,387 |
-| 1.000 | 3840 × 2160 | 7,491 | 49,328 | 27,217 | 17,718 | 17,916 | 38,800 | 34,805 |
-| 5.000 | 1180 × 800 | 7,275 | 139,688 | 106,248 | 17,652 | 17,908 | 116,930 | 141,376 |
-| 5.000 | 3840 × 2160 | 8,412 | 156,891 | 108,635 | 18,010 | 18,198 | 123,774 | 141,574 |
-| 10.000 | 1180 × 800 | 7,126 | 241,364 | 243,434 | 17,824 | 17,528 | 237,709 | 283,707 |
-| 10.000 | 3840 × 2160 | 8,057 | 261,690 | 224,229 | 17,628 | 18,381 | 360,734 | 272,577 |
+| 1.000 | 1180 × 800 | 6,743 | 34,035 | 29,936 | 17,306 | 17,385 | 36,013 | 36,197 |
+| 1.000 | 3840 × 2160 | 7,211 | 37,849 | 25,772 | 17,189 | 17,343 | 36,662 | 38,289 |
+| 5.000 | 1180 × 800 | 7,649 | 100,637 | 122,935 | 17,572 | 18,474 | 133,480 | 161,843 |
+| 5.000 | 3840 × 2160 | 8,810 | 91,141 | 106,123 | 17,722 | 17,974 | 240,027 | 174,230 |
+| 10.000 | 1180 × 800 | 6,754 | 218,082 | 198,543 | 17,636 | 18,549 | 404,728 | 255,433 |
+| 10.000 | 3840 × 2160 | 6,413 | 222,883 | 213,339 | 17,764 | 19,091 | 450,963 | 411,848 |
 
-- Thêm một chấm cố định vào trang đích rồi dán 5.000 nét. P99 kéo và xoay cao nhất là 17,841 và 18,164 ms. Khi dịch các nét chồng và đổi lực nhấn, hai số đo là 18,016 và 18,135 ms.
-- Dán 1.000 nét cùng ảnh 2.800 × 1.800 và chữ tiếng Việt. P99 kéo cao nhất là 18,111 ms, nhả sau kéo 42,293 ms. Đã xác nhận khóa xoay cả nhóm.
-- Trong 36 lượt viết ngay sau khi dán, cả ba bút đều đạt, tổng cộng 108 chuỗi. Chạm đầu chậm nhất 17,634 ms, P99 cao nhất 24,777 ms, khoảng cập nhật dài nhất 29,390 ms.
-- Đã đọc lại và kiểm tra 103.200.000 mẫu sau khi dán, tính cả các lần lặp. Có 24 lần thử thêm 10.000 nét vào chính trang nguồn vượt ngân sách. Tất cả bị từ chối trong tối đa 43,201 ms, số đối tượng, lịch sử và trạng thái sửa giữ nguyên. Các lần từ chối tách khỏi thời gian dán thành công.
+- Thêm một chấm cố định vào trang đích rồi dán 5.000 nét. P99 kéo và xoay cao nhất là 18,294 và 18,442 ms. Khi dịch các nét chồng và đổi lực nhấn, hai số đo là 17,943 và 17,530 ms.
+- Dán 1.000 nét cùng ảnh 2.800 × 1.800 và chữ tiếng Việt. P99 kéo cao nhất là 18,343 ms, nhả sau kéo 42,733 ms. Đã xác nhận khóa xoay cả nhóm.
+- Trong 36 lượt viết ngay sau khi dán, cả ba bút đều đạt, tổng cộng 108 chuỗi. Chạm đầu chậm nhất 30,654 ms, P99 cao nhất 25,654 ms, khoảng cập nhật dài nhất 30,654 ms.
+- Đã đọc lại và kiểm tra 103.200.000 mẫu sau khi dán, tính cả các lần lặp. Có 24 lần thử thêm 10.000 nét vào chính trang nguồn vượt ngân sách. Tất cả bị từ chối trong tối đa 38,363 ms, số đối tượng, lịch sử và trạng thái sửa giữ nguyên. Các lần từ chối tách khỏi thời gian dán thành công.
 
 ## Những thay đổi đã đo riêng khi phát triển
 
@@ -217,7 +217,34 @@ Trong 56 lượt còn lại, so sánh yêu cầu vẽ sớm ở M1 (`push`) vớ
 
 Khi thử lại với năm nét ngắn, cả 28 lượt đều đạt. P99 cao nhất từ 19,103 xuống 17,769 ms ở cỡ nhỏ và từ 23,566 xuống 19,219 ms ở 4K. Lần chạm ngay sau khi tạo bộ đệm có thể chậm hơn. Đã bỏ yêu cầu gửi sớm và giữ [bộ hẹn giờ 20 ms](../../app/src/canvas/input/gesture.cpp) để [thử lại khi khung vẫn đang chờ](../../app/src/canvas/canvas.cpp).
 
+### Chạm sang trang bên cạnh ở RC8
+
+Ngày 31/12/2026, `42f157b` hoàn thành 20 kịch bản trên hai kích thước cửa sổ. Có 290 tiến trình ứng viên và 182 đối chứng, tổng cộng 541.920 mẫu. Hai lượt gián đoạn ghi riêng bên dưới. Ứng viên đạt 66/66 chuỗi Natural, 420/420 lần chuyển tab, 1.428/1.428 nét ngắn và 1.512/1.512 chuỗi viết sau nghỉ. Riêng hai bài có ứng dụng khác đọc clipboard, 504/504 ảnh nhận được khớp từng điểm ảnh ở mỗi bản. v0.3.1 trượt cả 504 chuỗi, RC8 đạt cả 504. Trung vị thay đổi tổng CPU khi viết Natural là −8,179% ở cỡ nhỏ và −7,107% ở 4K.
+
+Còn sáu lần trượt ở ứng viên. Với `--stress` tại 1180 × 800, nét dài có P99 39,973 ms và khoảng cập nhật 98,252 ms, gồm 83,375 ms chuẩn bị khung. Với `--dense` ở 4K, một lần viết trên cùng trang có P99 34,007 ms. Bốn lần chuyển sang trang kế mất 33,481 đến 40,562 ms. Cả bốn lần, quá trình tự lưu đã kết thúc. Tính cả hai kích thước, RC8 trượt 5/224 chuỗi `--dense`, v0.3.1 trượt 30/224.
+
+[Đo riêng việc dùng lại ảnh giấy](measurements/m7/paper.tsv) với [mã băm từng tệp](measurements/m7/paper-hash.tsv). Mỗi hàng là một lần đặt bút sang trang bên, công cụ 1 là Pen, 3 là Highlighter. Các cột bắt đầu bằng `run_` ghi số liệu cả tiến trình. Đo số byte cấp mới bằng `AMDGPU_GEM_CREATE` từ hạn gửi mẫu đầu đến lúc Qt gửi khung chứa mẫu đó. Số byte tích lũy có thể bao gồm cả vùng được giải phóng ngay sau đó.
+
+Đầu tiên, thử cả sáu thứ tự của ba cách ở từng kích thước, sau 65 và 1.000 ms. Trên 48 lần chạm mỗi cách, giữ nguyên (`normal`) và dùng chung điểm ảnh của trang hiện tại (`share`) đều đạt. Lưu riêng dải ảnh đã rút gọn (`strip`) trượt một lần ở 1180 × 800, chạm đầu mất 46,392 ms. Chọn `share` vì giảm cấp phát mà không cần giữ thêm bản sao dải ảnh.
+
+Tiếp theo, đo trọn bài `--dense`, sáu cặp đảo thứ tự mỗi kích thước. Mỗi ô bảng dưới dùng 48 lần chạm sang trang bên, gồm cả nghỉ 2 và 5 giây. Hai cách đều đạt trong đợt chẩn đoán này. Cột cấp phát ghi trung bình, cột chuẩn bị dùng trung vị. Các cột thời gian tính bằng ms.
+
+| Cửa sổ | Dùng lại giấy | Cấp phát (MiB) | Chuẩn bị | Chạm đầu trung vị | P95 | Chậm nhất | Chạm đầu trung vị đến Wayland |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1180 × 800 | Không | 24,761 | 4,228 | 12,035 | 19,670 | 21,399 | 12,21 |
+| 1180 × 800 | Có | 3,476 | 1,373 | 8,921 | 14,675 | 15,185 | 9,18 |
+| 3840 × 2160 | Không | 24,761 | 3,839 | 11,678 | 16,318 | 16,372 | 11,82 |
+| 3840 × 2160 | Có | 3,559 | 0,797 | 8,591 | 14,477 | 14,553 | 8,76 |
+
+[Lớp giấy](../../app/src/canvas/render/scene.cpp) so bảng màu và từng hàng điểm ảnh của giấy dùng màu lập chỉ mục. Chỉ giữ texture khi độ phân giải hiển thị, hệ số thu và trạng thái đổi màu đều khớp. [Kiểm tra OpenGL](../../app/tests/canvas/ink_tests.cpp) đổi giấy, mực, bảng màu, độ phóng đại và cách hiển thị giấy thích ứng.
+
 ## Lượt bị gián đoạn
+
+Trong đợt RC8, lượt nóng số 5 của ứng viên ở 4K với `--export` dừng sau 5/18 chuỗi và 25.000 trang PDF. Cả năm chuỗi có đủ 100 mẫu ở Qt và đạt, thiếu bước tổng hợp Wayland. Nguồn đã thay đổi giữa lúc chọn phiên bản và lúc tạo bản chụp. Bộ xuất từ chối xuất bản khác với phiên bản đã chọn. Đã thử lại từ đầu cặp số 5. Mã SHA-256 của log là `ad244cc464deb872a17d3c0d9f336c101112af4845d8e7f8965642282299926f`, của bộ đếm là `9687f0f7cbcef9a0b38c3c1feb81fe8de9f44f7e5509e1a63c2311d6909f8597`. Đã kiểm tra riêng thao tác thử lại của người dùng trong [hồ sơ nghiệm thu](VERIFICATION.md).
+
+Trong đợt RC8, v0.3.1 ở 4K báo SQLite `database is locked` khi kiểm tra tự lưu ở lượt nóng số 2 của `--burst`. Cảnh báo cho biết Folio đã lưu trang phục hồi. Tệp gốc chưa ghi được thay đổi. Bài thử kết thúc trước bước đọc lại và tổng hợp phản hồi Wayland. Trong 42 nét đã đo phía Qt, nét thứ 37 trượt với P99 108,598 ms, khoảng cập nhật 107,973 ms và bước đổi bộ đệm 107,921 ms. Trong 11,100 giây có số liệu DRM, tổng thời gian Linux ghi nhận ít nhất một tác vụ chờ I/O trên máy tăng 9,175 giây. Chưa xác định tác vụ giữ khóa. Không thể kết luận tải I/O gây lỗi.
+
+Đã giữ lượt này riêng với các cặp đủ số liệu và chạy lại từ đầu cặp số 2. Mã SHA-256 của log là `8909e217993cab51689c0df7aa7b6322438f58469e08cbaf2eded5757d069b1f`, của bộ đếm là `f4ba5f35163e2e4d1ccb7bfddf639b32ebef83658a43da7e338cff9b7b379bb0`. Lượt trượt này cộng thêm vào số liệu v0.3.1 nếu chỉ xét độ trễ phía Qt.
 
 Trong bài `--settings` của `5e3fb2d` ở 4K, lần đầu chạy ứng viên cho cặp nóng số 5, Linux trả lỗi I/O khi đọc chế độ nguồn sau khi tiến trình thoát. Lượt đó khởi động trong 498,403 ms và đạt cả ba chuỗi. P99 của Calligraphy, Pen và Highlighter lần lượt là 16,871, 17,107 và 17,473 ms. Giữ riêng lượt này vì không đủ bằng chứng về chế độ nguồn ở cuối lượt. Mã SHA-256 của log là `6b8506235884ee506937f0671d57cf4fbc3d07a6a8485cdadbf6bd31b5f99296`. Mã của bộ đếm DRM là `bddb622ca2680f1758342d8d8a75392714959ee11fd5d0d8052ea4e1a901248b`. Đã kiểm tra nguồn và chạy lại từ đầu cặp số 5. Trình thu số liệu thử đọc lại cảm biến nếu gặp lỗi I/O, tối đa bốn lần cách nhau 150 ms, trước hoặc sau tiến trình đo.
 

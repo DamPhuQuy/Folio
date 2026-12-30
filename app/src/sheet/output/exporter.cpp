@@ -295,8 +295,9 @@ void Exporter::retry()
 {
     if (active || job.sources.isEmpty())
         return;
+    // Retry unreadable inputs, but keep every confirmed document revision pinned.
     for (auto &source : job.sources)
-        if (!source.file.path.isEmpty() && (source.current < 0 || !source.error.isEmpty()))
+        if (!source.file.path.isEmpty() && !source.error.isEmpty())
             source.refresh();
     launch();
 }

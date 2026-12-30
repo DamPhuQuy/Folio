@@ -2,6 +2,7 @@
 #include "canvas/render/adaptive.h"
 #include "canvas/render/page_node.h"
 #include "canvas/tools/stencil.h"
+#include "page/paper/paper.h"
 
 #include <QQmlProperty>
 #include <QQuickWindow>
@@ -38,6 +39,10 @@ bool compactPaper(QImage &image)
 
 // A drag can transform the cached ink without moving the paper underneath it.
 class Canvas::PaperLayer final : public QQuickItem {
+    QImage source;
+    int renderedWidth = 0, reduction = 0;
+    bool recolored = false;
+
 public:
     int paperWidth = 0;
 
@@ -49,11 +54,23 @@ public:
 
     QSGNode *updatePaintNode(QSGNode *old, UpdatePaintNodeData *) override
     {
-        delete old;
         auto *canvas = static_cast<Canvas *>(parentItem());
-        if (canvas->current.background.isNull())
+        const auto &page = canvas->current;
+        const bool adapt = canvas->adaptive && !canvas->darkPaper && Adaptive::allowed(page);
+        const bool indexed = page.background.format() == QImage::Format_Indexed8;
+        // Share the active page's pixels. Reuploading identical ruled paper stalls a press on the next page.
+        const bool reuse = old && indexed && paperWidth == renderedWidth && page.reduction == reduction
+                           && adapt == recolored && samePaperImage(source, page.background);
+        source = indexed ? page.background : QImage{};
+        if (reuse)
+            return old;
+        delete old;
+        if (page.background.isNull())
             return nullptr;
-        auto image = canvas->current.background;
+        renderedWidth = paperWidth;
+        reduction = page.reduction;
+        recolored = adapt;
+        auto image = page.background;
         // Smooth scaling expands indexed paper to RGB. Compact it first when it fits a texture.
         const bool preview = paperWidth < image.width();
         const bool compact = (!preview || image.height() <= 4096) && compactPaper(image);
@@ -62,8 +79,8 @@ public:
             if (!scaled.isNull())
                 image = scaled;
         }
-        if (canvas->adaptive && Adaptive::allowed(canvas->current))
-            image = Adaptive::paper(canvas->current, std::move(image));
+        if (adapt)
+            image = Adaptive::paper(page, std::move(image));
         auto *texture = window()->createTextureFromImage(image, QQuickWindow::TextureHasMipmaps);
         const auto imageNode = [&] {
             auto *node = window()->createImageNode();
@@ -77,7 +94,7 @@ public:
         if (compact) {
             // Stretch only the uniform middle, preserving both margins at their original scale.
             constexpr int side = 3 * edge / 4;
-            const auto margin = canvas->implicitWidth() * side / canvas->current.background.width();
+            const auto margin = canvas->implicitWidth() * side / page.background.width();
             paper->setSourceRect(0, 0, side, image.height());
             paper->setRect(0, 0, margin, canvas->implicitHeight());
             auto *middle = imageNode();

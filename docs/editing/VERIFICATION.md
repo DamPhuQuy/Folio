@@ -207,6 +207,14 @@ Cả sáu tệp thử qua `integrity_check` và `foreign_key_check`. Đã đối
 
 Khi so nút Done giữa General và Writing ở 750 × 480 trên OpenGL, 5/10 cặp ảnh giống hệt. Năm cặp còn lại khác đúng một điểm ảnh ở cạnh chữ trong 2.664 điểm ảnh, tối đa một mức trên thang 0–255. [Bài thử](../../app/tests/qml/ui_tests.cpp) vẫn kiểm tra đúng kích thước và độ trong suốt của từng điểm ảnh. Chỉ trên OpenGL mới cho phép mỗi kênh RGB sai lệch một mức. Bản dựng phần mềm vẫn so toàn bộ ảnh chính xác.
 
+### Kiểm tra bổ sung sau thử tải
+
+**Khóa ghi SQLite.** Trong hồ sơ thử riêng, tạo sổ hai trang, giữ `BEGIN IMMEDIATE` ở kết nối thứ hai rồi sửa chữ Việt và lưu. Folio báo tệp gốc chưa được ghi và hướng dẫn lưu trang riêng. Sau khi nhả khóa, đọc lại thấy trang gốc chưa đổi và bản phục hồi chứa chính xác nội dung mới. Lưu lại thành công, còn đủ hai trang và trang thứ hai không đổi.
+
+**Thử lại khi xuất.** Trong bài xuất PDF đồng thời với tự lưu, bộ xuất nhận biết tệp nguồn đã đổi và dừng trước khi xuất nhầm phiên bản. [Ca hồi quy](../../app/tests/sharing/exporter_tests.cpp) dùng một tệp ngoài tab đang mở, đổi nền từ đỏ sang xanh giữa lúc xem trước và lúc chụp dữ liệu. RC8 từ chối đúng ở lần đầu nhưng lệnh **Retry failed** đọc lại phiên bản mới và thay ảnh đích bằng ảnh xanh. Đây là lỗi P0 do có thể chia sẻ nội dung chưa được xác nhận.
+
+Đã sửa [lệnh thử lại](../../app/src/sheet/output/exporter.cpp) để giữ phiên bản nguồn đã xác nhận, chỉ mở lại đầu vào chưa đọc được. Khi không thể chụp bản đã chọn, [bộ xuất](../../app/src/sharing/output/batch.cpp) hướng dẫn mở lại Export để xác nhận bản mới. Bài thử hiện giữ nguyên ảnh đỏ sau cả hai lần, báo chưa ghi tệp nào, rồi xuất ảnh xanh sau khi lập lại danh sách và xác nhận. Đã kiểm tra thêm tệp hỏng được sửa, PDF gộp, hủy và xác nhận trong lúc tự lưu.
+
 ## M8 · AppImage Linux x86-64
 
 **V38 · Ứng viên cục bộ.** Dựng từ `c40baab0925cc9c10df45e397afd870b39eab986`, cây `app` là `176d6f0819b766ed7259760ac02fb2e0cccf8936`. Tách nguồn bằng `git archive` trên máy. Bản thử dùng số phiên bản 0.4.0 của ứng dụng. Tên RC5 chỉ lần dựng trong hồ sơ kiểm tra.

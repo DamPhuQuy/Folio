@@ -291,6 +291,45 @@ private slots:
         QVERIFY(!ready.last().first().toString().isEmpty());
     }
 
+    void retryKeepsConfirmedVersion()
+    {
+        const auto path = tmp.filePath("External.folio");
+        const auto target = tmp.filePath("Shared.png");
+        const auto folder = QUrl::fromLocalFile(tmp.path());
+        const auto red = blankPage({{"size", "a8"}, {"bg", "red"}});
+        const auto blue = blankPage({{"size", "a8"}, {"bg", "blue"}});
+        QString error;
+        Document::File file;
+        QVERIFY(Document::create(file, path, red, error));
+        QVERIFY(red.background.save(target));
+
+        WritingSheet sheet;
+        Exporter exporter;
+        QSignalSpy done(&exporter, &Exporter::finished);
+        const auto plan = [&] {
+            exporter.prepare(&sheet, {}, {path});
+            return exporter.plan(1, {}, "png", "Shared", false, true, true);
+        };
+        QCOMPARE(plan()["pages"].toInt(), 1);
+        // A different tab changes the source between preview and the snapshot.
+        QVERIFY(Document::save(file, 0, blue, error));
+        QCOMPARE(exporter.start(&sheet, folder, Output::Replace), QString());
+        QTRY_COMPARE(done.size(), 1);
+        QVERIFY(done.last().last().toBool());
+        QCOMPARE(QImage(target).pixelColor(10, 10), QColor(Qt::red));
+        exporter.retry();
+        QTRY_COMPARE(done.size(), 2);
+        QCOMPARE(QImage(target).pixelColor(10, 10), QColor(Qt::red));
+        QVERIFY(done.last().at(2).value<QList<QUrl>>().isEmpty());
+        QVERIFY(done.last().at(1).toStringList().join(' ').contains("reopen Export"));
+
+        QCOMPARE(plan()["pages"].toInt(), 1);
+        QCOMPARE(exporter.start(&sheet, folder, Output::Replace), QString());
+        QTRY_COMPARE(done.size(), 3);
+        QVERIFY(!done.last().last().toBool());
+        QCOMPARE(QImage(target).pixelColor(10, 10), QColor(Qt::blue));
+    }
+
     void confirmDuringAutosave()
     {
         Document::File file;

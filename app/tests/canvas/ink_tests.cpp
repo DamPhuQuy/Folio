@@ -154,6 +154,12 @@ private slots:
         page.background = page.background.copy();
         s.canvas.loadPage(page);
         QCOMPARE(sample(), QColor(Qt::white));
+        s.canvas.setAdaptivePaper(true);
+        QVERIFY(sample().lightness() < 60);
+        page.flattened = true;
+        s.canvas.loadPage(page);
+        QCOMPARE(sample(), QColor(Qt::white));
+        s.canvas.setAdaptivePaper(false);
         page.background.setColor(0, qRgb(0, 0, 255));
         s.canvas.loadPage(page);
         QCOMPARE(sample(), QColor(Qt::blue));
@@ -186,6 +192,15 @@ private slots:
             const bool margin = (x >= 56 && x < 60) || (x >= 340 && x < 344);
             QCOMPARE(ruled.pixelColor(x, 27), QColor(margin ? Qt::red : Qt::blue));
         }
+        // The same source pixels at full resolution can cover twice the physical paper.
+        const auto half = s.canvas.scale();
+        s.canvas.setScale(half * 2);
+        QCOMPARE(s.window.grabWindow().pixelColor(115, 54), QColor(Qt::red));
+        page.reduction = 2;
+        s.canvas.loadPage(page);
+        QCOMPARE(s.window.grabWindow().pixelColor(230, 108), QColor(Qt::red));
+        page.reduction = 1;
+        s.canvas.setScale(half);
         // An indexed image may also have details between the margins.
         for (int y = 0; y < 128; ++y)
             std::fill_n(page.background.scanLine(y) + 380, 8, 2);
@@ -193,8 +208,16 @@ private slots:
         QCOMPARE(s.window.grabWindow().pixelColor(192, 27), QColor(Qt::red));
     }
 
+    void paperDetailFollowsZoom_data()
+    {
+        QTest::addColumn<bool>("indexed");
+        QTest::newRow("rgb") << false;
+        QTest::newRow("indexed") << true;
+    }
+
     void paperDetailFollowsZoom()
     {
+        QFETCH(bool, indexed);
         Surface s;
         QVERIFY(showForCapture(s.window));
         Page page;
@@ -204,6 +227,8 @@ private slots:
             for (int x = 0; x < page.background.width(); ++x)
                 line[x] = x % 2 ? qRgb(255, 255, 255) : qRgb(0, 0, 0);
         }
+        if (indexed)
+            page.background = page.background.convertToFormat(QImage::Format_Indexed8);
         s.canvas.setTransformOrigin(QQuickItem::TopLeft);
         // The offscreen OpenGL surface can clip the top rows at fractional display scales.
         s.canvas.setY(s.window.height() - 32);

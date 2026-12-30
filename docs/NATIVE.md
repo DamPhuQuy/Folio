@@ -278,7 +278,9 @@ Export a folder from its context menu. Keep both files on a collision,
 skip the item or explicitly replace it. Cancel leaves completed files in
 place. **Keep both** previews the available names. In **Results**, use
 **Open** next to a file to open the version just exported. A merged PDF
-needs every input. Check the summary before retrying.
+needs every input. **Retry failed** uses the same document versions you
+confirmed. Folio can retry an unreadable input once you restore it. If a
+document changed, reopen Export to review the new version before exporting.
 
 If the document title is hidden, use **More tools → Document…**.
 **Copy page as picture** puts a rendered page on the clipboard.

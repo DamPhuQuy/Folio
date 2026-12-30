@@ -87,6 +87,9 @@ On page load the [scene graph](../app/src/canvas/render/scene.cpp) sizes the pap
 texture for the current zoom and device pixel ratio. A small view can use a
 filtered preview. Zooming beyond its resolution replaces it with the original
 image once. The document keeps the original pixels for saving and export.
+When two pages have identical indexed paper, Folio reuses the texture if
+the palette, pixel data, display resolution, reduction and adaptive colors
+match. The reference image shares pixels with the active page.
 
 Paper sits below a separate ink layer. At a zoom that fits the cache, a
 whole-page drag moves the ink texture. A large paste of ink over an existing

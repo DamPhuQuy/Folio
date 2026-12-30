@@ -287,6 +287,8 @@ Report run(const Batch &job, FunctionRef<bool(int, const QString &)> progress)
                 source.error = snapshots.errorString();
             else if (Document::copy(source.file, path, source.error))
                 Document::open(source.file, path, source.error);
+            else
+                source.error += " To use a newer version, reopen Export.";
         }
     }
     QMap<int, QList<int>> failed;
