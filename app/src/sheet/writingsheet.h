@@ -164,12 +164,14 @@ private:
     static QString draftPath(const QString &prefix);
     void saved();
     void rememberView(bool persistVisit = true);
+    void flushViews();
     bool switchTo(int index, Page page, bool live = false);
     void recordVisit();
     void rememberLast();
     bool loadTab(int index, const QString &path);
     QString sessionFile;
     QTimer tabVisit;
+    QMap<QString, QVariantList> pendingViews;
     std::unique_ptr<QLockFile> sessionLock;
     QJsonObject defaultPaper;
     QVariantMap defaultTools;

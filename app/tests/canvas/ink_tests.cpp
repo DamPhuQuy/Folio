@@ -14,6 +14,15 @@
 class CanvasTests : public QObject {
     Q_OBJECT
 
+    struct UpdateRequests : QObject {
+        int requests = 0;
+        int blockFirst = 0;
+        bool eventFilter(QObject *, QEvent *event) override
+        {
+            return event->type() == QEvent::UpdateRequest && ++requests <= blockFirst;
+        }
+    };
+
     static bool showForCapture(QQuickWindow &window)
     {
         // A focus change cancels an active stroke. These tests inject tablet events directly.
@@ -393,21 +402,22 @@ private slots:
         };
         const QPoint away = (center * density).toPoint() + QPoint(90, 0);
         QCOMPARE(s.window.grabWindow().pixelColor(away), QColor(Qt::white));
-        const auto layers = [&] {
-            int count = 0;
+        const auto tiles = [&] {
+            QList<QSize> sizes;
             for (auto *item : s.canvas.findChildren<QQuickItem *>())
-                count += QQmlProperty::read(item, "layer.enabled").toBool();
-            return count;
+                if (QQmlProperty::read(item, "layer.enabled").toBool())
+                    sizes.append(QQmlProperty::read(item, "layer.textureSize").toSize());
+            return sizes;
         };
         if (density <= 2) {
-            QCOMPARE(layers(), 1);
+            QCOMPARE(tiles().size(), 1);
             content->setPosition(center - QPointF(512, 128) * s.canvas.scale());
             QCOMPARE(s.window.grabWindow().pixelColor(away), QColor(Qt::white));
-            QCOMPARE(layers(), 0);
+            QVERIFY(tiles().isEmpty());
         }
         scroll();
         check(false);
-        QCOMPARE(layers(), 4);
+        QCOMPARE(tiles().size(), 4);
         s.canvas.setTool(Canvas::Eraser);
         s.canvas.setSegmentEraser(true);
         s.stroke(center, center);
@@ -422,6 +432,8 @@ private slots:
             s.canvas.setScale(scale / density);
             scroll();
             check(false);
+            const int side = scale == 2 ? 256 : 512;
+            QCOMPARE(tiles(), QList<QSize>(4, QSize(side, side)));
         }
 
         // The preview must leave the upper tiles as the selection moves down.
@@ -435,10 +447,10 @@ private slots:
         QVERIFY(std::abs(preview.pixelColor((target * density).toPoint()).red() - 127) <= 2);
         s.tablet(QEvent::TabletRelease, target, 0);
         QVERIFY(!s.window.grabWindow().isNull());
-        QCOMPARE(layers(), 2);
+        QCOMPARE(tiles().size(), 2);
         s.canvas.undo();
         check(false);
-        QCOMPARE(layers(), 4);
+        QCOMPARE(tiles().size(), 4);
 
         s.stroke(center, center);
         QVERIFY(s.canvas.beginRotation());
@@ -514,15 +526,7 @@ private slots:
             QSKIP("Wayland frame scheduling");
         Surface s;
         QVERIFY(showForCapture(s.window));
-        struct Updates : QObject {
-            int count = 0;
-            bool eventFilter(QObject *, QEvent *event) override
-            {
-                if (event->type() == QEvent::UpdateRequest)
-                    ++count;
-                return false;
-            }
-        } updates;
+        UpdateRequests updates;
         s.window.installEventFilter(&updates);
         // Cross the cache threshold in one burst, before Qt synchronizes the layer.
         for (int i = 0; i < 130; ++i)
@@ -530,11 +534,11 @@ private slots:
         QSignalSpy frame(&s.window, &QQuickWindow::frameSwapped);
         QVERIFY(frame.wait());
         QCoreApplication::sendPostedEvents(&s.window, QEvent::UpdateRequest);
-        updates.count = 0;
+        updates.requests = 0;
         for (int i = 0; i < 2; ++i) {
             s.stroke({10, 40}, {80, 40});
             QCoreApplication::sendPostedEvents(&s.window, QEvent::UpdateRequest);
-            QCOMPARE(updates.count, 1);
+            QCOMPARE(updates.requests, 1);
         }
     }
 
@@ -544,13 +548,8 @@ private slots:
             QSKIP("Wayland frame scheduling");
         Surface s;
         QVERIFY(showForCapture(s.window));
-        struct Delay : QObject {
-            int requests = 0;
-            bool eventFilter(QObject *, QEvent *event) override
-            {
-                return event->type() == QEvent::UpdateRequest && ++requests == 1;
-            }
-        } delay;
+        UpdateRequests delay;
+        delay.blockFirst = 1;
         s.window.installEventFilter(&delay);
         QSignalSpy frame(&s.window, &QQuickWindow::frameSwapped);
         s.stroke({10, 40}, {80, 40});
@@ -561,6 +560,27 @@ private slots:
         s.stroke({10, 60}, {80, 60});
         QTRY_VERIFY_WITH_TIMEOUT(!frame.isEmpty(), 300);
         QCOMPARE(s.canvas.sheet().strokes.size(), 2);
+    }
+
+    void syncedTipDoesNotRetryAnErase()
+    {
+        if (!QGuiApplication::platformName().startsWith("wayland"))
+            QSKIP("Wayland frame scheduling");
+        Surface s;
+        QVERIFY(showForCapture(s.window));
+        s.stroke({10, 40}, {80, 40});
+        // Sync the tip immediately, then hold the eraser's update past the tip deadline.
+        QEvent sync(QEvent::UpdateRequest);
+        QCoreApplication::sendEvent(&s.window, &sync);
+        UpdateRequests hold;
+        hold.blockFirst = 2;
+        s.window.installEventFilter(&hold);
+        s.canvas.setTool(Canvas::Eraser);
+        s.stroke({40, 30}, {40, 50});
+        QVERIFY(s.canvas.sheet().strokes.isEmpty());
+        QTRY_VERIFY_WITH_TIMEOUT(hold.requests, 300);
+        QTest::qWait(40);
+        QCOMPARE(hold.requests, 1);
     }
 
     void denseInkRemainsVisibleAndEditable()
@@ -879,6 +899,8 @@ private slots:
             QCOMPARE(data.size(), points * qsizetype(sizeof(QSGGeometry::Point2D)));
             QCOMPARE(data, vertices(rebuilt));
             if (!shape) {
+                const auto *corners = static_cast<QSGGeometryNode *>(rebuilt.firstChild())->geometry();
+                QVERIFY(corners->indexCount() > 2 * corners->vertexCount());
                 Stroke smooth;
                 StrokeNode incremental, stored;
                 for (int i = 0; i < count; ++i) {

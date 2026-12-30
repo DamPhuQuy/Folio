@@ -14,7 +14,7 @@ public:
             transformed->setPosition({});
             transformed = nullptr;
         }
-        if (tiled || groupStart)
+        if (tileSide || groupStart)
             polish();
         update();
     }
@@ -34,7 +34,7 @@ public:
     QTimer cacheTimer;
     QPointer<BaseLayer> retiring;
     QHash<QPoint, InkTile *> tiles;
-    bool tiled = false;
+    int tileSide = 0;
     bool firstCachedContact = false;
     int lastInkId = 0;
     int groupStart = 0;

@@ -32,7 +32,7 @@ void vertex(auto &mesh, QPointF p)
     mesh.push_back({float(p.x()), float(p.y())});
 }
 
-void cap(auto &mesh, Sample s)
+void cap(auto &mesh, Sample s, Indices *indices = nullptr)
 {
     static const auto circle = [] {
         std::array<QPointF, capSides> ring;
@@ -42,6 +42,18 @@ void cap(auto &mesh, Sample s)
         }
         return ring;
     }();
+    if (indices) {
+        const auto center = mesh.size();
+        vertex(mesh, s.point);
+        for (auto direction : circle) {
+            const auto n = mesh.size();
+            const auto prev = n == center + 1 ? center + capSides : n - 1;
+            for (auto i : {center, prev, n})
+                indices->push_back(quint16(i));
+            vertex(mesh, s.point + direction * s.radius);
+        }
+        return;
+    }
     QPointF prev = s.point + circle.back() * s.radius;
     for (auto direction : circle) {
         vertex(mesh, s.point);
@@ -312,13 +324,8 @@ void StrokeNode::sync(const Stroke &stroke, QQuickWindow *window, const QRectF &
             const bool hasCap = Ink::walkPiece(stroke.samples, i, Ink::normal, [&](Sample a, QPointF u, Sample b, QPointF v) {
                 strip(mesh, a, u, b, v, indexed ? &indices : nullptr);
             });
-            if (hasCap) {
-                const auto start = mesh.size();
-                cap(mesh, stroke.samples[i]);
-                if (indexed)
-                    for (auto j = start; j < mesh.size(); ++j)
-                        indices.push_back(quint16(j));
-            }
+            if (hasCap)
+                cap(mesh, stroke.samples[i], indexed ? &indices : nullptr);
         }
         tail->fill(mesh, keep, growing, indices);
         settled = stable;

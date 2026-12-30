@@ -136,10 +136,16 @@ private slots:
         QVERIFY(ink.newDocument());
         QVERIFY(ink.saveAs(c));
         QVERIFY(text(ink, "Giữ lại").isEmpty());
+        const auto viewKey = [](const QUrl &url) {
+            return "view/" + QString::fromLatin1(QUrl::toPercentEncoding(url.toLocalFile()));
+        };
+        const auto original = QSettings().value(viewKey(c));
+        ink.captureView(1.25, 40, 60);
         QSignalSpy visits(&ink, &WritingSheet::fileOpened);
         QVERIFY(ink.activateTab(0));
         QVERIFY(ink.activateTab(1));
         QCOMPARE(visits.size(), 0);
+        QCOMPARE(QSettings().value(viewKey(c)), original);
         Document::File file;
         QString error;
         Page page;
@@ -149,9 +155,12 @@ private slots:
         QCOMPARE(page.strokes.first().object["txt"].toString(), "Giữ lại");
         QTRY_COMPARE(visits.size(), 1);
         QCOMPARE(visits.first().first().toString(), b.toLocalFile());
+        QCOMPARE(QSettings().value(viewKey(c)).toList().value(3).toFloat(), 60.f);
         QCOMPARE(QSettings().value("lastDocument").toString(), b.toLocalFile());
+        ink.captureView(1.5, 40, 80);
         QVERIFY(ink.activateTab(0));
         QVERIFY(ink.finishSession());
+        QCOMPARE(QSettings().value(viewKey(b)).toList().value(3).toFloat(), 80.f);
         QCOMPARE(visits.size(), 2);
         QCOMPARE(QSettings().value("lastDocument").toString(), a.toLocalFile());
         QVERIFY(ink.activateTab(1));
@@ -159,6 +168,9 @@ private slots:
         QTest::qWait(320);
         QCOMPARE(visits.size(), 3);
         QCOMPARE(visits.last().first().toString(), ink.filePath());
+        ink.captureView(2, 10, 100);
+        QVERIFY(ink.closeTab(1));
+        QCOMPARE(QSettings().value(viewKey(path("cycling-copy"))).toList().value(3).toFloat(), 100.f);
     }
 
     void restoreOnlyActiveTab()

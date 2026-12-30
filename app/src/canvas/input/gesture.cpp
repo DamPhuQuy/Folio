@@ -131,8 +131,10 @@ void Canvas::eraseTo(QPointF point)
 void Canvas::markTipDirty()
 {
     // A delayed Wayland callback can leave the final samples waiting after tip-up.
-    if (active == Tablet && dirty.isEmpty() && QGuiApplication::platformName().startsWith("wayland"))
+    if (active == Tablet && !tipPending && QGuiApplication::platformName().startsWith("wayland")) {
+        tipPending = true;
         pendingFrame.start(20);
+    }
     dirty.insert(nextId);
 }
 

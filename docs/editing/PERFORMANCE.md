@@ -119,6 +119,42 @@ Trong đợt thăm dò riêng `workload`, mỗi kích thước có một cặp n
 
 Đồng thời, mục Paste trong Insert chỉ theo dõi trạng thái bút khi menu mở. Khi tự lưu, Folio đếm dung lượng của nét thường đã kiểm tra và chưa đổi trước khi dựng mô tả đối tượng. [Kiểm thử lưu từng phần](../../app/tests/document/document_tests.cpp) xác nhận từ chối nét thiếu mẫu và không ghi lại các hàng nguyên vẹn.
 
+### Khi tẩy ngay sau nét cuối
+
+Ở `7c77bc3`, cả 14 lượt `--stress` đều có đủ 1.700 mẫu tới Qt. Wayland thiếu mốc trình chiếu của tổng cộng 40 mẫu ở cuối `dense-short`. Khung cuối bị thay trước khi trình chiếu. Bộ đo dừng đối chiếu khi chuyển từ viết sang tẩy, vì nội dung đã đổi. Giữ nguyên trạng thái thiếu bằng chứng cho các lượt này.
+
+Nhật ký chẩn đoán cho thấy sau khi Qt đã đồng bộ nét cuối, thao tác tẩy đánh dấu trang cần vẽ lại. Bộ hẹn giờ của nét cũ nhầm thay đổi này với nét chưa đồng bộ. Ở một lượt, chỉ 1,58 ms sau khi bắt đầu chuỗi kế tiếp, cửa sổ lại gửi khung mới. Khi bật bộ hẹn giờ, bốn lượt đều gặp lỗi. Khi tắt, cả bốn đều đủ phản hồi. Mỗi nhóm gồm hai lượt đầy đủ và hai lượt rút ngắn nét dài còn 80 mẫu.
+
+[Bài thử chuyển sang tẩy](../../app/tests/canvas/ink_tests.cpp) ghi nhận hai yêu cầu thay vì một trong cả ba lượt trước sửa. Folio nay theo dõi riêng mẫu bút còn chờ và xóa cờ khi [đồng bộ lớp nét](../../app/src/canvas/render/scene.cpp) hoặc thay trang. Cả năm lượt chạy lại đều đạt, kể cả ca cố ý giữ yêu cầu đầu tiên. Đợt `tipguard` có đủ mốc Qt và Wayland cho 23.800 mẫu. Còn 5/7 lần chạm đầu trên trang dày vượt ngưỡng ở 1180 × 800.
+
+### Chi phí khung đầu trên trang dày
+
+Ngay sau khi nạp 1.000 nét trong một lần xử lý sự kiện, Qt có thể đã đồng bộ và gửi khung đầu trong lúc khung kế tiếp vẫn đang chờ đổi bộ đệm. Trong một lượt chẩn đoán ở 1180 × 800, yêu cầu cập nhật của lần chạm đầu tới sau 0,080 ms nhưng phải đợi thêm 17,683 ms mới bắt đầu khung. Đây là thời gian chờ trước khi đồng bộ nét mới.
+
+Với nét đã lưu, mỗi đầu tròn hoặc góc gấp dùng chung một đỉnh tâm và 20 đỉnh trên đường tròn. Trước đó cần 60 đỉnh. [Kiểm thử hình học](../../app/tests/canvas/ink_tests.cpp) khai triển các chỉ số rồi so sánh từng byte tọa độ với nét trực tiếp ở các ranh giới khối. Đợt `caps` đủ phản hồi cho 23.800 mẫu, còn 3/7 lần chạm đầu vượt ngưỡng ở 1180 × 800. Trung vị giảm từ 38,064 xuống 32,581 ms qua hai đợt liên tiếp. Hai đợt này chỉ để chẩn đoán, chưa đối chứng xen kẽ.
+
+### Chọn cỡ ô khi trang lớn hơn cửa sổ
+
+Đã thử riêng 62 tiến trình để chọn cỡ ô. Chế độ rút gọn chỉ đo 80 mẫu đầu nên P99 trùng giá trị lớn nhất. Với 1.200 mẫu, P99 có thể đạt dù một lần chạm đầu bị chậm. Cả hai chế độ đều kiểm tra riêng từng lần chạm. CPU bên dưới tính cho toàn tiến trình, kể cả tạo trang, nên không dùng để xét ngưỡng CPU khi đang viết với Natural.
+
+| Cửa sổ | Mẫu nét dài | Cạnh ô (px) | Chạm đầu tệ nhất (ms) | P99 tệ nhất (ms) | Trung vị CPU (giây) | RSS đỉnh (MiB) | Lượt trượt |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1180 × 800 | 1.200 | 256 | 29,076 | 16,592 | 1,396 | 221,9 | 0/5 |
+| 1180 × 800 | 1.200 | 512 | 39,947 | 16,685 | 1,349 | 215,5 | 3/5 |
+| 3840 × 2160 | 80 | 256 | 2,165 | 17,598 | 0,4765 | 218,1 | 0/6 |
+| 3840 × 2160 | 80 | 512 | 15,947 | 27,294 | 0,4205 | 191,8 | 0/6 |
+| 3840 × 2160 | 80 | 1.024 | 29,197 | 40,665 | 0,3945 | 180,6 | 6/6 |
+
+Trong đợt tích hợp `cropped` dùng ô 256 px ở cửa sổ nhỏ và 1.024 px ở 4K, 1180 × 800 đạt 21/21 chuỗi. Ở 4K có một lần chạm đầu mất 34,066 ms, trong đó chờ tới lúc bắt đầu khung đã mất 32,954 ms. Cả hai kích thước đủ phản hồi Wayland. 420 lần chuyển tab đều đạt, chậm nhất 18,363 ms.
+
+Trên trang lớn, chọn cạnh 512 px vì đủ nhanh trong cả sáu lượt thăm dò và dùng ít bộ nhớ hơn cạnh 256 px. [Điều kiện chia ô](../NATIVE.md) xét phần trang vượt cửa sổ và kích thước nét để hạn chế sao chép hình học. [Bài thử OpenGL](../../app/tests/canvas/ink_tests.cpp) kiểm tra cỡ texture, độ trong suốt ngay giao điểm bốn ô, cuộn, tẩy, kéo, xoay và hoàn tác ở nhiều mức zoom.
+
+### Đo lại ba bút và đổi tab
+
+Trên `7c77bc3`, cả 66 chuỗi Natural với 400 mẫu đều đạt. Mức tăng CPU cao nhất theo từng bút là 0,676%. Với `--burst`, CPU tăng 4,7225% ở 1180 × 800 và 2,2038% ở 4K. Cả 68 tiến trình mở lại đúng 5.042 nét. Hai lần trượt của ứng viên đều ở 4K. Lần đầu mất 34,537 ms, trong đó 33,757 ms trôi qua trước khi Folio nhận sự kiện. Lần sau mất 40,836 ms, với 39,405 ms từ lúc nhận mẫu đến yêu cầu cập nhật.
+
+Trong 420 lần đổi tab mỗi bản, v0.3.1 có ba lần quá 100 ms và `7c77bc3` có một lần. Ở lần 127,913 ms của ứng viên, lệnh chuyển tài liệu chiếm 122,370 ms. Trong mười tiến trình chẩn đoán 4K, cả mười đều ghi vị trí trang ở lần chuyển tab đầu sau khi cuộn qua 20 trang. Riêng bước lưu vị trí mất tới 70,306 ms. Folio hiện giữ vị trí từng sổ trong bộ nhớ khi đổi tab nhanh và ghi các vị trí cùng đợt cập nhật sổ gần đây. Khi đóng tab hoặc kết thúc phiên, Folio ghi ngay. Nếu ứng dụng bị dừng đột ngột khi đang chờ, lần mở sau có thể dùng vị trí cũ. Nội dung sổ vẫn được lưu trước khi rời tab.
+
 ## Lượt bị gián đoạn
 
 Hai lượt tải ở 1180 × 800 dừng tại 244,412 giây (188 vòng hoàn chỉnh) và 624,431 giây (485 vòng). Lượt đầu thiếu mẫu DRM. Lượt sau dừng do SIGTERM và có một lần trượt ở vòng 129. P99 là 52,485 ms, khoảng cập nhật 55,342 ms và bước chuẩn bị khung mất 40,756 ms. Chưa xác định được nguyên nhân của lần trượt. Kiểm tra tính toàn vẹn SQLite và khóa ngoại đạt trên toàn bộ 20 tệp còn lại. Cả hai lượt đều thiếu bước đối chiếu nội dung sau khi đóng và mở lại, nên chưa đủ cho V37.

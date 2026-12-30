@@ -91,10 +91,11 @@ image once. The document keeps the original pixels for saving and export.
 Paper sits below a separate ink layer. At a zoom that fits the cache, a
 whole-page drag moves the ink texture. A large paste of ink over an existing
 page can move its own cached layer. Other selections transform individual
-nodes. At higher zoom, visible tiles use the inverse transform to identify
+nodes. On oversized pages and cropped pages of short strokes, visible
+tiles use the inverse transform to identify
 strokes entering each tile. On release, Folio rebuilds the affected geometry
-from the committed samples. Adjacent strips in settled ink share indexed
-vertices while retaining the same triangles as the live stroke.
+from the committed samples. Adjacent strips and round caps in settled ink
+share indexed vertices while retaining the same triangles as the live stroke.
 
 The [highlighter](../app/src/canvas/render/stroke_node.cpp) keeps the settled stroke
 and a display image for each active tile. Only the region touched by the
@@ -124,6 +125,13 @@ The [session store](../app/src/sheet/session/session_store.cpp) holds paths, pag
 identifiers, tools and viewport positions separately. A process lock reserves
 the session for the primary window. Only the selected tab needs a decoded page.
 Safe mode and direct file launches skip automatic restoration.
+
+When the user [switches between open tabs](../app/src/sheet/session/documents.cpp),
+Folio saves edits before leaving the source tab. It retains each viewport in
+memory and batches the settings writes about 250 ms after the last switch,
+waiting for pen lift. Closing a tab or finishing the session flushes pending
+positions. A crash during the delay can leave the previous position or
+startup document in settings.
 
 ## From pen lift to disk
 

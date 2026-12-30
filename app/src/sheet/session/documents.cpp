@@ -10,6 +10,7 @@
 #include <QTemporaryDir>
 #include <QUuid>
 #include <array>
+#include <utility>
 
 namespace {
 QString localFolder(const QString &name)
@@ -128,22 +129,34 @@ void WritingSheet::rememberView(bool persistVisit)
         const auto canonical = QFileInfo(filePath()).canonicalFilePath();
         const auto pos = tab.view;
         const auto key = viewKey(canonical.isEmpty() ? filePath() : canonical);
-        const QVariantList view{file().pages.value(number), pos.x(), pos.y(), pos.z()};
-        QSettings local;
-        if (local.value(key).toList() != view)
-            local.setValue(key, view);
+        // Capture every tab now, but keep the settings file sync out of rapid switches.
+        pendingViews.insert(key, {file().pages.value(number), pos.x(), pos.y(), pos.z()});
     }
     if (persistVisit) {
         if (tabVisit.isActive())
             recordVisit();
-        else
+        else {
+            flushViews();
             rememberLast();
+        }
     }
+}
+
+void WritingSheet::flushViews()
+{
+    if (pendingViews.isEmpty())
+        return;
+    QSettings local;
+    for (const auto &[key, view] : std::as_const(pendingViews).asKeyValueRange())
+        if (local.value(key).toList() != view)
+            local.setValue(key, view);
+    pendingViews.clear();
 }
 
 void WritingSheet::recordVisit()
 {
     tabVisit.stop();
+    flushViews();
     if (!standalone() || filePath().isEmpty())
         return;
     rememberLast();
@@ -243,7 +256,10 @@ bool WritingSheet::activateTab(int index)
     if (!save())
         return false;
     rememberView(false);
-    return loadTab(index, sessions[index]->file.path);
+    if (loadTab(index, sessions[index]->file.path))
+        return true;
+    flushViews();
+    return false;
 }
 
 bool WritingSheet::closeTab(int index)
@@ -260,6 +276,7 @@ bool WritingSheet::closeTab(int index)
     auto &tab = *sessions[index];
     if (!tab.file.path.isEmpty())
         closed = tab.file.path;
+    flushViews();
     forgetHistory(tab);
     PagePreview::clear();
     sessions.erase(sessions.begin() + index);

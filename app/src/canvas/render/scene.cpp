@@ -121,7 +121,7 @@ public:
         if (canvas->baseLayer != layer)
             return old;
         // Keep stroke geometry in page coordinates, including strokes spanning several tiles.
-        if (!layer->tiled)
+        if (!layer->tileSide)
             return canvas->syncPage(old, true, this);
         if (!old) {
             auto *offset = new QSGTransformNode;
@@ -153,7 +153,7 @@ void Canvas::BaseLayer::preview()
 {
     auto *canvas = static_cast<Canvas *>(parentItem());
     const auto &strokes = canvas->current.strokes;
-    if (!transformed && !tiled && lastInkId) {
+    if (!transformed && !tileSide && lastInkId) {
         if (canvas->selection.size() == strokes.size()) {
             transformed = this;
         } else if (groupStart) {
@@ -184,7 +184,7 @@ void Canvas::BaseLayer::updatePolish()
     auto *canvas = static_cast<Canvas *>(parentItem());
     if (!window() || canvas->baseLayer != this)
         return;
-    if (!tiled) {
+    if (!tileSide) {
         if (auto *group = tiles.value({})) {
             group->dirty.unite(dirty);
             if (!dirty.isEmpty() || canvas->moving)
@@ -193,7 +193,7 @@ void Canvas::BaseLayer::updatePolish()
         return;
     }
 
-    constexpr int side = 1024;
+    const int side = tileSide;
     const auto density = canvas->pixelDensity() * canvas->scale();
     const auto view = canvas->mapRectFromScene(QRectF({}, window()->size())).intersected(boundingRect());
     const auto pixels = [&](QRectF rect) {
@@ -271,19 +271,31 @@ void Canvas::refreshLayer()
         paperLayer->update();
     }
     const bool dense = baseLayer->lastInkId && !pixels.isEmpty();
-    const bool cache = dense && pixels.width() <= 4096 &&
-                       pixels.height() <= 4096 && pixels.width() * pixels.height() <= 8'000'000;
-    const bool tiled = dense && !cache;
-    if (baseLayer->tiled != tiled) {
-        baseLayer->tiled = tiled;
-        setFlag(ItemObservesViewport, tiled);
+    const bool large = pixels.width() > 4096 || pixels.height() > 4096 ||
+                       pixels.width() * pixels.height() > 8'000'000;
+    int side = dense && large ? 1024 : 0;
+    if (dense && window() && !baseLayer->groupStart && selection.isEmpty()) {
+        // Skip offscreen rows of handwriting without duplicating long strokes across many tiles.
+        const int small = large ? 512 : 256;
+        const auto excess = pixels - window()->size() * window()->effectiveDevicePixelRatio();
+        if (std::max(excess.width(), excess.height()) >= 2 * small &&
+            std::ranges::all_of(current.strokes, [&](const Stroke &s) {
+                return s.bounds.width() * density.width() <= 2 * small &&
+                       s.bounds.height() * density.height() <= 2 * small;
+            }))
+            side = small;
+    }
+    const bool cache = dense && !side;
+    if (baseLayer->tileSide != side) {
+        baseLayer->tileSide = side;
+        setFlag(ItemObservesViewport, side != 0);
         baseLayer->replaced = true;
         baseLayer->update();
     }
     qDeleteAll(baseLayer->tiles);
     baseLayer->tiles.clear();
     baseLayer->firstCachedContact = dense;
-    if (tiled)
+    if (side)
         baseLayer->polish();
     if (cache) {
         // Keep one texel per screen pixel instead of stretching ink to a fractional edge.
@@ -365,6 +377,8 @@ void Canvas::cacheInk()
 
 QSGNode *Canvas::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
 {
+    // The timer may still fire after another edit has dirtied the page.
+    tipPending = false;
     return syncPage(old, false);
 }
 
@@ -383,7 +397,7 @@ QSGNode *Canvas::syncPage(QSGNode *old, bool behind, InkTile *tile)
     const auto preview = selectionTransform();
     const auto inverse = preview.inverted();
     const auto sourceRect = [&](int id) {
-        if (!tile || !baseLayer->tiled)
+        if (!tile || !baseLayer->tileSide)
             return boundingRect();
         // Crop filled shapes and translucent bitmaps with a gutter for linear filtering.
         QRectF area(tile->position(), tile->size());
@@ -396,7 +410,7 @@ QSGNode *Canvas::syncPage(QSGNode *old, bool behind, InkTile *tile)
             return false;
         if (!behind)
             return !baseLayer->containsStroke(id, stroke);
-        if (!baseLayer->tiled) {
+        if (!baseLayer->tileSide) {
             const bool grouped = baseLayer->groupStart && id >= baseLayer->groupStart && stroke.layer() == 1;
             return baseLayer->containsStroke(id, stroke) && grouped == bool(tile);
         }

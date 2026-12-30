@@ -243,6 +243,7 @@ private:
     qreal previousPressure = 0;
     quint64 previousTime = 0;
     QTimer settleTimer, pendingFrame;
+    bool tipPending = false;
     int nextId = 0;
     int editingText = 0;
     PageEdit pending;

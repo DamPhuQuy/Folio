@@ -541,7 +541,7 @@ Two A0 checks time 40 short strokes and writing again after a one-second
 pause. The benchmark reports initial page creation, saving and the first
 frame separately.
 
-At 128 page items, Qt Quick caches the paper, pictures and finished ink
+At 128 page items, Qt Quick caches finished ink above the paper and pictures
 at the current zoom and display density. The cache aligns to the screen
 pixel grid to preserve thin upstrokes and realigns after zooming or scrolling.
 New ink stays above this layer and below text. The canvas groups cached ink
@@ -551,8 +551,16 @@ layer redraw or after 200 ms of inactivity. Erasing refreshes the affected
 ink immediately and leaves new strokes separate until the idle timer fires.
 A new pen press cancels the timer. The cache only affects display and each
 stroke remains individually editable. Above 4,096 pixels on either axis or
-8 million pixels for the whole page, the canvas caches finished ink in
-1,024 × 1,024 device-pixel tiles. The canvas allocates a tile only when
+8 million pixels for the whole page, the default cache uses 1,024 × 1,024
+device-pixel tiles. Smaller pages default to a single texture.
+
+For cropped handwriting the canvas can choose finer tiles when it builds
+the cache. They measure 512 pixels per side for large pages and 256 for
+smaller ones. The page must exceed the window by at least two tile widths
+or heights, with each stroke spanning at most two tile lengths per axis.
+This avoids drawing offscreen rows of short strokes. A selection or a
+separately cached paste keeps the default layout at cache creation.
+The canvas allocates a tile only when
 it intersects both the window and a cached stroke's padded bounds. Paper
 and pictures stay underneath. Scrolling drops tiles outside the window.
 Edits release tiles that no longer contain ink. Zooming rebuilds the grid
@@ -567,7 +575,10 @@ stylus stroke after the cache has synchronized posts one update request
 so Qt can draw the contact while the compositor presents the preceding
 frame. This applies to single textures and tiles. Contacts in a batch
 that is still building the cache leave that request available for the
-next stroke. Subsequent strokes use Qt's normal scheduling.
+next stroke. If Qt has yet to synchronize a pen sample after 20 ms, a
+one-shot timer requests another update for a visible canvas. Synchronizing
+the tip or replacing the page clears the pending state so a later erase
+cannot trigger a retry for that stroke.
 
 On a headless 60 Hz Wayland output with the Radeon 780M (OpenGL,
 1916 × 1054 window, Qt 6.12.1 Release), the old renderer passed the

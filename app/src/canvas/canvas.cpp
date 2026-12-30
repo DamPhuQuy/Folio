@@ -47,7 +47,7 @@ Canvas::Canvas(QQuickItem *parent) : QQuickItem(parent), baseLayer(new BaseLayer
     connect(&settleTimer, &QTimer::timeout, this, [this] { settleTip(previous); });
     pendingFrame.setSingleShot(true);
     connect(&pendingFrame, &QTimer::timeout, this, [this] {
-        if (!dirty.isEmpty() && host && host->isExposed() && isVisible())
+        if (tipPending && host && host->isExposed() && isVisible())
             QCoreApplication::postEvent(host, new QEvent(QEvent::UpdateRequest));
     });
 
@@ -76,7 +76,7 @@ void Canvas::itemChange(ItemChange change, const ItemChangeData &data)
         rebuildCursors();
         refreshLayer();
     }
-    if (change == ItemTransformHasChanged && baseLayer->tiled)
+    if (change == ItemTransformHasChanged && baseLayer->tileSide)
         baseLayer->polish();
 }
 
@@ -133,6 +133,7 @@ void Canvas::loadPage(Page page, bool storedIds, bool pressed)
     baseLayer->dirty.clear();
     refreshPaper();
     dirty.clear();
+    tipPending = false;
     rebuild.clear();
     replaced = true;
     update();

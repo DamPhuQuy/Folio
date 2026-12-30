@@ -1,6 +1,6 @@
 # Folio v0.4.0 · Kế hoạch triển khai chỉnh sửa ghi chú
 
-**Bản thử cục bộ v0.4.0 trên Linux.** M0–M5 đã được triển khai trên mã v0.3.1 (`219e9f3`). [Nhật ký kiểm tra](VERIFICATION.md) ghi riêng kết quả tích hợp, đo hiệu năng, gói thử và các ca chưa xác minh. [Đặc tả](SPEC.md) quy định hành vi và ngưỡng nghiệm thu. v0.3.1 vẫn là bản ổn định.
+**Bản thử cục bộ v0.4.0 trên Linux.** M0–M6 đã được triển khai và kiểm tra cục bộ từ mã v0.3.1 (`219e9f3`). [Nhật ký kiểm tra](VERIFICATION.md) ghi riêng kết quả tích hợp, đo hiệu năng, gói thử và các ca chưa xác minh. [Đặc tả](SPEC.md) quy định hành vi và ngưỡng nghiệm thu. v0.3.1 vẫn là bản ổn định.
 
 Đầu tiên, khoanh một sơ đồ có chữ, sao chép sang sổ khác, tẩy riêng một nét rồi mở lại cả hai sổ. Sơ đồ nguồn phải nguyên vẹn. Dùng tình huống này để kiểm tra từ dữ liệu đến giao diện trước khi mở rộng sang xoay, nút bút và nhập chữ.
 
