@@ -563,6 +563,11 @@ private slots:
         QVERIFY(QTest::qWaitForWindowExposed(&window));
         QVERIFY(ink.saveAs(path("continuous")));
         const auto revision = ink.file().revision;
+        QSignalSpy status(&ink, &WritingSheet::statusChanged);
+        QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, {75, 85});
+        QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, {77, 86});
+        QVERIFY(ink.modified());
+        QCOMPARE(status.count(), 1);
         QElapsedTimer elapsed;
         elapsed.start();
         while (elapsed.elapsed() < 6700 && revision == ink.file().revision) {

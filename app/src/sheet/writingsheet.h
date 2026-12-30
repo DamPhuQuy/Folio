@@ -5,6 +5,7 @@
 #include <vector>
 #include "library/library.h"
 #include "library/pages/page_store.h"
+#include <QDeadlineTimer>
 #include <QFutureWatcher>
 #include <QLockFile>
 #include <QUrl>
@@ -18,6 +19,7 @@ class WritingSheet : public Canvas {
     QML_NAMED_ELEMENT(WritingSheet)
     Q_PROPERTY(QQuickItem *inputExclusion MEMBER inputExclusion)
     Q_PROPERTY(QQuickItem *selectionControls MEMBER selectionControls)
+    Q_PROPERTY(bool neighborVisible MEMBER neighborVisible)
     Q_PROPERTY(bool placingPaste MEMBER placingPaste)
     Q_PROPERTY(bool hasClipboardSelection READ hasClipboardSelection NOTIFY clipboardChanged)
     Q_PROPERTY(bool standalone READ standalone NOTIFY documentChanged)
@@ -206,6 +208,8 @@ private:
     QString cutFolder, cutPage;
     qsizetype historyCost = 0;
     QPointer<QQuickItem> inputExclusion, selectionControls;
+    bool neighborVisible = false;
+    QDeadlineTimer editBurst;
     bool placingPaste = false;
     QTimer continuous;
     Library::Book book;

@@ -57,7 +57,7 @@ read the new files. They will only show the edits in the original library.
 - Choose **Save** to name a draft and place it in an existing folder.
   **Save As…** changes the active file after verifying the copy. Pick a new
   name. Two documents may have the same name in different folders.
-- Folio saves after 700 ms of inactivity and periodically while writing.
+- Folio normally saves after 700 ms of inactivity and periodically while writing. When two pages are visible, it requests an early background save 25 ms after the first edit in a burst. Edits less than 350 ms apart share the usual idle and periodic saves. A page switch still waits for any unsaved changes to reach disk.
   An unfinished stroke waits for pen lift. Use Save to flush now.
 - A second window opens the same document read-only. If the original is
   replaced or disappears, keep the window open. Check the status above
@@ -349,6 +349,7 @@ ctest --test-dir out/app -C Release --output-on-failure
 ./out/app/ink-tests
 ./out/app/ink-benchmark
 ./out/app/ink-benchmark --stress
+./out/app/ink-benchmark --burst --samples
 ./out/app/ink-benchmark --resume-ui
 ```
 
@@ -414,6 +415,12 @@ last active file. With `--presentation` the benchmark also logs the time
 to Wayland presentation for pen input and selection operations.
 
 ### Measuring input latency
+
+`--burst` writes 42 short Pen strokes of 20 samples each with 65 ms
+between strokes on a 5,000-stroke page with a visible neighbor. It measures
+process CPU through the final frame, including pauses and automatic saves.
+It then saves, reopens the file and compares all 5,042 strokes. The write
+count includes the final explicit save if the page was still dirty.
 
 Use `--resume-ui` to measure the full writing window with a temporary library.
 Calligraphy, Pen and Highlighter each repeat the same gesture after pauses of

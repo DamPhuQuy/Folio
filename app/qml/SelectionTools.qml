@@ -236,8 +236,8 @@ Item {
     ActionButton {
         id: paste
         objectName: "pasteSelection"
-        visible: tools.ink.enabled && !tools.ink.readOnly && !tools.ink.writing
-                 && (tools.ink.hasClipboardSelection || tools.pageView.placing)
+        visible: (tools.ink.hasClipboardSelection || tools.pageView.placing)
+                 && tools.ink.enabled && !tools.ink.readOnly && !tools.ink.writing
         text: tools.pageView.placing ? "Cancel paste" : "Paste"
         hint: tools.pageView.placing ? "Cancel paste (Esc)" : "Tap the page to place the selection"
         highlighted: true

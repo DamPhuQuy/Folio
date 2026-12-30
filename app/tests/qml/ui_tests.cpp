@@ -301,6 +301,19 @@ private slots:
         QVERIFY2(ink->addPage(), qPrintable(ink->error()));
         QVERIFY(ink->goTo(0));
         QTRY_COMPARE(view->property("contentY").toReal(), 0.);
+        const auto revision = ink->file().revision;
+        const auto first = ink->mapToScene({100, 75}).toPoint();
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, first);
+        QTest::qWait(60);
+        QVERIFY(ink->writing() && !ink->saving());
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, first);
+        QTRY_VERIFY_WITH_TIMEOUT(ink->saving() || ink->file().revision > revision, 200);
+        QVERIFY(ink->save());
+        const auto saved = ink->file().revision;
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, first + QPoint(12, 0));
+        QTest::qWait(80);
+        QVERIFY(ink->modified() && !ink->saving());
+        QCOMPARE(ink->file().revision, saved);
         const auto next = view->mapToScene({view->width() / 2, ink->height() * ink->scale() + 80}).toPoint();
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, next);
         QCOMPARE(ink->pageIndex(), 1);
@@ -316,6 +329,8 @@ private slots:
         QVERIFY(restored.openDocument(path));
         QCOMPARE(restored.pageIndex(), 1);
         QCOMPARE(restored.sheet().strokes.size(), 1);
+        QVERIFY(restored.goTo(0));
+        QCOMPARE(restored.sheet().strokes.size(), 2);
     }
 
     void quickColorsFollowTheActivePen()

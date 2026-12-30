@@ -437,7 +437,7 @@ struct Benchmark : QObject {
         return passed;
     }
 
-    bool dense(const QTemporaryDir &folder)
+    bool dense(const QTemporaryDir &folder, bool burst)
     {
         const auto path = folder.filePath("Dense.folio");
         {
@@ -464,6 +464,34 @@ struct Benchmark : QObject {
         Measurements::settle(700);
         if (!checkRenderer())
             return false;
+        if (burst) {
+            ui->setTool(Canvas::Pen);
+            const auto revision = ui->file().revision;
+            const auto before = ui->sheet().strokes.size();
+            constexpr int count = 42;
+            const auto start = Measurements::cpuMs();
+            for (int i = 0; i < count; ++i) {
+                if (i)
+                    Measurements::settle(65);
+                if (!write("burst", 1, 20, 1, 100 + i * 10))
+                    return false;
+            }
+            const auto end = Measurements::cpuMs();
+            Document::File file;
+            QString reason;
+            Page page;
+            if (start < 0 || end <= start || ui->sheet().strokes.size() != before + count ||
+                ui->file().revision <= revision || !ui->save() ||
+                !Document::open(file, path, reason) || !Document::load(file, 0, page, reason) ||
+                !Measurements::samePage(ui->sheet().strokes, page.strokes)) {
+                qCritical() << "Burst or autosave verification failed" << ui->error() << reason;
+                return false;
+            }
+            qInfo("burst cpu_ms=%.3f writes=%lld verified=%lld", end - start,
+                  qint64(file.revision - revision), qint64(page.strokes.size()));
+            memory("burst");
+            return presentation.finish() && passed;
+        }
         qsizetype nextStrokes = 0;
         for (const auto tool : {Canvas::Pen, Canvas::Highlighter}) {
             ui->setTool(tool);
@@ -557,8 +585,8 @@ struct Benchmark : QObject {
             if (ui->widthMm() != 20.)
                 return false;
         }
-        if (args.contains("--dense"))
-            return temp.isValid() && dense(temp);
+        if (args.contains("--dense") || args.contains("--burst"))
+            return temp.isValid() && dense(temp, args.contains("--burst"));
         if (args.contains("--settings") || args.contains("--settings-baseline")) {
             QList<double> times;
             if (!shown("startup", started, 1000, times) || !checkRenderer())
@@ -794,7 +822,9 @@ int main(int argc, char **argv)
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, storage.path());
     Canvas::configureSurface();
     const auto args = app.arguments();
-    const bool ui = args.contains("--dense") || args.contains("--settings") || args.contains("--settings-baseline") || args.contains("--resume-ui") || args.contains("--resume-documents") || args.contains("--documents");
+    const bool ui = args.contains("--dense") || args.contains("--burst") || args.contains("--settings") ||
+                    args.contains("--settings-baseline") || args.contains("--resume-ui") ||
+                    args.contains("--resume-documents") || args.contains("--documents");
     if (Measurements::usesClipboard() && qgetenv("FOLIO_BENCH_CLIPBOARD") != "1") {
         qCritical("Use an isolated desktop and set FOLIO_BENCH_CLIPBOARD=1. This test replaces the clipboard.");
         return EXIT_FAILURE;

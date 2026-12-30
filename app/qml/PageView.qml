@@ -187,6 +187,7 @@ Flickable {
         y: Math.round((topOffset + view.offset) * pixelDensity.height) / pixelDensity.height - topOffset
         scale: view.zoom || Math.min(1, (view.width - 24) / implicitWidth)
         transformOrigin: Item.TopLeft
+        neighborVisible: neighbors.count > 1
         enabled: !view.blocked && !busy
         onPanRequested: delta => {
             view.cancelFlick()

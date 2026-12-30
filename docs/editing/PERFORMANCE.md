@@ -12,7 +12,33 @@ Các phép đo [V33–V37](VERIFICATION.md#ma-trận-v01v40) dùng ngưỡng đ�
 - Tính lại từ nhật ký microgiây. Trung vị lấy trung bình hai phần tử giữa nếu số mẫu chẵn. P95 và P99 lấy hạng làm tròn lên. Kiểm tra từng chuỗi theo ngưỡng trước khi gộp số liệu. Với hành động đơn như Copy, một lần thực hiện là một mẫu.
 - Đảo thứ tự hai phiên bản giữa các cặp. Dùng cùng bộ Natural mặc định và 400 mẫu mỗi bút. Tính [trung vị phần trăm thay đổi CPU theo cặp](../settings/PERFORMANCE.md#quy-trình-so-sánh-đề-xuất) cho từng bút. Tách các lượt có xuất PDF và sao lưu vì khối lượng công việc nền có thể khác nhau.
 
+## V34 · Chỉnh sửa và viết tiếp sau khi dán
+
+**Mã `a1e415b` đạt 108/108 lượt**, gồm 9 kịch bản, mỗi kịch bản chạy 1 lần nguội và 5 lần nóng ở từng kích thước. Không có đối chứng cho thao tác dán và xoay nhóm trên v0.3.1. Mỗi nét có 200 mẫu. Phóng trang vừa vùng làm việc, tỷ lệ 0,637137 ở 1180 × 800 và 1,85414 ở 3840 × 2160.
+
+Bảng ghi giá trị xấu nhất trong sáu lượt chuẩn cho mỗi ô, đơn vị ms. Hai cột nhả bút tính tới khung hoàn chỉnh sau khi bỏ bản xem trước. Thời gian Copy gồm tạo bản sửa được trong Folio và cung cấp PNG trên clipboard. Bài thử đọc PNG từ ứng dụng khác khi đang viết được báo riêng ở V35.
+
+| Số nét | Cửa sổ | Chọn | Copy | Paste | Kéo P99 | Xoay P99 | Nhả sau kéo | Nhả sau xoay |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.000 | 1180 × 800 | 6,957 | 48,554 | 29,927 | 17,922 | 17,989 | 36,783 | 36,387 |
+| 1.000 | 3840 × 2160 | 7,491 | 49,328 | 27,217 | 17,718 | 17,916 | 38,800 | 34,805 |
+| 5.000 | 1180 × 800 | 7,275 | 139,688 | 106,248 | 17,652 | 17,908 | 116,930 | 141,376 |
+| 5.000 | 3840 × 2160 | 8,412 | 156,891 | 108,635 | 18,010 | 18,198 | 123,774 | 141,574 |
+| 10.000 | 1180 × 800 | 7,126 | 241,364 | 243,434 | 17,824 | 17,528 | 237,709 | 283,707 |
+| 10.000 | 3840 × 2160 | 8,057 | 261,690 | 224,229 | 17,628 | 18,381 | 360,734 | 272,577 |
+
+- Thêm một chấm cố định vào trang đích rồi dán 5.000 nét. P99 kéo và xoay cao nhất là 17,841 và 18,164 ms. Khi dịch các nét chồng và đổi lực nhấn, hai số đo là 18,016 và 18,135 ms.
+- Dán 1.000 nét cùng ảnh 2.800 × 1.800 và chữ tiếng Việt. P99 kéo cao nhất là 18,111 ms, nhả sau kéo 42,293 ms. Đã xác nhận khóa xoay cả nhóm.
+- Trong 36 lượt viết ngay sau khi dán, cả ba bút đều đạt, tổng cộng 108 chuỗi. Chạm đầu chậm nhất 17,634 ms, P99 cao nhất 24,777 ms, khoảng cập nhật dài nhất 29,390 ms.
+- Đã đọc lại và kiểm tra 103.200.000 mẫu sau khi dán, tính cả các lần lặp. Có 24 lần thử thêm 10.000 nét vào chính trang nguồn vượt ngân sách. Tất cả bị từ chối trong tối đa 43,201 ms, số đối tượng, lịch sử và trạng thái sửa giữ nguyên. Các lần từ chối tách khỏi thời gian dán thành công.
+
 ## Những thay đổi đã đo riêng khi phát triển
+
+### Lượt thăm dò
+
+Trong 12 tiến trình đầu chạy nguội, mỗi bản có hai chuỗi vượt ngưỡng. Ở v0.3.1, lần chạm đầu trên trang dày mất 76,630 ms ở 1180 × 800 và khoảng cập nhật ở 4K lên đến 57,882 ms. Ở bản đang phát triển, khoảng cập nhật ở 4K lên đến 82,048 ms khi tô sáng và 195,298 ms trên trang dày. Riêng lần cuối có 195,232 ms ở bước đổi bộ đệm. Chưa xác định được nguyên nhân của từng lần trượt. Giữ đợt này riêng vì thiếu mã cây nguồn trong nhật ký và chưa có lượt nóng.
+
+### Clipboard và nhóm đã dán
 
 **Clipboard Wayland.** Chạy `wl-paste` khi viết sau nghỉ và kiểm tra điểm ảnh ở bên nhận. Cùng một cửa sổ 1180 × 800, mỗi lần chạy có 18 chuỗi. Bảng ghi giá trị lớn nhất theo chuỗi, đơn vị ms.
 
@@ -42,6 +68,36 @@ Mỗi tiến trình mở 10 tài liệu 1.000 trang, cuộn qua 20 trang rồi q
 | tabs2 | Bỏ ghi trùng và gộp cập nhật khi đổi tab | 0/570 | 15,712 | 17,165 | 49,359 | 98,910 |
 
 Trong 450 lần chẩn đoán sau bước bỏ ghi trùng, có 32 lần trượt. Lần chậm nhất mất 274,926 ms, trong đó 261,273 ms nằm giữa lúc khôi phục vị trí và cập nhật xong sổ gần đây. [Bản sửa](../../app/src/sheet/session/documents.cpp) vẫn lưu nội dung và vị trí trước khi rời tab. Khi chuyển liên tục qua các sổ đã mở, Folio chờ khoảng 250 ms và đợi nhấc bút để cập nhật danh sách gần đây cho sổ cuối. Nếu tiến trình dừng đột ngột trong khoảng chờ, tên sổ mở khi khởi động có thể vẫn là sổ trước. [Kiểm thử](../../app/tests/sheet/documents_tests.cpp) xác nhận sổ nguồn đã lưu, đóng bình thường cập nhật ngay và Save As giữ tên đích mới.
+
+### Chuyển trang khi đang chờ lưu
+
+Ở 50% thu phóng, trang trên có 5.000 nét, mỗi nét 200 mẫu. Trang dưới trống lúc đầu. Mỗi bản chạy bảy lượt ở mỗi kích thước với Pen và Highlighter. Sau nghỉ 1, 2 hoặc 5 giây, cả v0.3.1 và `a1e415b` đều đạt 168/168 chuỗi. Viết tiếp trên cùng trang sau 65 ms đều đạt 28/28. [Khoảng 65 ms](../settings/PERFORMANCE.md) là ca chẩn đoán thêm. Bảng tách riêng lần chạm sang trang bên cạnh sau 65 ms.
+
+| Bản | Cửa sổ | Trượt | Trung vị xử lý sự kiện (ms) | Chạm đầu chậm nhất (ms) | P99 cao nhất theo chuỗi (ms) | Khoảng cập nhật dài nhất (ms) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| v0.3.1 | 1180 × 800 | 9/14 | 27,202 | 43,710 | 40,718 | 43,710 |
+| v0.3.1 | 3840 × 2160 | 12/14 | 30,563 | 42,865 | 41,481 | 42,865 |
+| `a1e415b` | 1180 × 800 | 8/14 | 29,175 | 61,717 | 61,717 | 61,717 |
+| `a1e415b` | 3840 × 2160 | 9/14 | 27,578 | 58,840 | 58,840 | 58,840 |
+
+Trong cả 28 lần chạm sang trang bên cạnh ở `a1e415b`, trang nguồn chưa lưu xong. [Hàm chuyển trang](../../app/src/sheet/pages/document_pages.cpp) chờ lưu thành công trước khi nạp trang đích. Đo riêng thời gian SQLite thực hiện `COMMIT` trong tiến trình thử ở 1180 × 800. Với tệp tạm trên Btrfs, hai lần ghi mất 14,413 và 17,260 ms trong tổng thời gian xử lý sự kiện 20,400 và 21,845 ms. Đặt riêng tệp thử trên tmpfs, các số tương ứng còn 0,055 và 0,070 ms trong 5,550 và 4,451 ms. Giữ tệp trên Btrfs cho các lượt đối chứng.
+
+### Tần suất lưu khi viết nhiều nét ngắn
+
+Thử yêu cầu lưu nền sau 25 ms khi cùng nhìn thấy hai trang. Cả 32 chuỗi thăm dò trên hai kích thước đều đạt, nhưng mỗi nét ngắn lại phát sinh một lần ghi. Ở 1180 × 800, viết 42 nét Pen, mỗi nét 20 mẫu, nghỉ 65 ms giữa các nét. Trong bốn cặp đầu, số lần ghi tăng từ 2 lên 42. Trung vị thay đổi CPU của ba cặp sau là +71,997%. Có một lần chạm mất 41,514 ms. Đã bỏ phương án lưu sớm sau mỗi nét.
+
+[Bản gộp](../../app/src/sheet/session/autosave.cpp) chỉ yêu cầu lưu sớm ở đầu đợt viết. Các lần sửa cách nhau dưới 350 ms dùng chung lịch lưu định kỳ và lưu khi nghỉ 700 ms. Giữ kiểm tra bút đã nhấc, phiên bản trên đĩa và cơ chế phục hồi khi ghi lỗi. Nếu chuyển trang khi còn thay đổi, Folio vẫn phải chờ ghi xong.
+
+Khi gộp, số lần ghi cho 42 nét còn 3. Ở bảy cặp thăm dò, cả 294 nét của bản gộp đều đạt độ trễ, trung vị CPU tăng 7,952% ở sáu cặp sau. Đã thử tiếp ba bản theo đủ sáu thứ tự, hai vòng mỗi kích thước sau lượt đầu. Bản dùng lịch cũ và bản gộp dùng cùng mã, chỉ thay phần tự lưu. Các đợt này tính cả 65 ms nghỉ cuối và lệnh lưu tường minh.
+
+| Cửa sổ | CPU bản gộp so với v0.3.1 | CPU bản gộp so với lịch cũ | Trượt độ trễ trên v0.3.1 | Trượt khi dùng lịch cũ | Trượt trên bản gộp |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1180 × 800 | +6,440% | +2,220% | 0/546 | 1/546 | 0/546 |
+| 3840 × 2160 | +2,860% | +2,599% | 0/546 | 2/546 | 0/546 |
+
+Lượt thăm dò chuyển trang sau khi gộp đạt 31/32 chuỗi. Ở 4K, lần chạm sang trang kế sau 5 giây mất 22,408 ms nhưng P99 của chuỗi là 37,946 ms. Tại mẫu 35, phần chuẩn bị khung mất 29,162 ms.
+
+Đo riêng CPU từng luồng ở 1180 × 800 cho đến khung cuối theo Q40, tách lệnh lưu sau cùng. Trong sáu bộ sau lượt đầu, CPU bản gộp tăng 3,378% so với v0.3.1. Luồng giao diện tăng 11,8 ms theo trung vị chênh lệch từng cặp. Kể cả lượt đầu, v0.3.1 trượt 4/294 nét, bản dùng lịch cũ 2/294 và bản gộp 2/294. Mẫu chậm nhất của bản gộp mất 236,761 ms, gồm 235,923 ms trễ trước khi gửi sự kiện. Chưa xác định nguyên nhân. Đã bỏ thông báo trạng thái trùng khi trang đang chờ lưu và tránh kiểm tra clipboard mỗi lần nhấc bút khi nút Paste đang ẩn.
 
 ## Lượt bị gián đoạn
 

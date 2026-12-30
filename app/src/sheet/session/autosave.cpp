@@ -27,6 +27,7 @@ void WritingSheet::setupAutosave()
     idle.setSingleShot(true);
     continuous.setSingleShot(true);
     connect(this, &Canvas::pageLoaded, this, [this](bool storedIds) {
+        editBurst = QDeadlineTimer();
         changedInk.reset();
         if (standalone() && storedIds)
             changedInk.emplace();
@@ -46,15 +47,21 @@ void WritingSheet::setupAutosave()
                 changedInk->insert(it.key());
     });
     connect(this, &Canvas::edited, this, [this] {
+        const bool wasModified = modified();
         changed = true;
         if (standalone() && filePath().isEmpty() && !inFlight) {
             startSave();
             return;
         }
-        idle.start(700);
+        // A press on a neighboring page waits for disk. Save early once per burst.
+        const int delay = neighborVisible && editBurst.hasExpired() ? 25 : 700;
+        editBurst.setRemainingTime(350);
+        if (!idle.isActive() || idle.interval() >= delay)
+            idle.start(delay);
         if (!continuous.isActive())
             continuous.start(5000);
-        emit statusChanged();
+        if (!wasModified)
+            emit statusChanged();
     });
     const auto flush = [this] {
         if (!changed)
