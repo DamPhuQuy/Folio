@@ -16,9 +16,9 @@
 namespace {
 using namespace Document;
 
-Page fixture()
+Page fixture(const QString &size = "a8")
 {
-    Page page = blankPage({{"size", "a8"}, {"template", "dotted10"}});
+    Page page = blankPage({{"size", size}, {"template", "dotted10"}});
     auto &ink = page.strokes[8];
     ink.follow({22, 32}, {22, 32}, 0.5, 5, true, 0.2);
     ink.follow({22, 32}, {40, 56}, 0.5, 5, true, 0.75);
@@ -123,6 +123,98 @@ private slots:
         QVERIFY(load(file, 0, page, error));
         QCOMPARE(page.strokes[8].samples.last().point, QPointF(70, 20));
         QCOMPARE(page.metadata, metadata);
+    }
+
+    void editingBooks()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const auto output = qEnvironmentVariable("FOLIO_TEST_EDITING_DIR");
+        const QDir books(output.isEmpty() ? dir.path() : output);
+        if (!output.isEmpty()) {
+            QVERIFY(QDir().mkdir(output));
+            QVERIFY(QFile::copy(QFINDTESTDATA("portable-v1.folio"), books.filePath("portable-v1.folio")));
+        }
+
+        // The white-on-red marker is inside the image, below a separate opaque stroke.
+        QImage card(256, 96, QImage::Format_ARGB32);
+        card.fill(Qt::transparent);
+        QPainter painter(&card);
+        auto font = painter.font();
+        font.setPixelSize(14);
+        painter.setFont(font);
+        painter.fillRect(16, 32, 224, 32, Qt::red);
+        painter.setPen(Qt::white);
+        painter.drawText(card.rect(), Qt::AlignCenter, "M0-HIDDEN");
+        painter.end();
+        QBuffer png;
+        QVERIFY(png.open(QIODevice::WriteOnly));
+        QVERIFY(card.save(&png, "PNG"));
+        const auto data = QString::fromLatin1("data:image/png;base64," + png.data().toBase64());
+
+        for (const QString &size : {QStringLiteral("a7"), QStringLiteral("a8")}) {
+            auto page = fixture(size);
+            page.metadata += Png::chunk("sINK", "M0-METADATA");
+            page.strokes[8].color.setAlpha(255);
+            page.strokes[24].appendExact({56, 50}, 1, 0.6);
+            for (int i = 0; i < 2; ++i) {
+                auto &mark = page.strokes[32 + i * 8];
+                mark.color = QColor(255, 190, 0, 61);
+                mark.appendExact({24. + i * 32, 72}, 7);
+                mark.appendExact({72. + i * 32, 72}, 7);
+            }
+            QVERIFY(makeObject(page.strokes[48], {{"txt", "Tiếng Việt"}, {"x", 72}, {"y", 180},
+                                                  {"size", 32}, {"color", "#102030"}}));
+            QVERIFY(makeObject(page.strokes[56], {{"data", data}, {"x", 72}, {"y", 288}, {"w", 256}, {"h", 96}}));
+            const auto exposed = rendered(page);
+            auto &cover = page.strokes[64];
+            cover.appendExact(QPointF(72, 336) * pageScale, 24 * pageScale);
+            cover.appendExact(QPointF(328, 336) * pageScale, 24 * pageScale);
+            const auto expected = rendered(page);
+            QImage covered(224, 32, QImage::Format_RGB32);
+            covered.fill(cover.color);
+            QCOMPARE(expected.copy(88, 320, 224, 32), covered);
+
+            QString error;
+            File original;
+            QVERIFY2(create(original, books.filePath(size + ".folio"), page, error), qPrintable(error));
+            auto second = blankPage({{"size", size}, {"template", "blank"}});
+            QVERIFY(makeObject(second.strokes[8], {{"txt", "M0-DELETED"}, {"x", 72}, {"y", 64},
+                                                   {"size", 24}, {"color", "#102030"}}));
+            QVERIFY2(insert(original, 1, second, error), qPrintable(error));
+            second.strokes.clear();
+            QVERIFY2(save(original, 1, second, error), qPrintable(error));
+            if (!output.isEmpty())
+                QVERIFY(expected.save(books.filePath(size + ".png")));
+
+            const auto copy = dir.filePath(size + "-edit.folio");
+            QVERIFY(QFile::copy(original.path, copy));
+            File reopened;
+            Page check;
+            QVERIFY2(Document::open(reopened, copy, error), qPrintable(error));
+            QCOMPARE(reopened.pages, original.pages);
+            QVERIFY(load(reopened, 1, check, error));
+            QCOMPARE(check.paper, second.paper);
+            QVERIFY(check.strokes.isEmpty());
+            QVERIFY(load(reopened, 0, check, error));
+            QCOMPARE(check.paper, page.paper);
+            QCOMPARE(check.metadata, page.metadata);
+            QCOMPARE(check.strokes.keys(), page.strokes.keys());
+            QCOMPARE(check.strokes[8].samples.first().pressure, 0.2);
+            QCOMPARE(check.strokes[8].samples.last().pressure, 0.75);
+            QCOMPARE(check.strokes[8].samples.first().radius, page.strokes[8].samples.first().radius);
+            QCOMPARE(check.strokes[48].object["txt"].toString(), QStringLiteral("Tiếng Việt"));
+            QCOMPARE(check.strokes[56].object["data"].toString(), data);
+            QCOMPARE(rendered(check), expected);
+            check.strokes.remove(64);
+            QVERIFY2(save(reopened, 0, check, error), qPrintable(error));
+            QVERIFY(Document::open(reopened, copy, error));
+            QVERIFY(load(reopened, 0, check, error));
+            QCOMPARE(rendered(check), exposed);
+            QCOMPARE(exposed.pixelColor(96, 328), QColor(Qt::red));
+            QVERIFY(load(original, 0, check, error));
+            QCOMPARE(rendered(check), expected);
+        }
     }
 
     void legacyMetadataIntegrity()
@@ -432,6 +524,30 @@ private slots:
         QCOMPARE(reopened.pages.at(52), file.pages.at(52));
         QVERIFY2(load(reopened, 500, check, error), qPrintable(error));
         QCOMPARE(check.strokes.size(), 2);
+    }
+
+    void pasteStorageLimits()
+    {
+        Page dense;
+        Stroke stroke;
+        for (int n = 0; n < 200; ++n)
+            stroke.appendExact({20. + n, 30}, 0.5, 0.9);
+        QMap<int, Stroke> group;
+        for (int i = 1; i <= 10'000; ++i) {
+            dense.strokes.insert(i * Page::idStride, stroke);
+            group.insert((10'000 + i) * Page::idStride, stroke);
+        }
+        QVERIFY(canStoreObjects({}, group));
+        QVERIFY(!canStoreObjects(dense, group));
+        QVERIFY(!canStoreObjects({}, {{1'000'000'001, stroke}}));
+        stroke.samples.resize(1);
+        dense.strokes.clear();
+        for (int id = 1; id <= 100'000; ++id)
+            dense.strokes.insert(dense.strokes.cend(), id, stroke);
+        QVERIFY(!canStoreObjects(dense, {{100'001, stroke}}));
+        QVERIFY(canStoreObjects(dense, {{1, stroke}}));
+        dense.strokes.remove(1);
+        QVERIFY(canStoreObjects(dense, {{100'001, stroke}}));
     }
 
     void interrupted()

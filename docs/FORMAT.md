@@ -33,6 +33,26 @@ the identity and revision before saving. Object upserts skip equal rows.
 The app stores view state, drafts, recovery copies and local checkpoints
 outside ordinary documents.
 
+### Text wrapping in schema 1
+
+The `txt` field holds the displayed text, including line feeds for both
+manual and automatic breaks. This keeps the same lines visible in v0.3.1.
+Starting with v0.4.0, an optional `frame` object records three fields.
+
+| Field | Meaning |
+| --- | --- |
+| `width` | Width in document pixels from 0 to 16,384. Zero enables automatic width. |
+| `soft` | Strictly increasing zero-based UTF-16 offsets of inserted line feeds in `txt`. |
+| `digest` | Lowercase hexadecimal SHA-256 of the UTF-8 bytes of `txt`, including line feeds. |
+
+Each offset must refer to a line feed between two characters other than
+line feeds. The stored text is limited to 20,000 UTF-16 units. The editor
+removes only validated automatic breaks before reflowing the text. If a
+legacy editor changes `txt` or the frame fails validation, Folio keeps the
+current text and treats its existing breaks as manual. Saving or sharing
+that object drops stale frame data. The frame contains no second copy of
+the text. See [the text reader](../app/src/page/objects/objects.cpp).
+
 ### Legacy page metadata
 
 Older versions could embed a recording as a GIF in an `sINK` chunk.

@@ -22,6 +22,7 @@
 
 namespace {
 using Vertex = QSGGeometry::Point2D;
+using Indices = std::vector<quint16>;
 constexpr int chunk = 96;
 constexpr int storedChunk = 4 * chunk;
 constexpr int capSides = 20;
@@ -50,9 +51,23 @@ void cap(auto &mesh, Sample s)
     }
 }
 
-void strip(auto &mesh, Sample a, QPointF na, Sample b, QPointF nb)
+void strip(auto &mesh, Sample a, QPointF na, Sample b, QPointF nb, Indices *indices = nullptr)
 {
     const auto x = a.radius * na, y = b.radius * nb;
+    if (indices) {
+        // Settled strips share both ends. Preserve the exact triangles and winding of live ink.
+        const auto matches = [](Vertex v, QPointF p) { return v.x == float(p.x()) && v.y == float(p.y()); };
+        if (mesh.size() < 2 || !matches(mesh[mesh.size() - 2], a.point + x) || !matches(mesh.back(), a.point - x)) {
+            vertex(mesh, a.point + x);
+            vertex(mesh, a.point - x);
+        }
+        const auto n = mesh.size();
+        for (auto i : {n - 2, n - 1, n, n, n - 1, n + 1})
+            indices->push_back(quint16(i));
+        vertex(mesh, b.point + y);
+        vertex(mesh, b.point - y);
+        return;
+    }
     vertex(mesh, a.point + x);
     vertex(mesh, a.point - x);
     vertex(mesh, b.point + y);
@@ -75,10 +90,10 @@ public:
         setMaterial(&ink);
     }
 
-    void fill(auto &mesh, int keep = 0, bool growing = false)
+    void fill(auto &mesh, int keep, bool growing, const Indices &indices)
     {
         const int count = keep + int(mesh.size());
-        if (count > capacity || (!growing && count < capacity)) {
+        if (count > capacity || (!growing && count < capacity) || int(indices.size()) != vertices.indexCount()) {
             // allocate() discards the previous vertices. Preserve the stable prefix on resize.
             if (keep) {
                 const auto *data = vertices.vertexDataAsPoint2D();
@@ -86,9 +101,11 @@ public:
                 keep = 0;
             }
             capacity = growing ? int(std::bit_ceil(unsigned(count))) : count;
-            vertices.allocate(capacity);
+            vertices.allocate(capacity, int(indices.size()));
         }
         vertices.setVertexCount(count);
+        if (!indices.empty())
+            std::ranges::copy(indices, vertices.indexDataAsUShort());
         std::ranges::copy(mesh, vertices.vertexDataAsPoint2D() + keep);
         markDirty(DirtyGeometry);
     }
@@ -263,12 +280,16 @@ void StrokeNode::sync(const Stroke &stroke, QQuickWindow *window, const QRectF &
 #endif
     // Rebuild settled ink in fewer scene nodes without enlarging the live tip's update region.
     const int block = !writing && !tail ? storedChunk : chunk;
+    static_assert((storedChunk + 1) * (capSides * 3 + 12) < 65536);
+    const bool indexed = block == storedChunk && !shape;
+    thread_local Indices indices;
     while (settled < size) {
         if (!tail) {
             tail = new InkGeometry(stroke.color);
             appendChildNode(tail);
         }
         mesh.clear();
+        indices.clear();
         const auto boundary = (settled / block + 1) * block;
         const auto end = size <= boundary + 1 ? size : boundary;
         const bool growing = writing && end == size;
@@ -289,12 +310,17 @@ void StrokeNode::sync(const Stroke &stroke, QQuickWindow *window, const QRectF &
                 continue;
             }
             const bool hasCap = Ink::walkPiece(stroke.samples, i, Ink::normal, [&](Sample a, QPointF u, Sample b, QPointF v) {
-                strip(mesh, a, u, b, v);
+                strip(mesh, a, u, b, v, indexed ? &indices : nullptr);
             });
-            if (hasCap)
+            if (hasCap) {
+                const auto start = mesh.size();
                 cap(mesh, stroke.samples[i]);
+                if (indexed)
+                    for (auto j = start; j < mesh.size(); ++j)
+                        indices.push_back(quint16(j));
+            }
         }
-        tail->fill(mesh, keep, growing);
+        tail->fill(mesh, keep, growing, indices);
         settled = stable;
         if (end == size)
             break;

@@ -1,0 +1,692 @@
+Folio / M1 / 2026-12-30 / Asia/Ho_Chi_Minh
+baseline = v0.3.1 (219e9f3) with the M0 probe. dev = M1 working tree. Same benchmark and thresholds.
+Linux 7.3.11, Ryzen 7 8840HS on AC, balanced, AMD Radeon 780M, Mesa 26.3.1, Qt 6.12.1.
+OpenGL 4.6, MSAA 4x, Sway 1.12 headless 60 Hz DPR 1. Physical GPU, virtual output and synthetic tablet.
+Release, GCC 16.2.1, ink-benchmark --stress --presentation. Alternating builds, 200 Hz, 1000 x 200 seed.
+amdgpu 0000:03:00.0 /dev/dri/renderD128. Per-process drm-engine-gfx in ns per unique client, 230 ms polling.
+Qt frame submission thresholds use P99 and max_press <= 33.3 ms and max_gap <= 50 ms. Wayland diagnostics separate.
+after-cut = writing after segment erasure. No clipboard performance claim.
+Timings, hardware and validation lines retained. Pilot and final series separate.
+
+SHA-256
+1c994d0512a0563c462e4e08ae9d24e8df4d754751bd605672b3673bd7f79202  baseline/ink-benchmark
+f735c4a7c05a8ad71be904e83cf531e8899fcb6a6334d5358d583e0c31964ed1  pilot/ink-benchmark
+0ce88426649482d412bfa9852c50403ff00b81e183736ebdc68744276c36b68f  dev/ink-benchmark
+0d42aac7a29f08ec380da645b0af292ea207396bd835b14c46b04e3debf0d480  dev/folio
+03058effdeee176f3116735e61641a2f0b0545a6edbb695b19401bdf407e28c3  app/benchmarks/ink_benchmark.cpp
+205a9357b5c2ae019e7c41b6d5b4adb79e351579d433cd50c8dcc1407a5b1d76  app/benchmarks/presentation.h
+1e83deae0e0f2e4a5fdcca7326844322e1f35a4115cd5a06304ac9afc52e9258  app/src/canvas/input/gesture.cpp
+f2e22b4b475d370416bb1c717ba050228f9ee6dc34e4fe6fc78c0ff6f6e37133  app/src/canvas/render/scene.cpp
+7b7df23a40187f976f9e525b9790c89c2c4627e53d2b79cb5290b732ff60f8f2  app/src/sheet/output/output.cpp
+b13151130335ad07fb373c90c8ca3c745c02155dcd2e66d80d727894e39227b7  app/tests/canvas/ink_tests.cpp
+993c2167e5f75f78cdc7b5690f848021efc8209804afe5a87e7f99c6966dd4e2  docs/editing/measurements/m0/a7.folio
+
+CTest, Linux offscreen
+Test project ./dev
+      Start 19: ui
+      Start  8: documents
+      Start  7: workspace
+ 1/21 Test  #7: workspace ........................   Passed    5.00 sec
+      Start 17: sheet
+ 2/21 Test #17: sheet ............................   Passed    2.50 sec
+      Start 13: exporter
+ 3/21 Test #13: exporter .........................   Passed    2.85 sec
+      Start  4: paper
+ 4/21 Test  #4: paper ............................   Passed    1.67 sec
+      Start 18: organization
+ 5/21 Test #19: ui ...............................   Passed   13.83 sec
+      Start 16: editing
+ 6/21 Test #18: organization .....................   Passed    2.52 sec
+      Start  2: settings
+ 7/21 Test #16: editing ..........................   Passed    1.77 sec
+      Start  6: document
+ 8/21 Test  #8: documents ........................   Passed   15.89 sec
+      Start  3: page
+ 9/21 Test  #3: page .............................   Passed    0.70 sec
+      Start 12: export
+10/21 Test #12: export ...........................   Passed    1.46 sec
+      Start 14: ink
+11/21 Test  #6: document .........................   Passed    2.67 sec
+      Start 10: page_store
+12/21 Test #14: ink ..............................   Passed    0.32 sec
+      Start 15: input
+13/21 Test  #2: settings .........................   Passed    3.83 sec
+      Start  5: selection
+14/21 Test  #5: selection ........................   Passed    0.05 sec
+      Start 11: exchange
+15/21 Test #10: page_store .......................   Passed    0.17 sec
+      Start  9: library
+16/21 Test #15: input ............................   Passed    0.12 sec
+      Start 20: dependencies
+17/21 Test #20: dependencies .....................   Passed    0.02 sec
+      Start 21: version
+18/21 Test #21: version ..........................   Passed    0.02 sec
+      Start  1: stroke
+19/21 Test  #1: stroke ...........................   Passed    0.01 sec
+20/21 Test #11: exchange .........................   Passed    0.16 sec
+21/21 Test  #9: library ..........................   Passed    0.15 sec
+
+100% tests passed out of 21
+
+Total Test time (real) =  18.59 sec
+
+Wayland, OpenGL
+final-editing-gpu.log
+PASS   : EditingTests::initTestCase()
+PASS   : EditingTests::editRemainsValidWhenAnEarlierListenerResetsThePage()
+PASS   : EditingTests::selectMoveCancelDelete()
+PASS   : EditingTests::readOnlyAllowsBoxAndLassoButNotEdits()
+PASS   : EditingTests::lassoSelectsAcrossToolsWithoutTakingTheWholeBox()
+PASS   : EditingTests::oneStrokePerUndoAndTapReplacesRedo()
+PASS   : EditingTests::crossingBetweenSamplesErasesTheWholeStroke()
+PASS   : EditingTests::splittingEarlyInkLeavesLaterStrokesOutOfTheEdit()
+PASS   : EditingTests::segmentEraserKeepsOrderAndCommitsOnce()
+PASS   : EditingTests::rulerGripsAndEdgeSnap()
+PASS   : EditingTests::protractorFollowsArcAtZoom()
+PASS   : EditingTests::clearingLaserReleasesItsBeam()
+PASS   : EditingTests::continuousLaserRetiresOldestBeams()
+PASS   : EditingTests::laserFadesWithoutEdits()
+PASS   : EditingTests::shapesUseTheInkHistory()
+PASS   : EditingTests::tappedShapesStayInsideThePage()
+PASS   : EditingTests::cleanupTestCase()
+Totals: 17 passed, 0 failed, 0 skipped, 0 blacklisted, 1833ms
+final-ink-gpu.log
+PASS   : CanvasTests::initTestCase()
+PASS   : CanvasTests::adaptiveDisplayLeavesOriginalContentIntact()
+PASS   : CanvasTests::adaptiveDisplayChangesLiveAndCachedInkTogether()
+PASS   : CanvasTests::switchingIndexedPaperPreservesColorAndDropsInk()
+PASS   : CanvasTests::indexedPaperKeepsMarginsAndCenter()
+PASS   : CanvasTests::paperDetailFollowsZoom()
+PASS   : CanvasTests::cachedCalligraphyKeepsThinStrokes()
+PASS   : CanvasTests::tiledInkSurvivesScrollCutAndZoom()
+PASS   : CanvasTests::leavingDensePageKeepsNewContactIsolated()
+PASS   : CanvasTests::firstContactAfterCaching()
+PASS   : CanvasTests::denseInkRemainsVisibleAndEditable()
+PASS   : CanvasTests::cuttingCachedInkPreservesOverlapOrder()
+PASS   : CanvasTests::highlightSkipsUntouchedTiles()
+PASS   : CanvasTests::shrinkingHighlightClearsThePreviousTile()
+PASS   : CanvasTests::incrementalHighlightMatchesRebuiltTiles()
+PASS   : CanvasTests::translucentInkCompositesOncePerStroke()
+PASS   : CanvasTests::movingInkTrailsThenReachesLastContact()
+PASS   : CanvasTests::incrementalVerticesMatchRebuiltInkAtChunkBoundaries(pen)
+PASS   : CanvasTests::incrementalVerticesMatchRebuiltInkAtChunkBoundaries(outline)
+PASS   : CanvasTests::liveInkMatchesReleaseAndRedo()
+PASS   : CanvasTests::successiveStrokesMatchRebuiltInk()
+PASS   : CanvasTests::cleanupTestCase()
+Totals: 22 passed, 0 failed, 0 skipped, 0 blacklisted, 2531ms
+final-input-gpu.log
+PASS   : InputTests::initTestCase()
+PASS   : InputTests::penCursorClearsOnContactAndReturnsOnLift()
+PASS   : InputTests::automaticInkUsesThePaperUnderTheGrid()
+PASS   : InputTests::directTabletContactAfterLeavingToolbar()
+PASS   : InputTests::replacementStylusCanStartAfterDisconnect()
+PASS   : InputTests::cursorTracksToolAndZoom()
+PASS   : InputTests::invertedStylusShowsEraserDuringContact()
+PASS   : InputTests::calligraphyVariesWithDirectionAndPressure()
+PASS   : InputTests::calligraphyPressureOnlyKeepsTheTrail()
+PASS   : InputTests::calligraphyJitterDoesNotReverseTheNib()
+PASS   : InputTests::calligraphyTurnsAndLifts()
+PASS   : InputTests::calligraphyDefersWidthUntilNextContact()
+PASS   : InputTests::calligraphyChangesWidthOnTheFirstReturnSample()
+PASS   : InputTests::penSettings()
+PASS   : InputTests::toolsRememberColorAndWidth()
+PASS   : InputTests::settingsWaitForReleaseWithoutInterruptingTheStroke()
+PASS   : InputTests::pressureAndPresetsArePerPen()
+PASS   : InputTests::customCursorIsIndependentOfErasingArea()
+PASS   : InputTests::unrelatedChangesReuseCursorAndColors()
+PASS   : InputTests::hoverAfterLostReleaseEndsTheStroke()
+PASS   : InputTests::hoverAndInterruptedStrokeLeaveNoInk()
+PASS   : InputTests::mouseDragDrawsOnePenStroke()
+PASS   : InputTests::cleanupTestCase()
+Totals: 23 passed, 0 failed, 0 skipped, 0 blacklisted, 217ms
+
+M1 A7, private Sway session, wl-paste --list-types returned image/png only.
+image-only.png 8d0bba3fdc019c67dc8971a70158b80fa210dffab5f424ec93a75a37899ae3cb [b'IHDR', b'pHYs', b'IDAT', b'IEND'] [((0, 0, 0, 0), 24576)]
+with-cover.png 1ece9546c60c1dfa878b4cedd23fd191342d99f73d81771e95216ebf5778f2bf [b'IHDR', b'pHYs', b'IDAT', b'IEND'] [((0, 0, 0, 0), 15012), ((23, 47, 73, 255), 13996), ((23, 47, 73, 232), 10)]
+Clipboard PNG verification used RGBA8. All zero-alpha pixels were zero RGB. Only IHDR, pHYs, IDAT, IEND.
+After Cut and autosave 6 objects remained. After Undo and autosave, the source and the checkpoint each matched the original first page, 8 objects, 3 assets. SQLite integrity OK.
+
+Pilot, 1180 x 800, before guarding the first contact until sync. The first baseline run overlapped offscreen tests for about 5 s.
+early-event.log
+PASS   : CanvasTests::initTestCase()
+FAIL!  : CanvasTests::firstContactAfterCaching() Compared values are not the same
+   Actual   (updates.count): 0
+   Expected (1)            : 1
+PASS   : CanvasTests::cleanupTestCase()
+Totals: 2 passed, 1 failed, 0 skipped, 0 blacklisted, 98ms
+
+--- 2026-12-30T12:26:06.417051+07:00 1180-stress-1-baseline empty cache pid 317656 exit 0
+drm-client-id=58 gfx_first_ns=2169438 gfx_last_ns=232603026 gfx_delta_ns=230433588 samples=40
+qt.rhi.general: OpenGL VENDOR: AMD RENDERER: AMD Radeon 780M Graphics (radeonsi, phoenix, ACO, DRM 3.64, 7.3.11-2-omarchy) VERSION: 4.6 (Compatibility Profile) Mesa 26.3.1-arch1.3
+"wayland" Qt Quick API 3 QSize(1180, 800) DPR 1 screen Hz 60
+dense-long   inputs=1200 frames=421 first_press=9.285 first_move=4.285 p99=16.443 max=17.197 max_gap=17.549 PASS
+  presses=1 max_press=9.285 dispatch_p99=16.298 max_late=1.867 late_gt5ms=0 median=8.602 p95=15.797
+  sample_span=5994.851 max_input_interval=6.191 longest_dispatch=0.115 DPR=1.00
+dense-short  inputs=400 frames=138 first_press=7.284 first_move=2.284 p99=17.269 max=18.114 max_gap=17.830 PASS
+  presses=40 max_press=15.716 dispatch_p99=17.035 max_late=1.743 late_gt5ms=0 median=8.710 p95=16.130
+  sample_span=1995.249 max_input_interval=6.123 longest_dispatch=0.243 DPR=1.00
+after-cut    inputs=100 frames=32 first_press=7.883 first_move=2.883 p99=17.813 max=18.294 max_gap=17.490 PASS
+  presses=10 max_press=16.655 dispatch_p99=17.526 max_late=1.652 late_gt5ms=0 median=9.423 p95=16.655
+  sample_span=496.025 max_input_interval=5.941 longest_dispatch=0.109 DPR=1.00
+presentation dense-long samples=1200 presented=373 discarded=48 missing=0 p99_present=31.783 max_press_present=24.245 max_gap_present=24.245 median_present=23.901 p95_present=31.161 max_present=32.459
+presentation dense-short samples=400 presented=125 discarded=13 missing=0 p99_present=31.926 max_press_present=30.812 max_gap_present=22.160 median_present=23.934 p95_present=31.171 max_present=32.799
+presentation after-cut samples=100 presented=31 discarded=1 missing=0 p99_present=32.273 max_press_present=31.627 max_gap_present=22.398 median_present=24.651 p95_present=31.875 max_present=32.657
+
+--- 2026-12-30T12:26:16.169641+07:00 1180-stress-1-dev empty cache pid 318465 exit 0
+drm-client-id=59 gfx_first_ns=1908409 gfx_last_ns=246833770 gfx_delta_ns=244925361 samples=41
+qt.rhi.general: OpenGL VENDOR: AMD RENDERER: AMD Radeon 780M Graphics (radeonsi, phoenix, ACO, DRM 3.64, 7.3.11-2-omarchy) VERSION: 4.6 (Compatibility Profile) Mesa 26.3.1-arch1.3
+"wayland" Qt Quick API 3 QSize(1180, 800) DPR 1 screen Hz 60
+dense-long   inputs=1200 frames=428 first_press=9.395 first_move=4.395 p99=16.722 max=17.570 max_gap=18.064 PASS
+  presses=1 max_press=9.395 dispatch_p99=16.387 max_late=1.819 late_gt5ms=0 median=8.657 p95=16.090
+  sample_span=5995.709 max_input_interval=6.356 longest_dispatch=0.111 DPR=1.00
+dense-short  inputs=400 frames=140 first_press=6.165 first_move=1.165 p99=17.931 max=18.145 max_gap=17.849 PASS
+  presses=40 max_press=18.145 dispatch_p99=17.426 max_late=1.893 late_gt5ms=0 median=9.047 p95=16.543
+  sample_span=1995.357 max_input_interval=6.661 longest_dispatch=0.104 DPR=1.00
+after-cut    inputs=100 frames=34 first_press=7.060 first_move=2.060 p99=16.911 max=17.033 max_gap=16.825 PASS
+  presses=10 max_press=16.055 dispatch_p99=16.603 max_late=1.066 late_gt5ms=0 median=8.665 p95=15.805
+  sample_span=495.470 max_input_interval=5.935 longest_dispatch=0.018 DPR=1.00
+presentation dense-long samples=1200 presented=373 discarded=55 missing=0 p99_present=31.933 max_press_present=24.395 max_gap_present=24.395 median_present=23.878 p95_present=31.182 max_present=32.826
+presentation dense-short samples=400 presented=125 discarded=15 missing=0 p99_present=32.394 max_press_present=32.335 max_gap_present=21.378 median_present=24.000 p95_present=31.284 max_present=32.738
+presentation after-cut samples=100 presented=31 discarded=3 missing=0 p99_present=31.870 max_press_present=31.713 max_gap_present=21.482 median_present=23.846 p95_present=31.108 max_present=32.443
+
+--- 2026-12-30T12:26:25.903597+07:00 1180-stress-2-baseline warm cache pid 319281 exit 0
+drm-client-id=60 gfx_first_ns=1816333 gfx_last_ns=242211636 gfx_delta_ns=240395303 samples=41
+qt.rhi.general: OpenGL VENDOR: AMD RENDERER: AMD Radeon 780M Graphics (radeonsi, phoenix, ACO, DRM 3.64, 7.3.11-2-omarchy) VERSION: 4.6 (Compatibility Profile) Mesa 26.3.1-arch1.3
+"wayland" Qt Quick API 3 QSize(1180, 800) DPR 1 screen Hz 60
+dense-long   inputs=1200 frames=420 first_press=9.506 first_move=4.506 p99=16.744 max=17.987 max_gap=18.121 PASS
+  presses=1 max_press=9.506 dispatch_p99=16.573 max_late=1.720 late_gt5ms=0 median=8.628 p95=15.925
+  sample_span=5995.666 max_input_interval=6.512 longest_dispatch=0.112 DPR=1.00
+dense-short  inputs=400 frames=146 first_press=6.797 first_move=2.621 p99=18.090 max=19.793 max_gap=19.486 PASS
+  presses=40 max_press=15.586 dispatch_p99=17.863 max_late=1.834 late_gt5ms=0 median=8.765 p95=16.607
+  sample_span=1995.069 max_input_interval=6.547 longest_dispatch=0.160 DPR=1.00
+after-cut    inputs=100 frames=35 first_press=7.468 first_move=2.468 p99=17.905 max=17.956 max_gap=18.355 PASS
+  presses=10 max_press=15.025 dispatch_p99=17.014 max_late=1.089 late_gt5ms=0 median=8.438 p95=16.093
+  sample_span=495.900 max_input_interval=5.715 longest_dispatch=0.033 DPR=1.00
+presentation dense-long samples=1200 presented=372 discarded=48 missing=0 p99_present=31.945 max_press_present=24.793 max_gap_present=24.793 median_present=23.951 p95_present=31.165 max_present=32.733
+presentation dense-short samples=400 presented=125 discarded=21 missing=0 p99_present=32.055 max_press_present=30.509 max_gap_present=21.479 median_present=23.531 p95_present=31.228 max_present=32.645
+presentation after-cut samples=100 presented=31 discarded=4 missing=0 p99_present=31.690 max_press_present=30.480 max_gap_present=21.932 median_present=23.477 p95_present=30.644 max_present=31.893
+
+--- 2026-12-30T12:26:35.634671+07:00 1180-stress-2-dev warm cache pid 320015 exit 0
+drm-client-id=61 gfx_first_ns=2449633 gfx_last_ns=242334706 gfx_delta_ns=239885073 samples=41
+qt.rhi.general: OpenGL VENDOR: AMD RENDERER: AMD Radeon 780M Graphics (radeonsi, phoenix, ACO, DRM 3.64, 7.3.11-2-omarchy) VERSION: 4.6 (Compatibility Profile) Mesa 26.3.1-arch1.3
+"wayland" Qt Quick API 3 QSize(1180, 800) DPR 1 screen Hz 60
+dense-long   inputs=1200 frames=421 first_press=9.704 first_move=4.704 p99=16.860 max=17.369 max_gap=17.802 PASS
+  presses=1 max_press=9.704 dispatch_p99=16.563 max_late=1.954 late_gt5ms=0 median=8.777 p95=15.995
+  sample_span=5995.787 max_input_interval=6.522 longest_dispatch=0.094 DPR=1.00
+dense-short  inputs=400 frames=139 first_press=7.522 first_move=2.522 p99=17.378 max=18.893 max_gap=17.809 PASS
+  presses=40 max_press=15.480 dispatch_p99=17.072 max_late=1.818 late_gt5ms=0 median=8.891 p95=16.117
+  sample_span=1995.686 max_input_interval=6.299 longest_dispatch=0.072 DPR=1.00
+after-cut    inputs=100 frames=33 first_press=9.293 first_move=4.293 p99=17.137 max=17.609 max_gap=16.933 PASS
+  presses=10 max_press=14.992 dispatch_p99=16.981 max_late=1.168 late_gt5ms=0 median=9.335 p95=16.181
+  sample_span=495.691 max_input_interval=5.839 longest_dispatch=0.028 DPR=1.00
+presentation dense-long samples=1200 presented=372 discarded=49 missing=0 p99_present=31.902 max_press_present=24.438 max_gap_present=24.438 median_present=23.954 p95_present=31.133 max_present=32.896
+presentation dense-short samples=400 presented=125 discarded=14 missing=0 p99_present=32.152 max_press_present=31.105 max_gap_present=22.500 median_present=23.985 p95_present=31.265 max_present=33.036
+presentation after-cut samples=100 presented=31 discarded=2 missing=0 p99_present=32.077 max_press_present=30.370 max_gap_present=23.789 median_present=24.462 p95_present=31.477 max_present=32.518
+
+--- 2026-12-30T12:26:45.367371+07:00 1180-stress-3-baseline warm cache pid 320645 exit 0
+drm-client-id=62 gfx_first_ns=2006587 gfx_last_ns=237848224 gfx_delta_ns=235841637 samples=43
+qt.rhi.general: OpenGL VENDOR: AMD RENDERER: AMD Radeon 780M Graphics (radeonsi, phoenix, ACO, DRM 3.64, 7.3.11-2-omarchy) VERSION: 4.6 (Compatibility Profile) Mesa 26.3.1-arch1.3
+"wayland" Qt Quick API 3 QSize(1180, 800) DPR 1 screen Hz 60
+dense-long   inputs=1200 frames=419 first_press=9.359 first_move=4.359 p99=16.735 max=18.036 max_gap=17.546 PASS
+  presses=1 max_press=9.359 dispatch_p99=16.441 max_late=1.880 late_gt5ms=0 median=8.724 p95=15.921
+  sample_span=5994.954 max_input_interval=6.409 longest_dispatch=0.143 DPR=1.00
+dense-short  inputs=400 frames=133 first_press=7.289 first_move=2.289 p99=17.280 max=18.167 max_gap=17.825 PASS
+  presses=40 max_press=16.018 dispatch_p99=16.819 max_late=1.144 late_gt5ms=0 median=8.822 p95=16.064
+  sample_span=1995.271 max_input_interval=6.005 longest_dispatch=0.644 DPR=1.00
+after-cut    inputs=100 frames=32 first_press=7.374 first_move=2.374 p99=17.454 max=17.797 max_gap=17.535 PASS
+  presses=10 max_press=16.704 dispatch_p99=17.348 max_late=1.875 late_gt5ms=0 median=9.014 p95=16.383
+  sample_span=495.181 max_input_interval=5.932 longest_dispatch=0.117 DPR=1.00
+presentation dense-long samples=1200 presented=372 discarded=47 missing=0 p99_present=31.930 max_press_present=24.587 max_gap_present=24.587 median_present=24.019 p95_present=31.260 max_present=33.096
+presentation dense-short samples=400 presented=125 discarded=8 missing=0 p99_present=31.968 max_press_present=31.634 max_gap_present=22.591 median_present=24.006 p95_present=31.362 max_present=32.948
+presentation after-cut samples=100 presented=31 discarded=1 missing=0 p99_present=32.172 max_press_present=32.172 max_gap_present=21.731 median_present=24.203 p95_present=31.434 max_present=32.219
+
+--- 2026-12-30T12:26:55.559034+07:00 1180-stress-3-dev warm cache pid 321702 exit 0
+drm-client-id=63 gfx_first_ns=1904226 gfx_last_ns=241547857 gfx_delta_ns=239643631 samples=43
+qt.rhi.general: OpenGL VENDOR: AMD RENDERER: AMD Radeon 780M Graphics (radeonsi, phoenix, ACO, DRM 3.64, 7.3.11-2-omarchy) VERSION: 4.6 (Compatibility Profile) Mesa 26.3.1-arch1.3
+"wayland" Qt Quick API 3 QSize(1180, 800) DPR 1 screen Hz 60
+dense-long   inputs=1200 frames=428 first_press=8.485 first_move=3.485 p99=16.658 max=17.458 max_gap=17.268 PASS
+  presses=1 max_press=8.485 dispatch_p99=16.496 max_late=1.784 late_gt5ms=0 median=8.511 p95=15.846
+  sample_span=5995.728 max_input_interval=6.351 longest_dispatch=0.156 DPR=1.00
+dense-short  inputs=400 frames=132 first_press=7.853 first_move=2.853 p99=17.604 max=18.378 max_gap=17.944 PASS
+  presses=40 max_press=16.387 dispatch_p99=17.035 max_late=1.574 late_gt5ms=0 median=9.179 p95=16.574
+  sample_span=1995.866 max_input_interval=6.100 longest_dispatch=0.067 DPR=1.00
+after-cut    inputs=100 frames=36 first_press=9.415 first_move=4.415 p99=17.677 max=18.144 max_gap=17.133 PASS
+  presses=10 max_press=15.241 dispatch_p99=17.036 max_late=1.563 late_gt5ms=0 median=9.371 p95=16.686
+  sample_span=495.461 max_input_interval=6.111 longest_dispatch=0.042 DPR=1.00
+presentation dense-long samples=1200 presented=372 discarded=56 missing=0 p99_present=31.894 max_press_present=23.514 max_gap_present=23.514 median_present=23.807 p95_present=31.070 max_present=33.343
+presentation dense-short samples=400 presented=125 discarded=7 missing=0 p99_present=32.692 max_press_present=31.314 max_gap_present=23.156 median_present=24.258 p95_present=31.483 max_present=33.012
+presentation after-cut samples=100 presented=31 discarded=5 missing=0 p99_present=32.224 max_press_present=30.803 max_gap_present=23.862 median_present=24.319 p95_present=31.590 max_present=33.383
+
+--- 2026-12-30T12:27:05.753987+07:00 1180-stress-4-baseline warm cache pid 322958 exit 0
+drm-client-id=64 gfx_first_ns=2533087 gfx_last_ns=239775663 gfx_delta_ns=237242576 samples=40
+qt.rhi.general: OpenGL VENDOR: AMD RENDERER: AMD Radeon 780M Graphics (radeonsi, phoenix, ACO, DRM 3.64, 7.3.11-2-omarchy) VERSION: 4.6 (Compatibility Profile) Mesa 26.3.1-arch1.3
+"wayland" Qt Quick API 3 QSize(1180, 800) DPR 1 screen Hz 60
+dense-long   inputs=1200 frames=421 first_press=10.988 first_move=5.988 p99=16.892 max=18.084 max_gap=17.287 PASS
+  presses=1 max_press=10.988 dispatch_p99=16.679 max_late=1.726 late_gt5ms=0 median=8.758 p95=15.855
+  sample_span=5995.310 max_input_interval=6.190 longest_dispatch=0.099 DPR=1.00
+dense-short  inputs=400 frames=135 first_press=7.826 first_move=2.826 p99=17.136 max=18.122 max_gap=17.681 PASS
+  presses=40 max_press=16.530 dispatch_p99=16.757 max_late=1.705 late_gt5ms=0 median=8.988 p95=16.236
+  sample_span=1995.372 max_input_interval=5.962 longest_dispatch=0.135 DPR=1.00
+after-cut    inputs=100 frames=33 first_press=7.842 first_move=2.842 p99=17.033 max=17.334 max_gap=16.812 PASS
+  presses=10 max_press=15.286 dispatch_p99=16.739 max_late=1.099 late_gt5ms=0 median=9.013 p95=16.148
+  sample_span=495.523 max_input_interval=5.858 longest_dispatch=0.023 DPR=1.00
+presentation dense-long samples=1200 presented=372 discarded=49 missing=0 p99_present=32.046 max_press_present=25.225 max_gap_present=25.225 median_present=24.073 p95_present=31.225 max_present=33.391
+presentation dense-short samples=400 presented=125 discarded=10 missing=0 p99_present=32.091 max_press_present=31.738 max_gap_present=23.208 median_present=24.117 p95_present=31.305 max_present=32.572
+presentation after-cut samples=100 presented=31 discarded=2 missing=0 p99_present=32.449 max_press_present=30.847 max_gap_present=22.385 median_present=24.496 p95_present=31.602 max_present=32.586
+
+--- 2026-12-30T12:27:15.480716+07:00 1180-stress-4-dev warm cache pid 323672 exit 0
+drm-client-id=65 gfx_first_ns=2235000 gfx_last_ns=239120863 gfx_delta_ns=236885863 samples=43
+qt.rhi.general: OpenGL VENDOR: AMD RENDERER: AMD Radeon 780M Graphics (radeonsi, phoenix, ACO, DRM 3.64, 7.3.11-2-omarchy) VERSION: 4.6 (Compatibility Profile) Mesa 26.3.1-arch1.3
+"wayland" Qt Quick API 3 QSize(1180, 800) DPR 1 screen Hz 60
+dense-long   inputs=1200 frames=422 first_press=9.304 first_move=4.304 p99=16.743 max=17.780 max_gap=17.880 PASS
+  presses=1 max_press=9.304 dispatch_p99=16.503 max_late=1.851 late_gt5ms=0 median=8.733 p95=15.953
+  sample_span=5995.026 max_input_interval=6.290 longest_dispatch=0.188 DPR=1.00
+dense-short  inputs=400 frames=138 first_press=7.335 first_move=2.335 p99=17.679 max=18.027 max_gap=17.687 PASS
+  presses=40 max_press=16.024 dispatch_p99=17.231 max_late=1.915 late_gt5ms=0 median=8.967 p95=16.463
+  sample_span=1995.483 max_input_interval=5.965 longest_dispatch=0.065 DPR=1.00
+after-cut    inputs=100 frames=35 first_press=7.797 first_move=2.797 p99=17.407 max=17.519 max_gap=17.567 PASS
+  presses=10 max_press=15.942 dispatch_p99=17.238 max_late=1.357 late_gt5ms=0 median=9.224 p95=16.587
+  sample_span=495.546 max_input_interval=5.953 longest_dispatch=0.062 DPR=1.00
+presentation dense-long samples=1200 presented=373 discarded=49 missing=0 p99_present=31.967 max_press_present=23.848 max_gap_present=23.848 median_present=23.950 p95_present=31.208 max_present=32.862
+presentation dense-short samples=400 presented=125 discarded=13 missing=0 p99_present=32.197 max_press_present=31.317 max_gap_present=22.770 median_present=24.073 p95_present=31.390 max_present=33.148
+presentation after-cut samples=100 presented=31 discarded=4 missing=0 p99_present=31.981 max_press_present=31.200 max_gap_present=23.154 median_present=24.080 p95_present=31.200 max_present=32.690
+
+--- 2026-12-30T12:27:25.674492+07:00 1180-stress-5-baseline warm cache pid 324611 exit 0
+drm-client-id=66 gfx_first_ns=2022175 gfx_last_ns=236892906 gfx_delta_ns=234870731 samples=41
+qt.rhi.general: OpenGL VENDOR: AMD RENDERER: AMD Radeon 780M Graphics (radeonsi, phoenix, ACO, DRM 3.64, 7.3.11-2-omarchy) VERSION: 4.6 (Compatibility Profile) Mesa 26.3.1-arch1.3
+"wayland" Qt Quick API 3 QSize(1180, 800) DPR 1 screen Hz 60
+dense-long   inputs=1200 frames=426 first_press=9.642 first_move=4.642 p99=16.865 max=17.664 max_gap=18.475 PASS
+  presses=1 max_press=9.642 dispatch_p99=16.619 max_late=1.887 late_gt5ms=0 median=8.566 p95=15.912
+  sample_span=5995.303 max_input_interval=6.638 longest_dispatch=0.132 DPR=1.00
+dense-short  inputs=400 frames=136 first_press=7.492 first_move=2.492 p99=17.803 max=18.273 max_gap=17.930 PASS
+  presses=40 max_press=16.138 dispatch_p99=17.044 max_late=1.452 late_gt5ms=0 median=8.999 p95=16.312
+  sample_span=1995.527 max_input_interval=6.027 longest_dispatch=0.088 DPR=1.00
+after-cut    inputs=100 frames=34 first_press=8.086 first_move=3.086 p99=17.218 max=18.336 max_gap=16.942 PASS
+  presses=10 max_press=16.226 dispatch_p99=16.483 max_late=1.090 late_gt5ms=0 median=9.020 p95=16.226
+  sample_span=495.323 max_input_interval=5.772 longest_dispatch=0.224 DPR=1.00
+presentation dense-long samples=1200 presented=372 discarded=54 missing=0 p99_present=31.939 max_press_present=24.796 max_gap_present=24.796 median_present=23.895 p95_present=31.096 max_present=32.943
+presentation dense-short samples=400 presented=125 discarded=11 missing=0 p99_present=32.185 max_press_present=31.644 max_gap_present=22.801 median_present=24.120 p95_present=31.508 max_present=32.671
+presentation after-cut samples=100 presented=31 discarded=3 missing=0 p99_present=32.615 max_press_present=31.555 max_gap_present=23.029 median_present=24.223 p95_present=31.321 max_present=32.903
+
+--- 2026-12-30T12:27:35.404603+07:00 1180-stress-5-dev warm cache pid 325602 exit 0
+drm-client-id=67 gfx_first_ns=1905190 gfx_last_ns=236090852 gfx_delta_ns=234185662 samples=43
+qt.rhi.general: OpenGL VENDOR: AMD RENDERER: AMD Radeon 780M Graphics (radeonsi, phoenix, ACO, DRM 3.64, 7.3.11-2-omarchy) VERSION: 4.6 (Compatibility Profile) Mesa 26.3.1-arch1.3
+"wayland" Qt Quick API 3 QSize(1180, 800) DPR 1 screen Hz 60
+dense-long   inputs=1200 frames=421 first_press=9.246 first_move=4.246 p99=16.734 max=17.962 max_gap=18.112 PASS
+  presses=1 max_press=9.246 dispatch_p99=16.535 max_late=1.703 late_gt5ms=0 median=8.630 p95=15.865
+  sample_span=5994.816 max_input_interval=6.588 longest_dispatch=0.044 DPR=1.00
+dense-short  inputs=400 frames=133 first_press=6.803 first_move=1.803 p99=17.713 max=18.938 max_gap=18.154 PASS
+  presses=40 max_press=16.179 dispatch_p99=17.391 max_late=1.609 late_gt5ms=0 median=8.924 p95=16.372
+  sample_span=1995.017 max_input_interval=6.256 longest_dispatch=0.054 DPR=1.00
+after-cut    inputs=100 frames=35 first_press=7.969 first_move=2.969 p99=17.679 max=18.043 max_gap=17.423 PASS
+  presses=10 max_press=14.740 dispatch_p99=16.924 max_late=1.389 late_gt5ms=0 median=9.168 p95=16.389
+  sample_span=495.962 max_input_interval=5.921 longest_dispatch=0.043 DPR=1.00
+presentation dense-long samples=1200 presented=373 discarded=48 missing=0 p99_present=31.908 max_press_present=24.422 max_gap_present=24.422 median_present=23.983 p95_present=31.181 max_present=32.842
+presentation dense-short samples=400 presented=125 discarded=8 missing=0 p99_present=32.193 max_press_present=31.286 max_gap_present=21.276 median_present=24.064 p95_present=31.286 max_present=33.109
+presentation after-cut samples=100 presented=31 discarded=4 missing=0 p99_present=32.557 max_press_present=30.224 max_gap_present=22.904 median_present=24.085 p95_present=31.281 max_present=32.588
+
+10 runs, 30 timing checks, 30 passed.
+
+Final, after guarding first contact until sync.
+fixed-event-1.log
+PASS   : CanvasTests::initTestCase()
+PASS   : CanvasTests::firstContactAfterCaching()
+PASS   : CanvasTests::cleanupTestCase()
+Totals: 3 passed, 0 failed, 0 skipped, 0 blacklisted, 81ms
+fixed-event-2.log
+PASS   : CanvasTests::initTestCase()
+PASS   : CanvasTests::firstContactAfterCaching()
+PASS   : CanvasTests::cleanupTestCase()
+Totals: 3 passed, 0 failed, 0 skipped, 0 blacklisted, 72ms
+fixed-event-3.log
+PASS   : CanvasTests::initTestCase()
+PASS   : CanvasTests::firstContactAfterCaching()
+PASS   : CanvasTests::cleanupTestCase()
+Totals: 3 passed, 0 failed, 0 skipped, 0 blacklisted, 67ms
+
+--- 2026-12-30T12:28:40.950567+07:00 1180-stress-1-baseline empty cache pid 331344 exit 0
+drm-client-id=75 gfx_first_ns=2232847 gfx_last_ns=246836824 gfx_delta_ns=244603977 samples=41
+qt.rhi.general: OpenGL VENDOR: AMD RENDERER: AMD Radeon 780M Graphics (radeonsi, phoenix, ACO, DRM 3.64, 7.3.11-2-omarchy) VERSION: 4.6 (Compatibility Profile) Mesa 26.3.1-arch1.3
+"wayland" Qt Quick API 3 QSize(1180, 800) DPR 1 screen Hz 60
+dense-long   inputs=1200 frames=428 first_press=9.811 first_move=4.811 p99=16.647 max=18.105 max_gap=18.103 PASS
+  presses=1 max_press=9.811 dispatch_p99=16.512 max_late=1.795 late_gt5ms=0 median=8.693 p95=16.028
+  sample_span=5995.503 max_input_interval=6.611 longest_dispatch=0.168 DPR=1.00
+dense-short  inputs=400 frames=133 first_press=7.206 first_move=2.206 p99=17.533 max=18.580 max_gap=17.788 PASS
+  presses=40 max_press=16.774 dispatch_p99=17.164 max_late=1.801 late_gt5ms=0 median=9.091 p95=16.416
+  sample_span=1995.345 max_input_interval=6.207 longest_dispatch=0.206 DPR=1.00
+after-cut    inputs=100 frames=33 first_press=9.625 first_move=4.625 p99=17.803 max=18.032 max_gap=17.626 PASS
+  presses=10 max_press=16.510 dispatch_p99=17.204 max_late=1.625 late_gt5ms=0 median=9.797 p95=16.647
+  sample_span=495.691 max_input_interval=6.093 longest_dispatch=0.042 DPR=1.00
+presentation dense-long samples=1200 presented=372 discarded=56 missing=0 p99_present=31.913 max_press_present=24.711 max_gap_present=24.711 median_present=23.967 p95_present=31.216 max_present=32.987
+presentation dense-short samples=400 presented=125 discarded=8 missing=0 p99_present=32.156 max_press_present=31.728 max_gap_present=21.941 median_present=24.260 p95_present=31.449 max_present=33.122
+presentation after-cut samples=100 presented=31 discarded=2 missing=0 p99_present=32.534 max_press_present=31.860 max_gap_present=23.758 median_present=24.751 p95_present=31.860 max_present=32.922
+
+--- 2026-12-30T12:28:50.686052+07:00 1180-stress-1-dev empty cache pid 331780 exit 0
+drm-client-id=76 gfx_first_ns=2207206 gfx_last_ns=245758759 gfx_delta_ns=243551553 samples=43
+qt.rhi.general: OpenGL VENDOR: AMD RENDERER: AMD Radeon 780M Graphics (radeonsi, phoenix, ACO, DRM 3.64, 7.3.11-2-omarchy) VERSION: 4.6 (Compatibility Profile) Mesa 26.3.1-arch1.3
+"wayland" Qt Quick API 3 QSize(1180, 800) DPR 1 screen Hz 60
+dense-long   inputs=1200 frames=424 first_press=1.083 first_move=4.298 p99=16.690 max=17.713 max_gap=17.523 PASS
+  presses=1 max_press=1.083 dispatch_p99=16.573 max_late=1.708 late_gt5ms=0 median=8.624 p95=15.862
+  sample_span=5994.896 max_input_interval=6.502 longest_dispatch=0.114 DPR=1.00
+dense-short  inputs=400 frames=136 first_press=7.341 first_move=2.341 p99=17.729 max=18.242 max_gap=17.909 PASS
+  presses=40 max_press=16.250 dispatch_p99=17.227 max_late=1.636 late_gt5ms=0 median=9.168 p95=16.410
+  sample_span=1995.291 max_input_interval=6.071 longest_dispatch=0.097 DPR=1.00
+after-cut    inputs=100 frames=34 first_press=7.077 first_move=2.077 p99=18.647 max=19.710 max_gap=17.967 PASS
+  presses=10 max_press=15.711 dispatch_p99=18.269 max_late=1.859 late_gt5ms=0 median=9.580 p95=16.682
+  sample_span=495.176 max_input_interval=5.882 longest_dispatch=0.066 DPR=1.00
+presentation dense-long samples=1200 presented=373 discarded=51 missing=0 p99_present=31.898 max_press_present=8.886 max_gap_present=17.041 median_present=23.925 p95_present=31.127 max_present=32.883
+presentation dense-short samples=400 presented=124 discarded=12 missing=0 p99_present=32.775 max_press_present=31.524 max_gap_present=22.241 median_present=24.225 p95_present=31.553 max_present=33.788
+presentation after-cut samples=100 presented=31 discarded=3 missing=0 p99_present=33.196 max_press_present=31.157 max_gap_present=21.376 median_present=24.331 p95_present=31.582 max_present=33.773
+
+--- 2026-12-30T12:29:00.884561+07:00 1180-stress-2-baseline warm cache pid 332525 exit 0
+drm-client-id=77 gfx_first_ns=2595954 gfx_last_ns=245514912 gfx_delta_ns=242918958 samples=42
+qt.rhi.general: OpenGL VENDOR: AMD RENDERER: AMD Radeon 780M Graphics (radeonsi, phoenix, ACO, DRM 3.64, 7.3.11-2-omarchy) VERSION: 4.6 (Compatibility Profile) Mesa 26.3.1-arch1.3
+"wayland" Qt Quick API 3 QSize(1180, 800) DPR 1 screen Hz 60
+dense-long   inputs=1200 frames=427 first_press=10.389 first_move=5.389 p99=16.621 max=17.298 max_gap=17.382 PASS
+  presses=1 max_press=10.389 dispatch_p99=16.513 max_late=1.756 late_gt5ms=0 median=8.601 p95=15.857
+  sample_span=5995.085 max_input_interval=6.410 longest_dispatch=0.095 DPR=1.00
+dense-short  inputs=400 frames=134 first_press=5.816 first_move=16.169 p99=17.564 max=18.166 max_gap=17.331 PASS
+  presses=40 max_press=16.190 dispatch_p99=17.309 max_late=1.998 late_gt5ms=0 median=9.033 p95=16.276
+  sample_span=1995.655 max_input_interval=6.071 longest_dispatch=0.062 DPR=1.00
+after-cut    inputs=100 frames=34 first_press=8.269 first_move=3.269 p99=17.332 max=17.591 max_gap=17.560 PASS
+  presses=10 max_press=16.650 dispatch_p99=17.149 max_late=1.756 late_gt5ms=0 median=8.846 p95=16.636
+  sample_span=495.536 max_input_interval=6.404 longest_dispatch=0.049 DPR=1.00
+presentation dense-long samples=1200 presented=372 discarded=55 missing=0 p99_present=31.853 max_press_present=24.908 max_gap_present=24.908 median_present=23.890 p95_present=31.116 max_present=32.438
+presentation dense-short samples=400 presented=125 discarded=9 missing=0 p99_present=32.281 max_press_present=31.381 max_gap_present=20.484 median_present=24.324 p95_present=31.490 max_present=32.789
+presentation after-cut samples=100 presented=31 discarded=3 missing=0 p99_present=31.919 max_press_present=31.428 max_gap_present=22.806 median_present=24.034 p95_present=31.256 max_present=31.921
+
+--- 2026-12-30T12:29:11.079719+07:00 1180-stress-2-dev warm cache pid 333214 exit 0
+drm-client-id=78 gfx_first_ns=2029453 gfx_last_ns=248067753 gfx_delta_ns=246038300 samples=42
+qt.rhi.general: OpenGL VENDOR: AMD RENDERER: AMD Radeon 780M Graphics (radeonsi, phoenix, ACO, DRM 3.64, 7.3.11-2-omarchy) VERSION: 4.6 (Compatibility Profile) Mesa 26.3.1-arch1.3
+"wayland" Qt Quick API 3 QSize(1180, 800) DPR 1 screen Hz 60
+dense-long   inputs=1200 frames=427 first_press=1.246 first_move=4.569 p99=16.997 max=18.063 max_gap=17.701 PASS
+  presses=1 max_press=1.246 dispatch_p99=16.871 max_late=1.949 late_gt5ms=0 median=8.622 p95=15.969
+  sample_span=5995.515 max_input_interval=6.482 longest_dispatch=0.103 DPR=1.00
+dense-short  inputs=400 frames=134 first_press=7.154 first_move=2.154 p99=17.946 max=18.903 max_gap=17.900 PASS
+  presses=40 max_press=16.830 dispatch_p99=17.307 max_late=1.529 late_gt5ms=0 median=9.242 p95=16.571
+  sample_span=1995.059 max_input_interval=6.074 longest_dispatch=0.104 DPR=1.00
+after-cut    inputs=100 frames=36 first_press=8.306 first_move=3.306 p99=18.194 max=18.300 max_gap=17.643 PASS
+  presses=10 max_press=15.796 dispatch_p99=17.461 max_late=1.430 late_gt5ms=0 median=9.582 p95=16.701
+  sample_span=495.978 max_input_interval=5.812 longest_dispatch=0.052 DPR=1.00
+presentation dense-long samples=1200 presented=372 discarded=55 missing=0 p99_present=31.901 max_press_present=8.627 max_gap_present=17.126 median_present=23.845 p95_present=31.225 max_present=32.784
+presentation dense-short samples=400 presented=125 discarded=9 missing=0 p99_present=32.586 max_press_present=31.981 max_gap_present=21.878 median_present=24.246 p95_present=31.523 max_present=33.197
+presentation after-cut samples=100 presented=31 discarded=5 missing=0 p99_present=32.559 max_press_present=30.451 max_gap_present=22.164 median_present=24.330 p95_present=31.467 max_present=33.062
+
+--- 2026-12-30T12:29:21.277455+07:00 1180-stress-3-baseline warm cache pid 333658 exit 0
+drm-client-id=79 gfx_first_ns=2277606 gfx_last_ns=252622826 gfx_delta_ns=250345220 samples=43
+qt.rhi.general: OpenGL VENDOR: AMD RENDERER: AMD Radeon 780M Graphics (radeonsi, phoenix, ACO, DRM 3.64, 7.3.11-2-omarchy) VERSION: 4.6 (Compatibility Profile) Mesa 26.3.1-arch1.3
+"wayland" Qt Quick API 3 QSize(1180, 800) DPR 1 screen Hz 60
+dense-long   inputs=1200 frames=431 first_press=10.249 first_move=5.249 p99=16.836 max=18.401 max_gap=17.962 PASS
+  presses=1 max_press=10.249 dispatch_p99=16.578 max_late=1.964 late_gt5ms=0 median=8.780 p95=15.973
+  sample_span=5994.838 max_input_interval=6.685 longest_dispatch=0.102 DPR=1.00
+dense-short  inputs=400 frames=135 first_press=7.263 first_move=2.263 p99=17.562 max=18.413 max_gap=17.544 PASS
+  presses=40 max_press=15.810 dispatch_p99=17.216 max_late=1.950 late_gt5ms=0 median=9.138 p95=16.435
+  sample_span=1995.828 max_input_interval=6.273 longest_dispatch=0.121 DPR=1.00
+after-cut    inputs=100 frames=36 first_press=8.048 first_move=3.048 p99=18.126 max=18.166 max_gap=17.494 PASS
+  presses=10 max_press=15.193 dispatch_p99=17.713 max_late=1.398 late_gt5ms=0 median=9.242 p95=16.358
+  sample_span=495.197 max_input_interval=6.144 longest_dispatch=0.040 DPR=1.00
+presentation dense-long samples=1200 presented=371 discarded=60 missing=0 p99_present=32.006 max_press_present=24.894 max_gap_present=24.894 median_present=23.935 p95_present=31.124 max_present=32.976
+presentation dense-short samples=400 presented=125 discarded=10 missing=0 p99_present=32.412 max_press_present=30.950 max_gap_present=22.615 median_present=24.243 p95_present=31.542 max_present=33.100
+presentation after-cut samples=100 presented=31 discarded=5 missing=0 p99_present=32.900 max_press_present=29.892 max_gap_present=22.597 median_present=24.190 p95_present=31.605 max_present=32.943
+
+--- 2026-12-30T12:29:31.470140+07:00 1180-stress-3-dev warm cache pid 334158 exit 0
+drm-client-id=80 gfx_first_ns=2178883 gfx_last_ns=250719469 gfx_delta_ns=248540586 samples=43
+qt.rhi.general: OpenGL VENDOR: AMD RENDERER: AMD Radeon 780M Graphics (radeonsi, phoenix, ACO, DRM 3.64, 7.3.11-2-omarchy) VERSION: 4.6 (Compatibility Profile) Mesa 26.3.1-arch1.3
+"wayland" Qt Quick API 3 QSize(1180, 800) DPR 1 screen Hz 60
+dense-long   inputs=1200 frames=426 first_press=1.040 first_move=3.629 p99=16.857 max=17.358 max_gap=17.215 PASS
+  presses=1 max_press=1.040 dispatch_p99=16.596 max_late=1.880 late_gt5ms=0 median=8.773 p95=16.097
+  sample_span=5995.484 max_input_interval=6.549 longest_dispatch=0.106 DPR=1.00
+dense-short  inputs=400 frames=136 first_press=7.534 first_move=2.534 p99=17.390 max=17.719 max_gap=17.776 PASS
+  presses=40 max_press=17.093 dispatch_p99=16.997 max_late=1.652 late_gt5ms=0 median=8.917 p95=16.066
+  sample_span=1995.073 max_input_interval=6.628 longest_dispatch=0.055 DPR=1.00
+after-cut    inputs=100 frames=34 first_press=8.418 first_move=3.418 p99=17.510 max=18.586 max_gap=17.763 PASS
+  presses=10 max_press=15.826 dispatch_p99=17.454 max_late=1.622 late_gt5ms=0 median=8.820 p95=16.562
+  sample_span=495.738 max_input_interval=5.713 longest_dispatch=0.052 DPR=1.00
+presentation dense-long samples=1200 presented=372 discarded=54 missing=0 p99_present=31.908 max_press_present=8.208 max_gap_present=17.014 median_present=23.971 p95_present=31.248 max_present=32.888
+presentation dense-short samples=400 presented=125 discarded=11 missing=0 p99_present=32.109 max_press_present=32.109 max_gap_present=22.903 median_present=24.098 p95_present=31.294 max_present=32.651
+presentation after-cut samples=100 presented=31 discarded=3 missing=0 p99_present=32.711 max_press_present=30.807 max_gap_present=23.318 median_present=24.058 p95_present=31.575 max_present=32.828
+
+--- 2026-12-30T12:29:41.660382+07:00 1180-stress-4-baseline warm cache pid 334772 exit 0
+drm-client-id=81 gfx_first_ns=2415686 gfx_last_ns=244062463 gfx_delta_ns=241646777 samples=40
+qt.rhi.general: OpenGL VENDOR: AMD RENDERER: AMD Radeon 780M Graphics (radeonsi, phoenix, ACO, DRM 3.64, 7.3.11-2-omarchy) VERSION: 4.6 (Compatibility Profile) Mesa 26.3.1-arch1.3
+"wayland" Qt Quick API 3 QSize(1180, 800) DPR 1 screen Hz 60
+dense-long   inputs=1200 frames=423 first_press=9.575 first_move=4.575 p99=16.733 max=17.626 max_gap=17.587 PASS
+  presses=1 max_press=9.575 dispatch_p99=16.629 max_late=1.898 late_gt5ms=0 median=8.607 p95=15.973
+  sample_span=5994.705 max_input_interval=6.114 longest_dispatch=0.111 DPR=1.00
+dense-short  inputs=400 frames=137 first_press=6.853 first_move=1.853 p99=17.931 max=18.758 max_gap=17.653 PASS
+  presses=40 max_press=16.861 dispatch_p99=17.314 max_late=1.900 late_gt5ms=0 median=9.285 p95=16.373
+  sample_span=1994.972 max_input_interval=6.177 longest_dispatch=0.266 DPR=1.00
+after-cut    inputs=100 frames=34 first_press=8.128 first_move=3.128 p99=17.796 max=18.428 max_gap=17.503 PASS
+  presses=10 max_press=14.171 dispatch_p99=17.431 max_late=1.439 late_gt5ms=0 median=9.119 p95=16.606
+  sample_span=495.750 max_input_interval=6.119 longest_dispatch=0.051 DPR=1.00
+presentation dense-long samples=1200 presented=372 discarded=51 missing=0 p99_present=31.817 max_press_present=24.856 max_gap_present=24.856 median_present=23.823 p95_present=31.097 max_present=32.989
+presentation dense-short samples=400 presented=125 discarded=12 missing=0 p99_present=32.583 max_press_present=32.097 max_gap_present=21.755 median_present=24.130 p95_present=31.405 max_present=33.918
+presentation after-cut samples=100 presented=31 discarded=3 missing=0 p99_present=32.290 max_press_present=29.516 max_gap_present=23.060 median_present=24.070 p95_present=31.270 max_present=32.628
+
+--- 2026-12-30T12:29:51.389007+07:00 1180-stress-4-dev warm cache pid 335287 exit 0
+drm-client-id=82 gfx_first_ns=2650466 gfx_last_ns=251274043 gfx_delta_ns=248623577 samples=40
+qt.rhi.general: OpenGL VENDOR: AMD RENDERER: AMD Radeon 780M Graphics (radeonsi, phoenix, ACO, DRM 3.64, 7.3.11-2-omarchy) VERSION: 4.6 (Compatibility Profile) Mesa 26.3.1-arch1.3
+"wayland" Qt Quick API 3 QSize(1180, 800) DPR 1 screen Hz 60
+dense-long   inputs=1200 frames=431 first_press=0.951 first_move=3.737 p99=16.928 max=18.528 max_gap=17.477 PASS
+  presses=1 max_press=0.951 dispatch_p99=16.598 max_late=1.950 late_gt5ms=0 median=8.786 p95=16.110
+  sample_span=5995.541 max_input_interval=6.699 longest_dispatch=0.149 DPR=1.00
+dense-short  inputs=400 frames=141 first_press=7.120 first_move=2.120 p99=16.963 max=17.578 max_gap=17.581 PASS
+  presses=40 max_press=16.017 dispatch_p99=16.615 max_late=1.648 late_gt5ms=0 median=8.593 p95=15.924
+  sample_span=1995.349 max_input_interval=6.054 longest_dispatch=0.166 DPR=1.00
+after-cut    inputs=100 frames=34 first_press=6.779 first_move=1.779 p99=17.752 max=18.060 max_gap=17.535 PASS
+  presses=10 max_press=16.245 dispatch_p99=17.536 max_late=1.429 late_gt5ms=0 median=9.400 p95=17.203
+  sample_span=495.593 max_input_interval=6.273 longest_dispatch=0.043 DPR=1.00
+presentation dense-long samples=1200 presented=372 discarded=59 missing=0 p99_present=32.074 max_press_present=8.178 max_gap_present=17.103 median_present=23.997 p95_present=31.240 max_present=33.563
+presentation dense-short samples=400 presented=125 discarded=16 missing=0 p99_present=31.863 max_press_present=31.657 max_gap_present=21.921 median_present=23.971 p95_present=31.187 max_present=32.031
+presentation after-cut samples=100 presented=31 discarded=3 missing=0 p99_present=32.421 max_press_present=31.259 max_gap_present=21.752 median_present=24.345 p95_present=32.010 max_present=32.592
+
+--- 2026-12-30T12:30:01.119172+07:00 1180-stress-5-baseline warm cache pid 335742 exit 0
+drm-client-id=83 gfx_first_ns=2052540 gfx_last_ns=243732926 gfx_delta_ns=241680386 samples=42
+qt.rhi.general: OpenGL VENDOR: AMD RENDERER: AMD Radeon 780M Graphics (radeonsi, phoenix, ACO, DRM 3.64, 7.3.11-2-omarchy) VERSION: 4.6 (Compatibility Profile) Mesa 26.3.1-arch1.3
+"wayland" Qt Quick API 3 QSize(1180, 800) DPR 1 screen Hz 60
+dense-long   inputs=1200 frames=421 first_press=9.927 first_move=4.927 p99=16.813 max=17.463 max_gap=17.835 PASS
+  presses=1 max_press=9.927 dispatch_p99=16.586 max_late=2.004 late_gt5ms=0 median=8.734 p95=16.012
+  sample_span=5995.693 max_input_interval=6.285 longest_dispatch=0.068 DPR=1.00
+dense-short  inputs=400 frames=136 first_press=6.753 first_move=1.753 p99=17.561 max=18.353 max_gap=17.786 PASS
+  presses=40 max_press=15.511 dispatch_p99=17.209 max_late=1.535 late_gt5ms=0 median=8.963 p95=16.392
+  sample_span=1995.407 max_input_interval=6.324 longest_dispatch=0.199 DPR=1.00
+after-cut    inputs=100 frames=34 first_press=8.754 first_move=3.754 p99=17.153 max=17.511 max_gap=17.827 PASS
+  presses=10 max_press=16.438 dispatch_p99=16.813 max_late=1.634 late_gt5ms=0 median=9.100 p95=16.502
+  sample_span=495.815 max_input_interval=6.054 longest_dispatch=0.042 DPR=1.00
+presentation dense-long samples=1200 presented=372 discarded=49 missing=0 p99_present=31.914 max_press_present=24.573 max_gap_present=24.573 median_present=23.940 p95_present=31.167 max_present=32.581
+presentation dense-short samples=400 presented=125 discarded=11 missing=0 p99_present=32.430 max_press_present=30.943 max_gap_present=21.692 median_present=24.226 p95_present=31.558 max_present=33.184
+presentation after-cut samples=100 presented=31 discarded=3 missing=0 p99_present=32.263 max_press_present=31.470 max_gap_present=23.548 median_present=24.371 p95_present=31.470 max_present=33.269
+
+--- 2026-12-30T12:30:11.085757+07:00 1180-stress-5-dev warm cache pid 336265 exit 0
+drm-client-id=84 gfx_first_ns=2446929 gfx_last_ns=248105083 gfx_delta_ns=245658154 samples=40
+qt.rhi.general: OpenGL VENDOR: AMD RENDERER: AMD Radeon 780M Graphics (radeonsi, phoenix, ACO, DRM 3.64, 7.3.11-2-omarchy) VERSION: 4.6 (Compatibility Profile) Mesa 26.3.1-arch1.3
+"wayland" Qt Quick API 3 QSize(1180, 800) DPR 1 screen Hz 60
+dense-long   inputs=1200 frames=426 first_press=1.640 first_move=4.698 p99=16.722 max=17.964 max_gap=17.692 PASS
+  presses=1 max_press=1.640 dispatch_p99=16.539 max_late=1.879 late_gt5ms=0 median=8.760 p95=16.047
+  sample_span=5994.971 max_input_interval=6.272 longest_dispatch=0.142 DPR=1.00
+dense-short  inputs=400 frames=132 first_press=6.346 first_move=2.366 p99=17.236 max=17.857 max_gap=17.977 PASS
+  presses=40 max_press=16.286 dispatch_p99=16.929 max_late=1.542 late_gt5ms=0 median=9.053 p95=16.333
+  sample_span=1995.377 max_input_interval=5.990 longest_dispatch=0.118 DPR=1.00
+after-cut    inputs=100 frames=36 first_press=6.706 first_move=3.897 p99=16.471 max=16.619 max_gap=16.945 PASS
+  presses=10 max_press=14.744 dispatch_p99=16.190 max_late=1.060 late_gt5ms=0 median=8.585 p95=15.882
+  sample_span=495.254 max_input_interval=5.770 longest_dispatch=0.172 DPR=1.00
+presentation dense-long samples=1200 presented=372 discarded=54 missing=0 p99_present=31.886 max_press_present=8.890 max_gap_present=16.920 median_present=23.947 p95_present=31.253 max_present=33.042
+presentation dense-short samples=400 presented=125 discarded=7 missing=0 p99_present=32.195 max_press_present=31.665 max_gap_present=21.215 median_present=24.218 p95_present=31.511 max_present=32.463
+presentation after-cut samples=100 presented=32 discarded=4 missing=0 p99_present=31.786 max_press_present=30.400 max_gap_present=21.184 median_present=23.889 p95_present=30.987 max_present=32.033
+
+--- 2026-12-30T12:30:21.276153+07:00 3840-stress-1-baseline empty cache pid 337323 exit 0
+drm-client-id=85 gfx_first_ns=5628972 gfx_last_ns=1349648962 gfx_delta_ns=1344019990 samples=43
+qt.rhi.general: OpenGL VENDOR: AMD RENDERER: AMD Radeon 780M Graphics (radeonsi, phoenix, ACO, DRM 3.64, 7.3.11-2-omarchy) VERSION: 4.6 (Compatibility Profile) Mesa 26.3.1-arch1.3
+"wayland" Qt Quick API 3 QSize(3840, 2160) DPR 1 screen Hz 60
+dense-long   inputs=1200 frames=434 first_press=1.346 first_move=2.948 p99=16.835 max=17.323 max_gap=17.446 PASS
+  presses=1 max_press=1.346 dispatch_p99=16.571 max_late=1.695 late_gt5ms=0 median=8.647 p95=15.896
+  sample_span=5995.075 max_input_interval=6.232 longest_dispatch=0.127 DPR=1.00
+dense-short  inputs=400 frames=136 first_press=6.129 first_move=3.303 p99=17.464 max=17.991 max_gap=17.573 PASS
+  presses=40 max_press=16.599 dispatch_p99=16.955 max_late=1.778 late_gt5ms=0 median=9.189 p95=16.481
+  sample_span=1995.169 max_input_interval=6.530 longest_dispatch=0.114 DPR=1.00
+after-cut    inputs=100 frames=35 first_press=7.017 first_move=2.017 p99=17.466 max=19.159 max_gap=17.447 PASS
+  presses=10 max_press=16.389 dispatch_p99=16.967 max_late=1.447 late_gt5ms=0 median=9.427 p95=16.297
+  sample_span=495.303 max_input_interval=5.858 longest_dispatch=0.098 DPR=1.00
+presentation dense-long samples=1200 presented=372 discarded=62 missing=0 p99_present=31.840 max_press_present=7.581 max_gap_present=16.975 median_present=23.898 p95_present=31.162 max_present=32.402
+presentation dense-short samples=400 presented=125 discarded=11 missing=0 p99_present=32.167 max_press_present=32.055 max_gap_present=20.970 median_present=24.153 p95_present=31.272 max_present=32.757
+presentation after-cut samples=100 presented=31 discarded=4 missing=0 p99_present=32.329 max_press_present=31.920 max_gap_present=21.461 median_present=24.189 p95_present=31.694 max_present=33.581
+
+--- 2026-12-30T12:30:31.470876+07:00 3840-stress-1-dev empty cache pid 337924 exit 0
+drm-client-id=86 gfx_first_ns=6703971 gfx_last_ns=1285520370 gfx_delta_ns=1278816399 samples=43
+qt.rhi.general: OpenGL VENDOR: AMD RENDERER: AMD Radeon 780M Graphics (radeonsi, phoenix, ACO, DRM 3.64, 7.3.11-2-omarchy) VERSION: 4.6 (Compatibility Profile) Mesa 26.3.1-arch1.3
+"wayland" Qt Quick API 3 QSize(3840, 2160) DPR 1 screen Hz 60
+dense-long   inputs=1200 frames=415 first_press=1.451 first_move=3.893 p99=16.801 max=17.418 max_gap=17.893 PASS
+  presses=1 max_press=1.451 dispatch_p99=16.585 max_late=1.865 late_gt5ms=0 median=8.718 p95=15.899
+  sample_span=5994.884 max_input_interval=6.543 longest_dispatch=0.103 DPR=1.00
+dense-short  inputs=400 frames=133 first_press=6.862 first_move=1.862 p99=17.328 max=18.363 max_gap=17.622 PASS
+  presses=40 max_press=16.875 dispatch_p99=17.124 max_late=2.017 late_gt5ms=0 median=9.082 p95=16.742
+  sample_span=1995.262 max_input_interval=6.242 longest_dispatch=0.152 DPR=1.00
+after-cut    inputs=100 frames=35 first_press=6.333 first_move=3.903 p99=16.361 max=16.502 max_gap=16.760 PASS
+  presses=10 max_press=15.977 dispatch_p99=15.874 max_late=1.231 late_gt5ms=0 median=8.591 p95=15.661
+  sample_span=495.304 max_input_interval=5.757 longest_dispatch=0.050 DPR=1.00
+presentation dense-long samples=1200 presented=374 discarded=41 missing=0 p99_present=31.826 max_press_present=8.408 max_gap_present=16.898 median_present=23.984 p95_present=31.161 max_present=32.524
+presentation dense-short samples=400 presented=124 discarded=9 missing=0 p99_present=32.190 max_press_present=31.677 max_gap_present=21.520 median_present=24.167 p95_present=31.387 max_present=33.073
+presentation after-cut samples=100 presented=32 discarded=3 missing=0 p99_present=31.616 max_press_present=31.453 max_gap_present=20.882 median_present=23.605 p95_present=31.008 max_present=31.826
+
+--- 2026-12-30T12:30:41.661793+07:00 3840-stress-2-baseline warm cache pid 338897 exit 0
+drm-client-id=87 gfx_first_ns=6135886 gfx_last_ns=1327405183 gfx_delta_ns=1321269297 samples=40
+qt.rhi.general: OpenGL VENDOR: AMD RENDERER: AMD Radeon 780M Graphics (radeonsi, phoenix, ACO, DRM 3.64, 7.3.11-2-omarchy) VERSION: 4.6 (Compatibility Profile) Mesa 26.3.1-arch1.3
+"wayland" Qt Quick API 3 QSize(3840, 2160) DPR 1 screen Hz 60
+dense-long   inputs=1200 frames=428 first_press=1.389 first_move=4.366 p99=16.635 max=17.868 max_gap=17.934 PASS
+  presses=1 max_press=1.389 dispatch_p99=16.532 max_late=1.967 late_gt5ms=0 median=8.743 p95=16.051
+  sample_span=5994.807 max_input_interval=6.708 longest_dispatch=0.175 DPR=1.00
+dense-short  inputs=400 frames=138 first_press=6.913 first_move=1.913 p99=17.732 max=18.789 max_gap=17.421 PASS
+  presses=40 max_press=15.878 dispatch_p99=17.176 max_late=1.877 late_gt5ms=0 median=8.869 p95=16.425
+  sample_span=1994.959 max_input_interval=6.062 longest_dispatch=0.236 DPR=1.00
+after-cut    inputs=100 frames=34 first_press=7.304 first_move=2.304 p99=17.802 max=18.239 max_gap=17.256 PASS
+  presses=10 max_press=16.188 dispatch_p99=17.686 max_late=1.428 late_gt5ms=0 median=9.143 p95=17.008
+  sample_span=495.763 max_input_interval=6.362 longest_dispatch=0.051 DPR=1.00
+presentation dense-long samples=1200 presented=373 discarded=55 missing=0 p99_present=31.840 max_press_present=8.413 max_gap_present=16.856 median_present=23.922 p95_present=31.172 max_present=32.900
+presentation dense-short samples=400 presented=125 discarded=13 missing=0 p99_present=32.521 max_press_present=31.208 max_gap_present=21.978 median_present=24.117 p95_present=31.442 max_present=33.060
+presentation after-cut samples=100 presented=31 discarded=3 missing=0 p99_present=32.340 max_press_present=31.058 max_gap_present=22.062 median_present=24.378 p95_present=31.641 max_present=32.447
+
+--- 2026-12-30T12:30:51.389918+07:00 3840-stress-2-dev warm cache pid 339296 exit 0
+drm-client-id=88 gfx_first_ns=6313326 gfx_last_ns=1345782154 gfx_delta_ns=1339468828 samples=42
+qt.rhi.general: OpenGL VENDOR: AMD RENDERER: AMD Radeon 780M Graphics (radeonsi, phoenix, ACO, DRM 3.64, 7.3.11-2-omarchy) VERSION: 4.6 (Compatibility Profile) Mesa 26.3.1-arch1.3
+"wayland" Qt Quick API 3 QSize(3840, 2160) DPR 1 screen Hz 60
+dense-long   inputs=1200 frames=430 first_press=2.098 first_move=4.472 p99=16.892 max=18.879 max_gap=19.070 PASS
+  presses=1 max_press=2.098 dispatch_p99=16.657 max_late=1.826 late_gt5ms=0 median=8.611 p95=16.030
+  sample_span=5995.176 max_input_interval=6.472 longest_dispatch=0.225 DPR=1.00
+dense-short  inputs=400 frames=137 first_press=8.074 first_move=3.074 p99=17.583 max=18.663 max_gap=17.961 PASS
+  presses=40 max_press=16.742 dispatch_p99=17.296 max_late=1.777 late_gt5ms=0 median=8.929 p95=16.318
+  sample_span=1994.708 max_input_interval=6.516 longest_dispatch=0.164 DPR=1.00
+after-cut    inputs=100 frames=35 first_press=7.353 first_move=2.353 p99=17.532 max=17.664 max_gap=17.598 PASS
+  presses=10 max_press=16.266 dispatch_p99=17.263 max_late=1.451 late_gt5ms=0 median=9.167 p95=16.126
+  sample_span=495.199 max_input_interval=6.008 longest_dispatch=0.059 DPR=1.00
+presentation dense-long samples=1200 presented=373 discarded=57 missing=0 p99_present=32.019 max_press_present=8.794 max_gap_present=16.961 median_present=23.807 p95_present=31.064 max_present=33.595
+presentation dense-short samples=400 presented=125 discarded=12 missing=0 p99_present=32.141 max_press_present=31.563 max_gap_present=23.121 median_present=24.181 p95_present=31.446 max_present=32.775
+presentation after-cut samples=100 presented=31 discarded=4 missing=0 p99_present=31.932 max_press_present=31.618 max_gap_present=21.701 median_present=24.028 p95_present=31.271 max_present=33.212
+
+--- 2026-12-30T12:31:01.352722+07:00 3840-stress-3-baseline warm cache pid 339793 exit 0
+drm-client-id=89 gfx_first_ns=6784969 gfx_last_ns=1345162983 gfx_delta_ns=1338378014 samples=43
+qt.rhi.general: OpenGL VENDOR: AMD RENDERER: AMD Radeon 780M Graphics (radeonsi, phoenix, ACO, DRM 3.64, 7.3.11-2-omarchy) VERSION: 4.6 (Compatibility Profile) Mesa 26.3.1-arch1.3
+"wayland" Qt Quick API 3 QSize(3840, 2160) DPR 1 screen Hz 60
+dense-long   inputs=1200 frames=430 first_press=1.994 first_move=3.320 p99=16.666 max=17.567 max_gap=17.685 PASS
+  presses=1 max_press=1.994 dispatch_p99=16.540 max_late=1.918 late_gt5ms=0 median=8.648 p95=15.932
+  sample_span=5994.604 max_input_interval=6.237 longest_dispatch=0.123 DPR=1.00
+dense-short  inputs=400 frames=138 first_press=7.866 first_move=2.866 p99=17.582 max=18.580 max_gap=18.018 PASS
+  presses=40 max_press=16.697 dispatch_p99=17.154 max_late=1.908 late_gt5ms=0 median=9.058 p95=16.558
+  sample_span=1995.257 max_input_interval=6.123 longest_dispatch=0.123 DPR=1.00
+after-cut    inputs=100 frames=35 first_press=7.735 first_move=2.735 p99=17.214 max=17.244 max_gap=17.231 PASS
+  presses=10 max_press=14.972 dispatch_p99=16.808 max_late=1.834 late_gt5ms=0 median=8.887 p95=16.449
+  sample_span=495.464 max_input_interval=6.464 longest_dispatch=0.080 DPR=1.00
+presentation dense-long samples=1200 presented=373 discarded=57 missing=0 p99_present=31.820 max_press_present=7.659 max_gap_present=16.980 median_present=23.914 p95_present=31.049 max_present=32.644
+presentation dense-short samples=400 presented=124 discarded=14 missing=0 p99_present=32.256 max_press_present=31.464 max_gap_present=22.631 median_present=24.104 p95_present=31.399 max_present=33.143
+presentation after-cut samples=100 presented=31 discarded=4 missing=0 p99_present=31.684 max_press_present=30.389 max_gap_present=22.172 median_present=24.012 p95_present=31.124 max_present=31.896
+
+--- 2026-12-30T12:31:11.545484+07:00 3840-stress-3-dev warm cache pid 340476 exit 0
+drm-client-id=90 gfx_first_ns=6649060 gfx_last_ns=1317219685 gfx_delta_ns=1310570625 samples=41
+qt.rhi.general: OpenGL VENDOR: AMD RENDERER: AMD Radeon 780M Graphics (radeonsi, phoenix, ACO, DRM 3.64, 7.3.11-2-omarchy) VERSION: 4.6 (Compatibility Profile) Mesa 26.3.1-arch1.3
+"wayland" Qt Quick API 3 QSize(3840, 2160) DPR 1 screen Hz 60
+dense-long   inputs=1200 frames=417 first_press=1.355 first_move=4.092 p99=16.766 max=17.899 max_gap=17.244 PASS
+  presses=1 max_press=1.355 dispatch_p99=16.590 max_late=2.143 late_gt5ms=0 median=8.710 p95=15.977
+  sample_span=5995.495 max_input_interval=6.534 longest_dispatch=0.210 DPR=1.00
+dense-short  inputs=400 frames=136 first_press=7.550 first_move=2.550 p99=17.424 max=18.845 max_gap=17.927 PASS
+  presses=40 max_press=15.518 dispatch_p99=17.115 max_late=1.436 late_gt5ms=0 median=8.836 p95=16.384
+  sample_span=1995.129 max_input_interval=6.395 longest_dispatch=0.230 DPR=1.00
+after-cut    inputs=100 frames=36 first_press=8.993 first_move=3.993 p99=17.319 max=19.181 max_gap=17.928 PASS
+  presses=10 max_press=15.689 dispatch_p99=17.219 max_late=1.292 late_gt5ms=0 median=9.087 p95=16.253
+  sample_span=495.661 max_input_interval=6.032 longest_dispatch=0.068 DPR=1.00
+presentation dense-long samples=1200 presented=373 discarded=44 missing=0 p99_present=31.996 max_press_present=8.437 max_gap_present=16.896 median_present=23.982 p95_present=31.180 max_present=32.873
+presentation dense-short samples=400 presented=125 discarded=11 missing=0 p99_present=32.050 max_press_present=31.119 max_gap_present=22.275 median_present=24.066 p95_present=31.291 max_present=33.165
+presentation after-cut samples=100 presented=31 discarded=5 missing=0 p99_present=32.221 max_press_present=30.917 max_gap_present=23.584 median_present=24.226 p95_present=31.106 max_present=32.743
+
+--- 2026-12-30T12:31:21.277880+07:00 3840-stress-4-baseline warm cache pid 341058 exit 0
+drm-client-id=91 gfx_first_ns=6810761 gfx_last_ns=1340197623 gfx_delta_ns=1333386862 samples=40
+qt.rhi.general: OpenGL VENDOR: AMD RENDERER: AMD Radeon 780M Graphics (radeonsi, phoenix, ACO, DRM 3.64, 7.3.11-2-omarchy) VERSION: 4.6 (Compatibility Profile) Mesa 26.3.1-arch1.3
+"wayland" Qt Quick API 3 QSize(3840, 2160) DPR 1 screen Hz 60
+dense-long   inputs=1200 frames=426 first_press=1.444 first_move=3.892 p99=16.811 max=17.327 max_gap=17.643 PASS
+  presses=1 max_press=1.444 dispatch_p99=16.564 max_late=1.905 late_gt5ms=0 median=8.780 p95=16.049
+  sample_span=5994.733 max_input_interval=6.159 longest_dispatch=0.126 DPR=1.00
+dense-short  inputs=400 frames=141 first_press=7.366 first_move=2.366 p99=18.638 max=19.366 max_gap=19.404 PASS
+  presses=40 max_press=16.339 dispatch_p99=18.230 max_late=1.866 late_gt5ms=0 median=9.317 p95=17.009
+  sample_span=1994.998 max_input_interval=6.398 longest_dispatch=0.108 DPR=1.00
+after-cut    inputs=100 frames=35 first_press=5.503 first_move=16.345 p99=17.799 max=18.057 max_gap=18.553 PASS
+  presses=10 max_press=13.601 dispatch_p99=17.738 max_late=1.242 late_gt5ms=0 median=8.808 p95=16.338
+  sample_span=495.114 max_input_interval=5.896 longest_dispatch=0.194 DPR=1.00
+presentation dense-long samples=1200 presented=373 discarded=53 missing=0 p99_present=31.903 max_press_present=8.198 max_gap_present=17.078 median_present=24.068 p95_present=31.267 max_present=32.418
+presentation dense-short samples=400 presented=124 discarded=17 missing=0 p99_present=32.670 max_press_present=31.532 max_gap_present=22.080 median_present=24.109 p95_present=31.845 max_present=32.948
+presentation after-cut samples=100 presented=31 discarded=4 missing=0 p99_present=31.755 max_press_present=29.040 max_gap_present=20.367 median_present=23.645 p95_present=31.126 max_present=31.958
+
+--- 2026-12-30T12:31:31.011793+07:00 3840-stress-4-dev warm cache pid 341644 exit 0
+drm-client-id=92 gfx_first_ns=6230951 gfx_last_ns=1319993457 gfx_delta_ns=1313762506 samples=40
+qt.rhi.general: OpenGL VENDOR: AMD RENDERER: AMD Radeon 780M Graphics (radeonsi, phoenix, ACO, DRM 3.64, 7.3.11-2-omarchy) VERSION: 4.6 (Compatibility Profile) Mesa 26.3.1-arch1.3
+"wayland" Qt Quick API 3 QSize(3840, 2160) DPR 1 screen Hz 60
+dense-long   inputs=1200 frames=428 first_press=1.336 first_move=5.939 p99=16.743 max=18.598 max_gap=18.127 PASS
+  presses=1 max_press=1.336 dispatch_p99=16.615 max_late=1.981 late_gt5ms=0 median=8.650 p95=15.957
+  sample_span=5995.783 max_input_interval=6.361 longest_dispatch=0.164 DPR=1.00
+dense-short  inputs=400 frames=136 first_press=6.985 first_move=1.985 p99=17.194 max=18.056 max_gap=18.036 PASS
+  presses=40 max_press=16.453 dispatch_p99=16.887 max_late=1.748 late_gt5ms=0 median=9.021 p95=16.434
+  sample_span=1995.576 max_input_interval=6.657 longest_dispatch=0.071 DPR=1.00
+after-cut    inputs=100 frames=35 first_press=8.028 first_move=3.028 p99=17.147 max=17.425 max_gap=17.008 PASS
+  presses=10 max_press=16.089 dispatch_p99=16.822 max_late=1.206 late_gt5ms=0 median=8.807 p95=16.041
+  sample_span=494.765 max_input_interval=5.825 longest_dispatch=0.155 DPR=1.00
+presentation dense-long samples=1200 presented=373 discarded=55 missing=0 p99_present=31.785 max_press_present=9.649 max_gap_present=17.022 median_present=23.849 p95_present=31.173 max_present=32.665
+presentation dense-short samples=400 presented=125 discarded=11 missing=0 p99_present=32.275 max_press_present=31.691 max_gap_present=21.639 median_present=24.056 p95_present=31.524 max_present=33.036
+presentation after-cut samples=100 presented=31 discarded=4 missing=0 p99_present=32.122 max_press_present=31.438 max_gap_present=22.920 median_present=24.105 p95_present=31.081 max_present=32.967
+
+--- 2026-12-30T12:31:40.744643+07:00 3840-stress-5-baseline warm cache pid 342219 exit 0
+drm-client-id=93 gfx_first_ns=6694226 gfx_last_ns=1348314364 gfx_delta_ns=1341620138 samples=41
+qt.rhi.general: OpenGL VENDOR: AMD RENDERER: AMD Radeon 780M Graphics (radeonsi, phoenix, ACO, DRM 3.64, 7.3.11-2-omarchy) VERSION: 4.6 (Compatibility Profile) Mesa 26.3.1-arch1.3
+"wayland" Qt Quick API 3 QSize(3840, 2160) DPR 1 screen Hz 60
+dense-long   inputs=1200 frames=434 first_press=1.738 first_move=4.513 p99=16.810 max=18.176 max_gap=17.819 PASS
+  presses=1 max_press=1.738 dispatch_p99=16.665 max_late=1.790 late_gt5ms=0 median=8.695 p95=15.963
+  sample_span=5994.436 max_input_interval=6.564 longest_dispatch=0.140 DPR=1.00
+dense-short  inputs=400 frames=135 first_press=7.152 first_move=2.152 p99=17.732 max=18.525 max_gap=17.281 PASS
+  presses=40 max_press=16.605 dispatch_p99=17.132 max_late=1.667 late_gt5ms=0 median=9.161 p95=16.380
+  sample_span=1995.826 max_input_interval=6.098 longest_dispatch=0.245 DPR=1.00
+after-cut    inputs=100 frames=34 first_press=7.564 first_move=5.335 p99=18.192 max=18.330 max_gap=17.552 PASS
+  presses=10 max_press=16.137 dispatch_p99=17.414 max_late=1.655 late_gt5ms=0 median=9.799 p95=16.784
+  sample_span=495.310 max_input_interval=6.025 longest_dispatch=0.056 DPR=1.00
+presentation dense-long samples=1200 presented=373 discarded=61 missing=0 p99_present=31.842 max_press_present=8.767 max_gap_present=17.157 median_present=23.925 p95_present=31.138 max_present=33.244
+presentation dense-short samples=400 presented=125 discarded=10 missing=0 p99_present=32.396 max_press_present=32.108 max_gap_present=22.077 median_present=24.324 p95_present=31.510 max_present=32.766
+presentation after-cut samples=100 presented=32 discarded=2 missing=0 p99_present=32.431 max_press_present=31.562 max_gap_present=22.173 median_present=24.575 p95_present=31.562 max_present=32.619
+
+--- 2026-12-30T12:31:50.477525+07:00 3840-stress-5-dev warm cache pid 342670 exit 0
+drm-client-id=94 gfx_first_ns=7414257 gfx_last_ns=1342792436 gfx_delta_ns=1335378179 samples=43
+qt.rhi.general: OpenGL VENDOR: AMD RENDERER: AMD Radeon 780M Graphics (radeonsi, phoenix, ACO, DRM 3.64, 7.3.11-2-omarchy) VERSION: 4.6 (Compatibility Profile) Mesa 26.3.1-arch1.3
+"wayland" Qt Quick API 3 QSize(3840, 2160) DPR 1 screen Hz 60
+dense-long   inputs=1200 frames=420 first_press=1.181 first_move=4.255 p99=16.983 max=19.044 max_gap=18.689 PASS
+  presses=1 max_press=1.181 dispatch_p99=16.811 max_late=2.004 late_gt5ms=0 median=8.831 p95=16.154
+  sample_span=5994.764 max_input_interval=6.651 longest_dispatch=0.206 DPR=1.00
+dense-short  inputs=400 frames=135 first_press=7.027 first_move=2.027 p99=17.681 max=18.319 max_gap=17.791 PASS
+  presses=40 max_press=16.860 dispatch_p99=17.370 max_late=1.885 late_gt5ms=0 median=8.951 p95=16.207
+  sample_span=1995.245 max_input_interval=6.472 longest_dispatch=0.109 DPR=1.00
+after-cut    inputs=100 frames=38 first_press=6.729 first_move=4.214 p99=18.149 max=18.256 max_gap=17.808 PASS
+  presses=10 max_press=15.134 dispatch_p99=17.719 max_late=1.307 late_gt5ms=0 median=8.902 p95=16.468
+  sample_span=494.846 max_input_interval=6.198 longest_dispatch=0.057 DPR=1.00
+presentation dense-long samples=1200 presented=373 discarded=47 missing=0 p99_present=31.962 max_press_present=8.437 max_gap_present=17.096 median_present=24.001 p95_present=31.292 max_present=32.686
+presentation dense-short samples=400 presented=124 discarded=11 missing=0 p99_present=32.189 max_press_present=32.027 max_gap_present=21.871 median_present=24.094 p95_present=31.278 max_present=32.714
+presentation after-cut samples=100 presented=32 discarded=6 missing=0 p99_present=32.087 max_press_present=29.820 max_gap_present=21.456 median_present=23.669 p95_present=30.964 max_present=32.508
+
+20 runs, 60 timing checks, 60 passed.
+1180 baseline passed 15 of 15 dense-long first_press ms [9.811, 10.389, 10.249, 9.575, 9.927] median 9.927 peaks P99/press/gap/Wayland 18.126 16.861 18.103 32.9
+1180 dev passed 15 of 15 dense-long first_press ms [1.083, 1.246, 1.04, 0.951, 1.64] median 1.083 peaks P99/press/gap/Wayland 18.647 17.093 17.977 33.196
+3840 baseline passed 15 of 15 dense-long first_press ms [1.346, 1.389, 1.994, 1.444, 1.738] median 1.444 peaks P99/press/gap/Wayland 18.638 16.697 19.404 32.67
+3840 dev passed 15 of 15 dense-long first_press ms [1.451, 2.098, 1.355, 1.336, 1.181] median 1.355 peaks P99/press/gap/Wayland 18.149 16.875 19.07 32.275
+Totals 34000 inputs 10569 presented 1373 discarded

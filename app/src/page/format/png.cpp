@@ -1,8 +1,11 @@
 #include "page/format/png.h"
 #include "page/limits.h"
 
+#include <QtConcurrentMap>
 #include <QtEndian>
+#include <algorithm>
 #include <cstring>
+#include <utility>
 #include <zlib.h>
 
 namespace Png {
@@ -21,6 +24,72 @@ static QByteArray be32(quint32 n)
 {
     n = qToBigEndian(n);
     return QByteArray(reinterpret_cast<const char *>(&n), 4);
+}
+
+QByteArray clipboardImage(QImage image)
+{
+    if (image.isNull() || quint64(image.width()) * image.height() > PageLimits::maxPixels)
+        return {};
+    // Unfiltered RGBA scanlines avoid trying five PNG filters per row of sparse ink.
+    image.convertTo(QImage::Format_RGBA8888);
+    if (image.isNull())
+        return {};
+    const int stride = image.width() * 4 + 1;
+    struct Band {
+        int first, rows;
+        QByteArray data;
+        uLong checksum = 1;
+    };
+    QList<Band> bands;
+    const int rows = std::max(16, 1024 * 1024 / stride);
+    for (int y = 0; y < image.height(); y += rows)
+        bands.append(Band{y, std::min(image.height() - y, rows), {}});
+    const auto compress = [&](Band &band) {
+        QByteArray input(stride * band.rows, Qt::Uninitialized);
+        for (int row = 0; row < band.rows; ++row) {
+            auto *out = input.data() + row * stride;
+            *out = 0;
+            std::memcpy(out + 1, image.constScanLine(band.first + row), stride - 1);
+        }
+        // Independent raw deflate blocks share a single zlib header and Adler-32 trailer.
+        z_stream stream{};
+        if (deflateInit2(&stream, Z_BEST_SPEED, Z_DEFLATED, -MAX_WBITS, 8, Z_DEFAULT_STRATEGY) != Z_OK)
+            return;
+        QByteArray data(deflateBound(&stream, input.size()) + 16, Qt::Uninitialized);
+        stream.next_in = reinterpret_cast<Bytef *>(input.data());
+        stream.avail_in = input.size();
+        band.checksum = adler32(1, stream.next_in, stream.avail_in);
+        stream.next_out = reinterpret_cast<Bytef *>(data.data());
+        stream.avail_out = data.size();
+        const bool last = band.first + band.rows == image.height();
+        const int status = deflate(&stream, last ? Z_FINISH : Z_SYNC_FLUSH);
+        const auto size = stream.total_out;
+        const bool ok = !stream.avail_in && stream.avail_out && status == (last ? Z_STREAM_END : Z_OK);
+        if (!last)
+            deflateReset(&stream);
+        if (deflateEnd(&stream) == Z_OK && ok) {
+            data.truncate(size);
+            band.data = std::move(data);
+        }
+    };
+    if (bands.size() == 1)
+        compress(bands.first());
+    else
+        QtConcurrent::blockingMap(bands, compress);
+    QByteArray png = signature;
+    appendChunk(png, "IHDR", be32(image.width()) + be32(image.height()) + QByteArray("\x08\x06\0\0\0", 5));
+    appendChunk(png, "pHYs", be32(image.dotsPerMeterX()) + be32(image.dotsPerMeterY()) + '\1');
+    appendChunk(png, "IDAT", QByteArrayView("\x78\x01", 2));
+    uLong sum = 1;
+    for (const auto &band : std::as_const(bands)) {
+        if (band.data.isEmpty())
+            return {};
+        appendChunk(png, "IDAT", band.data);
+        sum = adler32_combine(sum, band.checksum, stride * band.rows);
+    }
+    appendChunk(png, "IDAT", be32(sum));
+    appendChunk(png, "IEND", {});
+    return png;
 }
 
 static quint32 checksum(const char *tag, qsizetype length)

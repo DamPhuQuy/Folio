@@ -39,11 +39,12 @@ Column {
         visible: bar.showArrows
         text: "Previous page"
         path: "M5 15L12 8 19 15"
-        enabled: bar.ink.pageIndex > 0
+        enabled: bar.ink.enabled && bar.ink.pageIndex > 0
         onClicked: bar.check(bar.ink.select(bar.ink.noteIndex, bar.ink.pageIndex - 1))
     }
     PageButton {
         objectName: "pageActions"
+        enabled: bar.ink.enabled
         text: {
             const count = bar.ink.pageCount
             const separator = count < 100 ? " / " : count < 1000 ? "/" : "\n"
@@ -81,12 +82,12 @@ Column {
         visible: bar.showArrows
         text: "Next page"
         path: "M5 9L12 16 19 9"
-        enabled: bar.ink.pageIndex + 1 < bar.ink.pageCount
+        enabled: bar.ink.enabled && bar.ink.pageIndex + 1 < bar.ink.pageCount
         onClicked: bar.check(bar.ink.select(bar.ink.noteIndex, bar.ink.pageIndex + 1))
     }
     PageButton {
         objectName: "addPage"
-        enabled: !bar.ink.readOnly
+        enabled: bar.ink.enabled && !bar.ink.readOnly
         text: "Add page"
         path: "M13 3H4V21H20V10L13 3V10H20 M8 15H15 M11.5 11.5V18.5"
         onClicked: bar.check(bar.ink.addPage())

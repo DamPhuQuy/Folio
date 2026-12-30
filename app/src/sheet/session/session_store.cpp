@@ -15,6 +15,7 @@ QVariantMap toolFields(const QVariantMap &model, const QVariantMap &defaults)
 {
     auto result = defaults;
     result["lastPen"] = int(Canvas::Calligraphy);
+    result["otherPen"] = int(Canvas::Pen);
     for (auto [key, value] : result.asKeyValueRange())
         if (model.contains(key))
             value = model.value(key);

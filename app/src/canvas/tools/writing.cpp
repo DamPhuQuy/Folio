@@ -57,6 +57,8 @@ void Canvas::setWritingOptions(const QVariantMap &values)
         return b != values.cend() && b.key().startsWith(prefix);
     };
     const auto quickChanged = changed(toolKey(selected) + "Quick");
+    if (changed(QStringLiteral("button")))
+        resetButtons();
     const auto cursorChanged = changed(QStringLiteral("mouse")) || changed(QStringLiteral("stylus"));
     for (const auto tool : {Calligraphy, Pen, Highlighter}) {
         const auto key = toolKey(tool);
@@ -89,6 +91,7 @@ void Canvas::applyDeferred()
         setAdaptivePaper(*std::exchange(deferredAdaptive, std::nullopt));
     if (!deferredTools.isEmpty())
         applyTools(std::exchange(deferredTools, {}));
+    applyButton();
     if (std::exchange(deferredEdit, false))
         emit toolsEdited();
 }

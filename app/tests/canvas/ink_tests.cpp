@@ -9,6 +9,7 @@
 #include <QtTest>
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 
 class CanvasTests : public QObject {
     Q_OBJECT
@@ -276,6 +277,76 @@ private slots:
         QVERIFY(difference < inkAmount * 0.05);
     }
 
+    void denseGroupPreviewLeavesPaperFixed_data()
+    {
+        QTest::addColumn<bool>("pasted");
+        QTest::newRow("whole page") << false;
+        QTest::newRow("paste over ink") << true;
+    }
+
+    void denseGroupPreviewLeavesPaperFixed()
+    {
+        QFETCH(bool, pasted);
+        Surface s;
+        QVERIFY(showForCapture(s.window));
+        if (s.window.rendererInterface()->graphicsApi() == QSGRendererInterface::Software)
+            QSKIP("GPU ink comparison needs a graphics backend");
+        Page page;
+        page.background = QImage(1158, 1158, QImage::Format_RGB32);
+        page.background.fill(Qt::white);
+        for (int row = 40; row < 100; ++row)
+            std::fill_n(reinterpret_cast<QRgb *>(page.background.scanLine(row)), 180, qRgb(255, 0, 0));
+        for (int i = 1; i <= 128; ++i) {
+            page.strokes[i].color = Qt::blue;
+            page.strokes[i].appendExact({100. + i - 1, 160}, 5);
+        }
+        if (pasted) {
+            PageEdit edit;
+            for (const auto &[id, stroke] : std::as_const(page.strokes).asKeyValueRange())
+                edit.after.insert((id + 1) * Page::idStride, stroke);
+            page.strokes.clear();
+            auto &dot = page.strokes[Page::idStride];
+            dot.color = Qt::green;
+            dot.appendExact({60, 80}, 6);
+            s.canvas.loadPage(page);
+            QCOMPARE(s.canvas.insertSelection(edit), QString{});
+        } else {
+            s.canvas.loadPage(page);
+        }
+        s.canvas.setTool(Canvas::Select);
+        const auto check = [&](QPoint sample, QPoint blank) {
+            const auto image = s.window.grabWindow();
+            QVERIFY(!image.isNull());
+            QCOMPARE(image.pixelColor(QPoint(34, 22) * image.devicePixelRatio()), QColor(Qt::red));
+            if (pasted)
+                QCOMPARE(image.pixelColor(QPoint(60, 80) * image.devicePixelRatio()), QColor(Qt::green));
+            QCOMPARE(image.pixelColor(sample * image.devicePixelRatio()), QColor(Qt::blue));
+            QCOMPARE(image.pixelColor(blank * image.devicePixelRatio()), QColor(Qt::white));
+        };
+        if (!pasted) {
+            QTest::mousePress(&s.window, Qt::LeftButton, {}, {70, 130});
+            QTest::mouseRelease(&s.window, Qt::LeftButton, {}, {260, 180});
+        }
+        QVERIFY(s.canvas.canRotate());
+        check({120, 160}, {164, 110});
+        QVERIFY(s.canvas.beginRotation());
+        s.canvas.previewRotation(90, false);
+        check({164, 110}, {120, 160});
+        s.canvas.cancelTransform();
+        check({120, 160}, {164, 110});
+        QTest::mousePress(&s.window, Qt::LeftButton, {}, {120, 160});
+        QTest::mouseMove(&s.window, {140, 210});
+        check({140, 210}, {120, 160});
+        QTest::mouseRelease(&s.window, Qt::LeftButton, {}, {140, 210});
+        check({140, 210}, {120, 160});
+        s.canvas.undo();
+        check({120, 160}, {164, 110});
+        s.canvas.redo();
+        check({140, 210}, {120, 160});
+        s.canvas.loadPage(s.canvas.sheet(), true);
+        check({140, 210}, {120, 160});
+    }
+
     void tiledInkSurvivesScrollCutAndZoom()
     {
         Surface s;
@@ -368,6 +439,29 @@ private slots:
         s.canvas.undo();
         check(false);
         QCOMPARE(layers(), 4);
+
+        s.stroke(center, center);
+        QVERIFY(s.canvas.beginRotation());
+        s.canvas.previewRotation(90, false);
+        const auto vertical = [&] {
+            const auto frame = s.window.grabWindow();
+            const QPoint p(frame.width() / 2, frame.height() / 2);
+            QCOMPARE(frame.pixelColor(p + QPoint(70, 0)), QColor(Qt::white));
+            for (int y = -100; y <= 100; ++y)
+                for (int x = -2; x <= 2; ++x)
+                    QVERIFY(std::abs(frame.pixelColor(p + QPoint(x, y)).red() - 127) <= 2);
+        };
+        vertical();
+        s.canvas.cancelTransform();
+        check(false);
+        QVERIFY(s.canvas.rotateSelection(90).isEmpty());
+        vertical();
+        s.canvas.undo();
+        check(false);
+        s.canvas.redo();
+        vertical();
+        s.canvas.loadPage(s.canvas.sheet(), true);
+        vertical();
     }
 
     void leavingDensePageKeepsNewContactIsolated()
@@ -412,6 +506,36 @@ private slots:
         QCOMPARE(s.canvas.sheet().strokes.size(), 1);
         s.canvas.undo();
         QCOMPARE(pixel({110, 100}), QColor(Qt::white));
+    }
+
+    void firstContactAfterCaching()
+    {
+        if (!QGuiApplication::platformName().startsWith("wayland"))
+            QSKIP("Wayland frame scheduling");
+        Surface s;
+        QVERIFY(showForCapture(s.window));
+        struct Updates : QObject {
+            int count = 0;
+            bool eventFilter(QObject *, QEvent *event) override
+            {
+                if (event->type() == QEvent::UpdateRequest)
+                    ++count;
+                return false;
+            }
+        } updates;
+        s.window.installEventFilter(&updates);
+        // Cross the cache threshold in one burst, before Qt synchronizes the layer.
+        for (int i = 0; i < 130; ++i)
+            s.stroke({10, 20}, {80, 20});
+        QSignalSpy frame(&s.window, &QQuickWindow::frameSwapped);
+        QVERIFY(frame.wait());
+        QCoreApplication::sendPostedEvents(&s.window, QEvent::UpdateRequest);
+        updates.count = 0;
+        for (int i = 0; i < 2; ++i) {
+            s.stroke({10, 40}, {80, 40});
+            QCoreApplication::sendPostedEvents(&s.window, QEvent::UpdateRequest);
+            QCOMPARE(updates.count, 1);
+        }
     }
 
     void denseInkRemainsVisibleAndEditable()
@@ -701,7 +825,15 @@ private slots:
             QByteArray bytes;
             for (auto *child = node.firstChild(); child; child = child->nextSibling()) {
                 const auto *g = static_cast<QSGGeometryNode *>(child)->geometry();
-                bytes.append(static_cast<const char *>(g->vertexData()), g->vertexCount() * g->sizeOfVertex());
+                const auto *data = static_cast<const char *>(g->vertexData());
+                if (!g->indexCount())
+                    bytes.append(data, g->vertexCount() * g->sizeOfVertex());
+                for (int i = 0; i < g->indexCount(); ++i) {
+                    const auto v = g->indexDataAsUShort()[i];
+                    if (v >= g->vertexCount())
+                        return QByteArray{};
+                    bytes.append(data + v * g->sizeOfVertex(), g->sizeOfVertex());
+                }
             }
             return bytes;
         };
@@ -721,6 +853,19 @@ private slots:
             const int points = shape ? 66 * count - 6 : 72 * count - 12;
             QCOMPARE(data.size(), points * qsizetype(sizeof(QSGGeometry::Point2D)));
             QCOMPARE(data, vertices(rebuilt));
+            if (!shape) {
+                Stroke smooth;
+                StrokeNode incremental, stored;
+                for (int i = 0; i < count; ++i) {
+                    smooth.appendExact({qreal(i), 10. * std::sin(0.1 * i)}, 0.1 + i / 250.);
+                    incremental.sync(smooth, nullptr, {}, true);
+                }
+                incremental.sync(smooth, nullptr, {}, false);
+                stored.sync(smooth, nullptr, {}, false);
+                const auto *g = static_cast<QSGGeometryNode *>(stored.firstChild())->geometry();
+                QVERIFY(g->indexCount() > 2 * g->vertexCount());
+                QCOMPARE(vertices(incremental), vertices(stored));
+            }
         }
     }
 

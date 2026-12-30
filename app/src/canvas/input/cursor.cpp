@@ -94,13 +94,15 @@ void Canvas::rebuildCursors()
 void Canvas::updateCursor()
 {
     const bool tablet = active == Tablet || (!writing() && tabletHover);
-    const bool inverted = tablet && (writing() ? erasing : eraserHover);
-    if (selected <= Highlighter || inverted) {
+    const bool inverted = buttonTool == EraseInk || (tablet && (writing() ? erasing : eraserHover));
+    if (buttonTool == Pan && !inverted) {
+        setCursor(writing() ? Qt::ClosedHandCursor : Qt::OpenHandCursor);
+    } else if (tool() <= Highlighter || inverted) {
         const auto &cursor = inverted ? eraserCursor : tablet ? penCursor : mouseCursor;
         setCursor((writing() ? cursor.contact : cursor.hover) ? cursor.image : QCursor(Qt::BlankCursor));
-    } else if (selected == Text) {
+    } else if (tool() == Text) {
         setCursor(Qt::IBeamCursor);
     } else {
-        setCursor(selected == Select ? Qt::ArrowCursor : Qt::CrossCursor);
+        setCursor(tool() == Select ? Qt::ArrowCursor : Qt::CrossCursor);
     }
 }

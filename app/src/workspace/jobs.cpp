@@ -244,13 +244,17 @@ QVariantMap Workspace::details() const
         QVariantList result;
         for (const auto &path : list) {
             const auto time = QDateTime::fromMSecsSinceEpoch(QFileInfo(path).fileName().left(13).toLongLong());
-            result.append(QVariantMap{{"label", time.toString("yyyy-MM-dd hh:mm:ss")}, {"path", path}});
+            auto label = time.toString("yyyy-MM-dd hh:mm:ss");
+            if (path.endsWith(".cut"))
+                label += " · " + QFileInfo(path).completeBaseName().mid(14);
+            result.append(QVariantMap{{"label", label}, {"path", path}});
         }
         return result;
     };
     const auto dest = options.value("destination").toString();
     const auto last = settings.value("lastSuccess").toDateTime();
-    return {{"history", history}, {"used", QLocale().formattedDataSize(Backup::bytes(history))},
+    return {{"history", history}, {"used", QLocale().formattedDataSize(Backup::bytes(history) + Backup::bytes(history + "/Cuts"))},
+            {"cuts", choices(Backup::cutPages(history))},
             {"versions", current.isEmpty() ? QVariantList{} : choices(Backup::history(history, current))},
             {"size", QLocale().formattedDataSize(dest.isEmpty() ? 0 : Backup::bytes(dest + "/.folio-backups"))},
             {"last", last.isValid() ? last.toLocalTime().toString("yyyy-MM-dd hh:mm") : "Never"},
@@ -265,13 +269,18 @@ QStringList Workspace::contents(const QString &point) const
 void Workspace::restore(const QString &point, const QString &entry, const QUrl &parent)
 {
     const auto base = parent.toLocalFile();
-    QtConcurrent::run(&jobs, [point, entry, base, current = current] {
+    QtConcurrent::run(&jobs, [point, entry, base, current = current, history = history] {
         QString error, path;
-        if (point.endsWith(".folio")) {
+        const bool cut = point.endsWith(".cut");
+        if (point.endsWith(".folio") || cut) {
             Document::File file;
-            const auto name = Files::safeName(QFileInfo(current).completeBaseName()) + " restored.folio";
+            const auto title = cut ? QFileInfo(point).completeBaseName().mid(14) : QFileInfo(current).completeBaseName();
+            const auto name = Files::safeName(title) + " restored.folio";
             const auto dest = Files::uniquePath(base, name);
-            if (QFileInfo(base).isDir() && Document::open(file, point, error) && Document::copy(file, dest, error))
+            Page page;
+            if (QFileInfo(base).isDir() && (!cut || Backup::cutPages(history).contains(point)) &&
+                Document::open(file, point, error) && (!cut || Document::load(file, 0, page, error)) &&
+                Document::copy(file, dest, error))
                 path = dest;
         } else {
             path = Backup::restore(point, entry, base, error);

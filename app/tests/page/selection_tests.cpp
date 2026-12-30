@@ -9,6 +9,50 @@ class SelectionTests : public QObject {
     Q_OBJECT
 
 private slots:
+    void softBreaksSurviveResizeButNeverOverrideOlderEdits()
+    {
+        const QString text = QString::fromUtf8("Nét bút tiếng Việt 👋  giữa dòng\n\nDòng sau\n");
+        QJsonObject entry{{"x", 50}, {"y", 20}, {"txt", text}, {"size", 24}, {"color", "#123456"}, {"frameWidth", 115}};
+        QVERIFY(wrapText(entry, 800).isEmpty());
+        QVERIFY(entry["txt"].toString().size() > text.size());
+        QVERIFY(validTextFrame(entry));
+        QCOMPARE(textForEditing(entry)["txt"].toString(), text);
+        Page page;
+        page.background = QImage(850, 1100, QImage::Format_RGB32);
+        QVERIFY(makeObject(page.strokes[1], entry));
+        QMap<int, Stroke> scaled;
+        QVERIFY(scaleSelection(page, {1}, 1.25, scaled).isEmpty());
+        const auto style = textForEditing(scaled[1].object);
+        QCOMPARE(style["frameWidth"].toDouble(), 143.75);
+        QCOMPARE(style["size"].toDouble(), 30.);
+        QCOMPARE(style["txt"].toString(), text);
+        auto stale = entry;
+        stale["txt"] = "Đã sửa\nKhông khôi phục";
+        Stroke reopened;
+        QVERIFY(makeObject(reopened, stale));
+        QVERIFY(!reopened.object.contains("frame"));
+        QCOMPARE(textForEditing(reopened.object)["txt"], stale["txt"]);
+        auto frame = entry["frame"].toObject();
+        frame["soft"] = QJsonArray{0, 1, 2};
+        entry["frame"] = frame;
+        QVERIFY(!validTextFrame(entry));
+        QCOMPARE(textForEditing(entry)["txt"], entry["txt"]);
+    }
+
+    void frameCountsBreaksTowardsTheStorageLimit()
+    {
+        QJsonObject entry{{"txt", QString(20000, 'a')}, {"size", 18}, {"frameWidth", 300}};
+        QVERIFY(wrapText(entry, 1000).contains("20,000"));
+        QCOMPARE(entry["txt"].toString().size(), 20000);
+        entry["txt"] = "Tiếng Việt";
+        entry["frameWidth"] = 1;
+        QVERIFY(!wrapText(entry, 1000).isEmpty());
+        entry["frameWidth"] = 0;
+        QVERIFY(wrapText(entry, 60).isEmpty());
+        QCOMPARE(textForEditing(entry)["txt"].toString(), "Tiếng Việt");
+        QVERIFY(textFitError(entry, QSize(100, 16)).contains("tall"));
+    }
+
     void resizeMixedSelection()
     {
         Page page;
@@ -57,6 +101,33 @@ private slots:
         QCOMPARE(reopened.strokes[3].object, scaled[3].object);
         QCOMPARE(reopened.strokes[4].bounds, scaled[4].bounds);
         QVERIFY(reopened.strokes[4].object["bold"].toBool());
+    }
+
+    void pasteChecksTheWholeGroup()
+    {
+        Page page;
+        page.background = QImage(400, 300, QImage::Format_RGB32);
+        Stroke image;
+        image.object["data"] = "image";
+        image.picture = QImage(4, 4, QImage::Format_RGB32);
+        image.bounds = {0, 0, 30, 30};
+        for (int i = 1; i <= 40; ++i)
+            page.strokes.insert(i, image);
+        Stroke dot;
+        dot.appendExact({50, 50}, 1);
+        QMap<int, Stroke> group{{1, dot}, {2, image}}, result;
+        qreal factor;
+        QVERIFY(!placeSelection(page, group, 40, {}, factor, result).isEmpty());
+        QVERIFY(result.isEmpty());
+        page.strokes.remove(40);
+        QVERIFY(placeSelection(page, group, 40, {400, 300}, factor, result).isEmpty());
+        QCOMPARE(result.keys(), QList<int>({48, 56}));
+        QCOMPARE(factor, 1.);
+        QCOMPARE(result[48].samples.first().point, QPointF(400, 300) * pageScale - QPointF(1, 1));
+        QVERIFY(!placeSelection(page, group, 40, {qQNaN(), 0}, factor, result).isEmpty());
+        group[1].appendExact({10000, 10000}, 1);
+        QVERIFY(!placeSelection(page, group, 40, {}, factor, result).isEmpty());
+        QCOMPARE(result[56].bounds.size(), image.bounds.size());
     }
 
     void resizeFitsThePageAndChecksOtherObjects()

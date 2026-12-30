@@ -88,6 +88,12 @@ QtObject {
             number(p + "TaperStart", "Taper start", "thuon dau net", 0, 100, 1, "%")
             number(p + "TaperEnd", "Taper end", "thuon cuoi net", 0, 100, 1, "%")
         }
+        filter = "Pen buttons"
+        for (const i of [1, 2]) {
+            add("button" + i + "Action", "Button " + i, "nut than but nut hong", ["eraser", "lasso", "pan", "undo", "redo", "switch", "off"],
+                ["Eraser", "Lasso", "Pan", "Undo", "Redo", "Switch pens", "Off"])
+            add("button" + i + "Mode", "Button " + i + " mode", "giu chuyen doi nut but", ["hold", "toggle"], ["Hold", "Toggle"])
+        }
         section = "Cursor"
         for (const device of devices) {
             for (const tool of cursorTools) {

@@ -1,6 +1,7 @@
 #include "page/editing/history.h"
 #include "page/page.h"
 
+#include <QJsonArray>
 #include <algorithm>
 #include <utility>
 
@@ -19,6 +20,8 @@ qsizetype bytes(const QMap<int, Stroke> &objects, QSet<qint64> &surfaces)
         }
         for (auto it = stroke.object.begin(); it != stroke.object.end(); ++it)
             total += it.value().toString().size() * 2;
+        if (const auto frame = stroke.object.value("frame").toObject(); !frame.isEmpty())
+            total += 256 + frame["soft"].toArray().size() * sizeof(QJsonValue);
     }
     return total;
 }
@@ -54,13 +57,13 @@ bool EditHistory::commit(PageEdit edit, const Page &current)
     }
     if (cost > limit)
         return false;
+    past.append(Entry{std::move(edit), cost});
     for (const auto &entry : std::as_const(future))
         used -= entry.cost;
     future.clear();
     used += cost;
     while (used > limit)
         used -= past.takeFirst().cost;
-    past.append(Entry{std::move(edit), cost});
     return true;
 }
 

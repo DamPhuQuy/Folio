@@ -4,7 +4,6 @@
 #include "page/page.h"
 #include <QMap>
 #include <QSGClipNode>
-#include <QSGImageNode>
 #include <utility>
 
 struct PageNode final : QSGNode {
@@ -26,8 +25,6 @@ struct PageNode final : QSGNode {
         }
     };
 
-    QSGImageNode *paper = nullptr;
-    int paperWidth = 0;
     Clip *tip = nullptr;
     QRectF pageRect;
     QMap<int, Clip *> batches;

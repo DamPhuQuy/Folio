@@ -1,5 +1,6 @@
 #include "document/database.h"
 #include "page/objects/objects_p.h"
+#include "page/objects/objects.h"
 #include "page/paper/paper.h"
 #include "page/format/png.h"
 
@@ -89,6 +90,43 @@ static bool prune(Database &db, qint64 page, const auto &wanted, const char *sel
     return db.error.isEmpty();
 }
 
+static QJsonObject descriptionFor(const Stroke &s)
+{
+    auto description = s.object;
+    if (s.isText() && description.contains("frame") && !validTextFrame(description))
+        description.remove("frame");
+    if (s.isText() || s.isImage()) {
+        description["x"] = s.bounds.x() / pageScale;
+        description["y"] = s.bounds.y() / pageScale;
+        if (s.isImage()) {
+            description["w"] = s.bounds.width() / pageScale;
+            description["h"] = s.bounds.height() / pageScale;
+            description.remove("data");
+        }
+    }
+    return description;
+}
+
+bool canStoreObjects(const Page &page, const QMap<int, Stroke> &changes)
+{
+    if (changes.isEmpty() || changes.firstKey() <= 0 || changes.lastKey() > maxId || changes.size() > maxObjects)
+        return false;
+    const bool appending = page.strokes.isEmpty() || changes.firstKey() > page.strokes.lastKey();
+    int count = 0;
+    qsizetype available = maxVectors;
+    for (const auto *group : {&page.strokes, &changes}) {
+        for (const auto &[id, s] : group->asKeyValueRange()) {
+            if (!appending && group == &page.strokes && changes.contains(id))
+                continue;
+            const auto bytes = s.object.isEmpty() ? 2 : QJsonDocument(descriptionFor(s)).toJson(QJsonDocument::Compact).size();
+            available -= bytes + s.samples.size() * sampleBytes;
+            if (++count > maxObjects || available < 0 || bytes > maxSettings)
+                return false;
+        }
+    }
+    return true;
+}
+
 bool writeContents(Database &db, qint64 id, const Page &page, const QSet<int> *changedInk)
 {
     const auto paper = QJsonDocument(page.paper).toJson(QJsonDocument::Compact);
@@ -131,17 +169,12 @@ bool writeContents(Database &db, qint64 id, const Page &page, const QSet<int> *c
                 return db.fail("Inconsistent imported stroke order.");
         }
         storedIds.insert(key);
-        auto description = s.object;
+        const auto description = descriptionFor(s);
         if (s.isText() || s.isImage()) {
             if (s.isText() == s.isImage() || s.picture.isNull() || !s.samples.isEmpty())
                 return db.fail("Invalid image or text.");
-            description["x"] = s.bounds.x() / pageScale;
-            description["y"] = s.bounds.y() / pageScale;
-            if (s.isImage()) {
-                description["w"] = s.bounds.width() / pageScale;
-                description["h"] = s.bounds.height() / pageScale;
-                assets.insert(key, description.take("data").toString().toLatin1());
-            }
+            if (s.isImage())
+                assets.insert(key, s.object["data"].toString().toLatin1());
         } else if (s.samples.isEmpty() || !validShape(s)) {
             return db.fail("Invalid stroke or shape.");
         }

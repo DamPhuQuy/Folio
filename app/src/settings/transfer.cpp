@@ -9,7 +9,7 @@ QString portableGroup(const QString &key)
 {
     if (key == "highContrast" || key == "reduceMotion")
         return "Appearance";
-    static const QStringList groups{"Appearance", "Layout", "Writing", "Cursor", "Paper", "Calibration"};
+    static const QStringList groups{"Appearance", "Layout", "Writing", "Cursor", "Paper", "Calibration", "Pen buttons"};
     const auto group = Preferences::group(key);
     return groups.contains(group) ? group : QString{};
 }

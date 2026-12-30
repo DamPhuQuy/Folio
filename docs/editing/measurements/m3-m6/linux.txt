@@ -1,0 +1,188 @@
+Folio 0.4.0 • Linux integration • 2026-12-30 • local release builds
+Incremental test sessions from M3 through M6, including the follow-up clipboard and size checks.
+AMD Radeon 780M, Mesa 26.3.1, OpenGL 4.6, Qt 6.12.1, GCC 16.2.1, Linux 7.3.11-2-omarchy.
+GPU = graphical Wayland run with AMD renderer. Other = unit or offscreen test.
+Qt totals include initTestCase and cleanupTestCase. Overlapping suites are kept separate.
+Only summaries, synthetic fixtures and names of test methods are included.
+
+M3 / V12–V15
+m3-editing GPU / EditingTests / 19 passed
+  editRemainsValidWhenAnEarlierListenerResetsThePage()
+  selectMoveCancelDelete()
+  readOnlyAllowsBoxAndLassoButNotEdits()
+  rotationPreservesInputAndCommitsOnce()
+  rotationRejectsInvalidAnglesAndMixedGroups()
+  lassoSelectsAcrossToolsWithoutTakingTheWholeBox()
+  oneStrokePerUndoAndTapReplacesRedo()
+  crossingBetweenSamplesErasesTheWholeStroke()
+  splittingEarlyInkLeavesLaterStrokesOutOfTheEdit()
+  segmentEraserKeepsOrderAndCommitsOnce()
+  rulerGripsAndEdgeSnap()
+  protractorFollowsArcAtZoom()
+  clearingLaserReleasesItsBeam()
+  continuousLaserRetiresOldestBeams()
+  laserFadesWithoutEdits()
+  shapesUseTheInkHistory()
+  tappedShapesStayInsideThePage()
+m3-ui-v2 GPU / UiTests / 6 passed
+  cutAndResizeThroughTheToolbar()
+  pasteControls()
+  rotateControls()
+  pasteIntoVisibleNeighborAndReturnAfterFailure()
+m3-ink GPU / CanvasTests / 3 passed
+  tiledInkSurvivesScrollCutAndZoom()
+
+M4 / V16–V20
+m4-side-fix GPU / InputTests / 27 passed
+  penButtonsKeepTheCurrentStrokeAndIgnoreMouseClicks()
+  temporaryLassoKeepsTheSelectionUntilAnOutsideTap()
+  waylandCombinesTipAndButtonRelease()
+  buttonCommandsNeverRepeatOrEditHalfAStroke()
+  penCursorClearsOnContactAndReturnsOnLift()
+  automaticInkUsesThePaperUnderTheGrid()
+  directTabletContactAfterLeavingToolbar()
+  replacementStylusCanStartAfterDisconnect()
+  cursorTracksToolAndZoom()
+  invertedStylusShowsEraserDuringContact()
+  calligraphyVariesWithDirectionAndPressure()
+  calligraphyPressureOnlyKeepsTheTrail()
+  calligraphyJitterDoesNotReverseTheNib()
+  calligraphyTurnsAndLifts()
+  calligraphyDefersWidthUntilNextContact()
+  calligraphyChangesWidthOnTheFirstReturnSample()
+  penSettings()
+  toolsRememberColorAndWidth()
+  settingsWaitForReleaseWithoutInterruptingTheStroke()
+  pressureAndPresetsArePerPen()
+  customCursorIsIndependentOfErasingArea()
+  unrelatedChangesReuseCursorAndColors()
+  hoverAfterLostReleaseEndsTheStroke()
+  hoverAndInterruptedStrokeLeaveNoInk()
+  mouseDragDrawsOnePenStroke()
+m4-ui GPU / UiTests / 5 passed
+  buttonTrial()
+  rotateControls()
+  pasteControls()
+m4-settings Other / SettingsTests / 4 passed
+  penButtonsTransferOnlyWhenSelected()
+  portableSettings()
+
+M5 / V21–V24
+m5-t3 GPU / UiTests / 4 passed
+  textOnPage()
+  textFrameAndComposition()
+
+M6 / V25–V32
+m6-storage Other / DocumentsTests / 13 passed
+  failedSaveKeepsOriginalAndRecoversLatestText(full)
+  failedSaveKeepsOriginalAndRecoversLatestText(permission-revoked)
+  conflictingWriterAndMissingDrive()
+  cutRecovery(saved-during)
+  cutRecovery(saved-autosaved)
+  cutRecovery(saved-paste)
+  cutRecovery(saved-write)
+  cutRecovery(draft-during)
+  cutRecovery(draft-autosaved)
+  cutRecovery(draft-paste)
+  cutRecovery(draft-write)
+m6-alloc Other / SheetTests / 4 passed
+  failedPasteAllocationKeepsPageAndHistory()
+  editableGroupPaste()
+m6-focus Other / UiTests / 6 passed
+  textFrameAndComposition()
+  textOnPage()
+  pasteControls()
+  rotateControls()
+
+Follow-up / V11, V15, V31–V32
+min-fix GPU / ExporterTests / 3 passed
+  draftAtMinimumSize()
+clip-keys GPU / UiTests / 3 passed
+  clipboardKeysStayInEditors()
+copy-page GPU / SheetTests / 3 passed
+  selectionClipboard()
+allgpu-a-ink GPU / CanvasTests / 24 passed
+  adaptiveDisplayLeavesOriginalContentIntact()
+  adaptiveDisplayChangesLiveAndCachedInkTogether()
+  switchingIndexedPaperPreservesColorAndDropsInk()
+  indexedPaperKeepsMarginsAndCenter()
+  paperDetailFollowsZoom()
+  cachedCalligraphyKeepsThinStrokes()
+  denseGroupPreviewLeavesPaperFixed(whole page)
+  denseGroupPreviewLeavesPaperFixed(paste over ink)
+  tiledInkSurvivesScrollCutAndZoom()
+  leavingDensePageKeepsNewContactIsolated()
+  firstContactAfterCaching()
+  denseInkRemainsVisibleAndEditable()
+  cuttingCachedInkPreservesOverlapOrder()
+  highlightSkipsUntouchedTiles()
+  shrinkingHighlightClearsThePreviousTile()
+  incrementalHighlightMatchesRebuiltTiles()
+  translucentInkCompositesOncePerStroke()
+  movingInkTrailsThenReachesLastContact()
+  incrementalVerticesMatchRebuiltInkAtChunkBoundaries(pen)
+  incrementalVerticesMatchRebuiltInkAtChunkBoundaries(outline)
+  liveInkMatchesReleaseAndRedo()
+  successiveStrokesMatchRebuiltInk()
+
+V16–V18, V30 • physical pen followed by local replay
+GAOMON GM156 HD 16K, OpenTabletDriver 0.6.8.1, Linux Artist Mode, Wayland.
+Button 1 = 332 / Qt RightButton. Button 2 = 331 / Qt MiddleButton.
+The original app lost a release when the pen tip and side button were released together.
+Replayed 113 synthetic input messages using the observed button states. All 40 changes matched.
+Button 1 down/up 12/12. Button 2 down/up 8/8. The full physical disconnect and toggle matrix remains open.
+
+V23–V24 • Linux Fcitx5 / Lotus, private test window
+Telex, medial edit, Unicode paste, application, undo and redo.
+30 compositions of bút followed by Escape stayed in the editor. A separate Escape dismissed it.
+DPR changed through 1, 1.25, 1.5 and 2 in the same Wayland session.
+[1.0,{"width":1180,"height":800,"refresh":60000},{"x":0,"y":0,"width":1180,"height":800}]
+[1.25,{"width":1475,"height":1000,"refresh":60000},{"x":0,"y":0,"width":1180,"height":800}]
+[1.5,{"width":1770,"height":1200,"refresh":60000},{"x":0,"y":0,"width":1180,"height":800}]
+[2.0,{"width":2360,"height":1600,"refresh":60000},{"x":0,"y":0,"width":1180,"height":800}]
+
+V25–V27 • round trip with the published Linux package
+544ee65e5f660989dd040006a3a85899db614b97d0d5a65b31bd4ce7df629e15  Folio-0.3.1-x86_64.AppImage
+Copies derived from the M0 a7 fixture. Each SQLite file passed integrity_check and foreign_key_check.
+legacy = 0.3.1 adds a stroke. candidate = 0.4.0 rotates, pastes and adds a text frame.
+other = 0.3.1 edits another stroke. edited = 0.3.1 removes one text line.
+shared = 0.3.1 shares an editable copy. scrubbed = 0.4.0 shares the edited copy.
+The edited copy reopened without the deleted text. The new shared copy excluded the stale frame and digest.
+legacy 9 objects, sINK True integrity and contents OK
+candidate 11 objects, sINK True integrity and contents OK
+other 12 objects, sINK True integrity and contents OK
+edited 11 objects, sINK True integrity and contents OK
+shared 11 objects, sINK False integrity and contents OK
+scrubbed 11 objects, sINK False integrity and contents OK
+jpg page 1 bytes identical becccba662272c1c195eb092228aa48e6010069cab65741076e64c855f58ce24
+png page 1 bytes identical c7abc07ac937dbd1835372475e4272fb4be43d390aca395c2275667bf594fa78
+pdf page 1 at 120dpi identical b434f592936c98941f657d909be9d05c6a195ce26d7934ec4d4c1503eac91aa4
+jpg page 2 bytes identical a95f18b46bf06c1cfc8a2209aa51509ea8411df3b8ad433b7e84cc9571ac8470
+png page 2 bytes identical 29dd1c0090099dd1aae632490000ea7ca2c3858fdb570a799be60afc5ab4663b
+pdf page 2 at 120dpi identical f7224d089b17b19c565212c3c34b85f3ea597fe24b1ae728acc4793c94efce1a
+
+V31–V32 • Qt offscreen layout checks using the application QML
+750x480, 1180x800, 3840x2160. Interface scale 85, 90, 100, 110, 125, 150 percent.
+Standard / Minimal / Focus. System / Light / Dark / Graphite / Paper / custom Forest.
+Four corners, default zoom and 4x. Reduce Motion on. Contrast and density varied across a subset.
+RESULT "1x dpi" 2592 configurations 158112 checks 0 failed 0 missing accessible names
+RESULT "1.25x dpi" 2592 configurations 158112 checks 0 failed 0 missing accessible names
+RESULT "1.5x dpi" 2592 configurations 158112 checks 0 failed 0 missing accessible names
+RESULT "2x dpi" 2592 configurations 158112 checks 0 failed 0 missing accessible names
+Additional graphical checks through AT-SPI. Sample names and focus transitions, in order:
+  button 'Rotate left 90°' enabled,focusable Rotate left 90° (Ctrl+Shift+R)
+  button 'Rotate right 90°' enabled,focusable Rotate right 90° (Ctrl+R)
+  check box 'Snap rotation to 15° (Shift)' enabled,focusable,checkable Snap rotation to 15° (Shift)
+  button 'Rotate selection' enabled,focusable Drag to rotate. Use the arrow keys for 15° steps.
+  text 'Text on page' editable,enabled,focusable,focused
+  slider 'Text frame width' enabled,focusable,focused Drag or press Left and Right to reflow the text.
+  spin button 'Text size in document pixels' editable,enabled,focusable,focused
+  text 'Text size in document pixels' editable,enabled,focusable,focused
+  check box 'Bold' enabled,focusable,focused,checkable B
+  check box 'Italic' enabled,focusable,focused,checkable I
+  check box 'Underline' enabled,focusable,focused,checkable U
+  button 'Text color' enabled,focusable,focused Text color
+  button 'Cancel (Esc)' enabled,focusable,focused Cancel (Esc)
+  button 'Apply text (Ctrl+Enter)' enabled,focusable,focused Apply text (Ctrl+Enter)
+
+Unverified: Windows, a physical display transition between different DPI values, and screen-reader speech.

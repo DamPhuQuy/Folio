@@ -1,9 +1,11 @@
 #include "sharing/output/export.h"
+#include "page/limits.h"
 #include "page/objects/paint.h"
 #include "page/paper/paper.h"
 #include "sharing/output/save_file.h"
 
 #include <QPainter>
+#include <QtConcurrentMap>
 
 QImage Output::flatten(const Page &page, Paper paper)
 {
@@ -45,6 +47,53 @@ QImage Output::flatten(const Page &page, Paper paper, std::stop_token stop)
     painter.end();
     if (stop.stop_requested())
         return {};
+    return image;
+}
+
+QImage Output::selection(const Page &page, const QSet<int> &ids)
+{
+    QRectF bounds;
+    for (int id : ids) {
+        const auto it = page.strokes.constFind(id);
+        if (it == page.strokes.cend())
+            return {};
+        const auto r = it->maxRadius;
+        bounds |= it->bounds.adjusted(-r, -r, r, r);
+    }
+    const auto unit = pageScale * page.reduction;
+    const auto crop = QRectF(bounds.topLeft() / unit, bounds.bottomRight() / unit).toAlignedRect()
+                      & page.background.rect();
+    if (crop.isEmpty() || quint64(crop.width()) * crop.height() > PageLimits::maxPixels)
+        return {};
+    QImage image(crop.size(), QImage::Format_ARGB32_Premultiplied);
+    if (image.isNull())
+        return {};
+    image.setDotsPerMeterX(qRound(4000 / unit));
+    image.setDotsPerMeterY(image.dotsPerMeterX());
+    // Independent rows can render concurrently, but every row needs the same layer and occlusion order.
+    const int rows = ids.size() >= 128 ? 256 : crop.height();
+    auto *pixels = image.bits();
+    const auto stride = image.bytesPerLine();
+    const auto paint = [&](int y) {
+        const int height = std::min(rows, crop.height() - y);
+        QImage band(pixels + y * stride, crop.width(), height, stride, QImage::Format_ARGB32_Premultiplied);
+        band.fill(Qt::transparent);
+        QPainter painter(&band);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setRenderHint(QPainter::SmoothPixmapTransform);
+        painter.translate(-crop.x(), -crop.y() - y);
+        painter.scale(1 / unit, 1 / unit);
+        const QRectF clip(bounds.x(), (crop.y() + y - 1) * unit, bounds.width(), (height + 2) * unit);
+        paintObjects(painter, page.strokes, bounds.intersected(clip), {}, &ids);
+    };
+    if (rows >= crop.height()) {
+        paint(0);
+    } else {
+        QList<int> offsets;
+        for (int y = 0; y < crop.height(); y += rows)
+            offsets.append(y);
+        QtConcurrent::blockingMap(offsets, paint);
+    }
     return image;
 }
 

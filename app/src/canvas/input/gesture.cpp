@@ -2,10 +2,12 @@
 #include "canvas/render/base_layer.h"
 #include "canvas/tools/laser_trail.h"
 #include "canvas/tools/stencil.h"
+#include "page/objects/objects.h"
 
 #include <QGuiApplication>
 #include <QQuickWindow>
 #include <algorithm>
+#include <cmath>
 #include <optional>
 #include <utility>
 
@@ -26,31 +28,42 @@ void Canvas::setInput(Input source)
 
 void Canvas::begin(Input source, QPointF point, qreal pressure, quint64 timestamp, bool eraserTip)
 {
-    if (!editable())
+    if (buttonTool == Pan && !eraserTip) {
+        previous = point;
+        anchor = mapToScene(point);
+        setInput(source);
+        return;
+    }
+    const bool moveSelection = tool() == Select && hasSelection() && box.contains(point);
+    if (buttonTool == Loop && requestedButtonTool == Normal && !moveSelection && !eraserTip) {
+        clearSelection();
+        return;
+    }
+    if (!editable() && (tool() != Select || eraserTip || moveSelection))
         return;
     baseLayer->cacheTimer.stop();
     if (eraserTip)
         clearSelection();
     previous = point;
-    erasing = selected == Eraser || eraserTip;
+    erasing = tool() == Eraser || eraserTip;
     tabletHover = source == Tablet;
     eraserHover = false;
     setInput(source);
     anchor = point;
-    if (selected == Laser && !erasing) {
+    if (tool() == Laser && !erasing) {
         if (!laser)
             laser = new LaserTrail(this);
         laser->begin(point);
         return;
     }
-    if (selected == Text && !erasing)
+    if (tool() == Text && !erasing)
         return;
-    if (selected == Select && !erasing) {
-        moving = hasSelection() && box.contains(point);
+    if (tool() == Select && !erasing) {
+        moving = moveSelection;
         if (!moving) {
             selection.clear();
             box = QRectF(point, point);
-            if (lassoMode)
+            if (lassoMode || buttonTool == Loop)
                 lasso.append(point);
             emit selectionChanged();
         }
@@ -62,9 +75,9 @@ void Canvas::begin(Input source, QPointF point, qreal pressure, quint64 timestam
             if (stencil->dragging())
                 return;
         }
-        // Wayland can hold update() until the tile frame is presented. Expedite just the first pen contact.
-        if (source == Tablet && baseLayer->firstTileContact && !baseLayer->replaced) {
-            baseLayer->firstTileContact = false;
+        // Wayland can hold update() until presentation. Save the extra request until the cache has synced.
+        if (source == Tablet && baseLayer->firstCachedContact && !baseLayer->replaced && baseLayer->dirty.isEmpty()) {
+            baseLayer->firstCachedContact = false;
             if (host && QGuiApplication::platformName().startsWith("wayland"))
                 QCoreApplication::postEvent(host, new QEvent(QEvent::UpdateRequest));
         }
@@ -119,18 +132,24 @@ void Canvas::move(QPointF point, qreal pressure, quint64 timestamp)
 {
     if (erasing) {
         eraseTo(point);
-    } else if (selected == Laser) {
+    } else if (buttonTool == Pan) {
+        const auto scenePoint = mapToScene(point);
+        emit panRequested(scenePoint - std::exchange(anchor, scenePoint));
+    } else if (tool() == Laser) {
         laser->add(point);
     } else if (stencil && stencil->dragging()) {
         stencil->drag(point);
     } else if (stencil && stencil->snapping()) {
         stencil->draw(current.strokes[nextId], point, widthMm(), selected == Calligraphy, pressure, profiles[selected]);
         dirty.insert(nextId);
-    } else if (selected == Select) {
+    } else if (tool() == Select) {
         dragSelection(point);
     } else if (shapeTool()) {
         drawShape(point);
-    } else if (selected == Text) {
+    } else if (tool() == Text) {
+        previous = point;
+        box = QRectF(anchor, point).normalized().intersected(boundingRect());
+        emit selectionChanged();
         return;
     } else {
         auto &stroke = current.strokes[nextId];
@@ -176,7 +195,13 @@ void Canvas::settleTip(QPointF point)
 
 void Canvas::finish(QPointF point, qreal pressure, quint64 timestamp)
 {
-    if (selected == Laser && !erasing) {
+    if (buttonTool == Pan && !erasing) {
+        if (point != previous)
+            move(point, pressure, timestamp);
+        setInput(None);
+        return;
+    }
+    if (tool() == Laser && !erasing) {
         laser->finish(point);
         setInput(None);
         return;
@@ -187,19 +212,26 @@ void Canvas::finish(QPointF point, qreal pressure, quint64 timestamp)
         setInput(None);
         return;
     }
-    if (selected == Text && !erasing) {
+    if (tool() == Text && !erasing) {
+        box = {};
+        emit selectionChanged();
         setInput(None);
+        const auto frame = QRectF(anchor, point).normalized().intersected(boundingRect());
+        if (frame.width() * scale() >= 5) {
+            emit textRequested(0, frame.topLeft(), {{"frameWidth", std::floor(frame.width() / pageScale)}});
+            return;
+        }
         for (auto it = current.strokes.cend(); it != current.strokes.cbegin();) {
             --it;
             if (it->isText() && it->bounds.contains(anchor)) {
-                emit textRequested(it.key(), it->bounds.topLeft(), it->object);
+                emit textRequested(it.key(), it->bounds.topLeft(), textForEditing(it->object));
                 return;
             }
         }
         emit textRequested(0, anchor, {});
         return;
     }
-    if (selected == Select && !erasing) {
+    if (tool() == Select && !erasing) {
         finishSelection(point);
         setInput(None);
         return;
@@ -255,7 +287,9 @@ void Canvas::finish(QPointF point, qreal pressure, quint64 timestamp)
 
 void Canvas::finishStroke()
 {
-    if (writing())
+    if (rotating())
+        cancelTransform();
+    else if (writing())
         finish(previous);
 }
 
@@ -263,14 +297,25 @@ void Canvas::cancel()
 {
     if (active == None)
         return;
-    if (selected == Laser && !erasing)
-        laser->clear();
-    if (((selected == Text || selected == Laser) && !erasing) || (stencil && stencil->dragging())) {
+    if (buttonTool == Pan && !erasing) {
         setInput(None);
         return;
     }
-    if (selected == Select && !erasing) {
-        clearSelection();
+    if (tool() == Laser && !erasing)
+        laser->clear();
+    if (tool() == Text && !erasing) {
+        box = {};
+        emit selectionChanged();
+    }
+    if (((tool() == Text || tool() == Laser) && !erasing) || (stencil && stencil->dragging())) {
+        setInput(None);
+        return;
+    }
+    if (tool() == Select && !erasing) {
+        if (moving || rotating())
+            cancelTransform();
+        else
+            clearSelection();
         return;
     }
     settleTimer.stop();

@@ -63,6 +63,142 @@ private slots:
         QCOMPARE(page.keys(), QList<int>{outside});
     }
 
+    void readOnlyAllowsBoxAndLassoButNotEdits()
+    {
+        Surface s;
+        s.stroke({100, 100}, {200, 100});
+        s.canvas.setParentItem(nullptr);
+        struct LockableCanvas : Canvas {
+            using Canvas::Canvas;
+            bool writable = false;
+            bool editable() const override { return writable; }
+        } canvas(s.window.contentItem());
+        canvas.setSize(s.window.size());
+        canvas.loadPage(s.canvas.sheet());
+        canvas.setTool(Canvas::Select);
+        QSignalSpy edits(&canvas, &Canvas::edited);
+        s.window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&s.window));
+        QTest::mousePress(&s.window, Qt::LeftButton, {}, {80, 80});
+        QTest::mouseRelease(&s.window, Qt::LeftButton, {}, {220, 120});
+        QVERIFY(canvas.hasSelection());
+        const auto box = canvas.selectionRect();
+        s.stroke({150, 100}, {250, 200});
+        QCOMPARE(canvas.selectionRect(), box);
+        QPointingDevice eraser("Eraser", 43, QInputDevice::DeviceType::Stylus,
+                               QPointingDevice::PointerType::Eraser, QInputDevice::Capability::Position, 1, 1);
+        QTabletEvent press(QEvent::TabletPress, &eraser, {100, 100}, {100, 100}, 0.5, 0, 0, 0, 0, 0,
+                           Qt::NoModifier, Qt::LeftButton, Qt::LeftButton);
+        QCoreApplication::sendEvent(&s.window, &press);
+        QVERIFY(!canvas.writing());
+        QVERIFY(!canvas.deleteSelection());
+        QVERIFY(!canvas.resizeSelection(1.25).isEmpty());
+        QVERIFY(!canvas.beginRotation());
+        QVERIFY(!canvas.rotateSelection(90).isEmpty());
+        QVERIFY(canvas.hasSelection());
+
+        canvas.clearSelection();
+        canvas.setLassoMode(true);
+        s.tablet(QEvent::TabletPress, {80, 80}, 0.5);
+        for (auto p : QPolygonF{{220, 80}, {220, 120}, {80, 120}, {80, 80}})
+            s.tablet(QEvent::TabletMove, p, 0.5);
+        s.tablet(QEvent::TabletRelease, {80, 80}, 0);
+        QCOMPARE(canvas.selectionRect(), box);
+        canvas.writable = true;
+        s.tablet(QEvent::TabletPress, {150, 100}, 0.5);
+        s.tablet(QEvent::TabletMove, {250, 200}, 0.5);
+        QVERIFY(canvas.selectionRect() != box);
+        canvas.writable = false;
+        s.tablet(QEvent::TabletRelease, {250, 200}, 0);
+        QCOMPARE(canvas.selectionRect(), box);
+        QCOMPARE(canvas.sheet().strokes.first().samples.first().point, QPointF(100, 100));
+        QVERIFY(edits.isEmpty());
+        QVERIFY(!canvas.canUndo());
+    }
+
+    void rotationPreservesInputAndCommitsOnce()
+    {
+        Surface s;
+        Page page;
+        auto &pen = page.strokes[1];
+        pen.pencil = true;
+        pen.appendExact({20, 12}, 1.3, 0.4);
+        pen.appendExact({100, 12}, 3, 0.9);
+        auto &highlight = page.strokes[2];
+        highlight.color = QColor(0, 80, 240, 90);
+        highlight.appendExact({20, 30}, 5);
+        highlight.appendExact({100, 30}, 5);
+        auto &line = page.strokes[3];
+        line.object = {{"kind", "line"}, {"fill", false}};
+        line.appendExact({30, 18}, 1);
+        line.appendExact({50, 24}, 1);
+        s.canvas.loadPage(page);
+        s.canvas.setTool(Canvas::Select);
+        s.stroke({4, 4}, {120, 48});
+        const auto before = s.canvas.selectionRect();
+        const auto &objects = s.canvas.sheet().strokes;
+        QSignalSpy changes(&s.canvas, &Canvas::edited);
+        QVERIFY(s.canvas.canRotate() && s.canvas.beginRotation());
+        s.canvas.previewRotation(41, true);
+        QCOMPARE(s.canvas.selectionAngle(), 45.);
+        s.canvas.previewRotation(-112.5, false);
+        QCOMPARE(s.canvas.selectionAngle(), -112.5);
+        QCOMPARE(objects[1].bounds, pen.bounds);
+        s.canvas.cancelTransform();
+        QCOMPARE(s.canvas.selectionRect(), before);
+        QVERIFY(!s.canvas.writing() && !s.canvas.canUndo());
+        QVERIFY(s.canvas.beginRotation());
+        s.canvas.previewRotation(88, true);
+        QCOMPARE(s.canvas.selectionRect().center().y(), 45.);
+        QVERIFY(s.canvas.rotateSelection(s.canvas.selectionAngle()).isEmpty());
+        QCOMPARE(changes.size(), 1);
+        QCOMPARE(s.canvas.selectionRect().top(), -3.);
+        QCOMPARE(objects[1].samples.first().point, QPointF(70, 5));
+        QCOMPARE(objects[1].samples.last().point, QPointF(70, 85));
+        QCOMPARE(objects[1].samples.last().pressure, 0.9);
+        QCOMPARE(objects[1].samples.first().radius, 1.3);
+        QVERIFY(objects[1].pencil);
+        QCOMPARE(objects[2].color, highlight.color);
+        QCOMPARE(objects[3].object, line.object);
+        QCOMPARE(objects[3].bounds, QRectF(58, 15, 6, 20));
+        QVERIFY(s.canvas.rotateSelection(360).isEmpty());
+        QCOMPARE(changes.size(), 1);
+        s.canvas.undo();
+        QVERIFY(!s.canvas.canUndo());
+        QCOMPARE(objects[1].bounds, pen.bounds);
+        s.canvas.redo();
+        QCOMPARE(objects[1].samples.first().point, QPointF(70, 5));
+    }
+
+    void rotationRejectsInvalidAnglesAndMixedGroups()
+    {
+        Surface s;
+        s.canvas.setSize({400, 100});
+        Page page;
+        page.strokes[1].appendExact({15, 30}, 3);
+        page.strokes[1].appendExact({380, 30}, 3);
+        s.canvas.setTool(Canvas::Select);
+        s.canvas.loadPage(page);
+        s.stroke({5, 5}, {390, 90});
+        QVERIFY(s.canvas.beginRotation());
+        s.canvas.previewRotation(90, false);
+        QVERIFY(!s.canvas.angleFits());
+        QVERIFY(!s.canvas.rotateSelection(90).isEmpty());
+        QVERIFY(!s.canvas.writing() && s.canvas.hasSelection() && !s.canvas.canUndo());
+        QVERIFY(!s.canvas.rotateSelection(qQNaN()).isEmpty());
+        for (const auto key : {"txt", "data"}) {
+            page.strokes[2].object = {{key, "x"}};
+            page.strokes[2].bounds = {15, 50, 20, 15};
+            s.canvas.loadPage(page);
+            s.stroke({5, 5}, {390, 90});
+            QVERIFY(s.canvas.hasSelection() && !s.canvas.canRotate());
+            QVERIFY(!s.canvas.beginRotation());
+            QVERIFY(!s.canvas.rotateSelection(10).isEmpty());
+            QCOMPARE(s.canvas.sheet().strokes.first().bounds, page.strokes.first().bounds);
+            QVERIFY(!s.canvas.canUndo());
+        }
+    }
+
     void lassoSelectsAcrossToolsWithoutTakingTheWholeBox()
     {
         Surface s;

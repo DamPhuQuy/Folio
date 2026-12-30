@@ -54,6 +54,11 @@ QMap<QString, Rule> rules()
         {"eraserWidth", {"Writing", 4, {}, 1, 30, .5}},
         {"highlighterOpacity", {"Writing", 24, {}, 5, 80}}
     };
+    const QStringList actions{"eraser", "lasso", "pan", "undo", "redo", "switch", "off"};
+    for (const QString button : {"button1", "button2"}) {
+        keys[button + "Action"] = {"Pen buttons", button == "button1" ? "eraser" : "lasso", actions};
+        keys[button + "Mode"] = {"Pen buttons", "hold", {"hold", "toggle"}};
+    }
     for (const QString pen : {"calligraphy", "pen", "highlighter"}) {
         const bool marker = pen == "highlighter";
         keys[pen + "Width"] = marker ? Rule{"Writing", 4., {}, 1, 20, .5} : Rule{"Writing", .6, {}, .1, 4, .1};

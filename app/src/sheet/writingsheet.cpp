@@ -4,12 +4,16 @@
 #include "page/format/png.h"
 #include "page/paper/paper.h"
 
+#include <QClipboard>
+#include <QGuiApplication>
+
 WritingSheet::WritingSheet(QQuickItem *parent) : Canvas(parent)
 {
     sessions.emplace_back(std::make_unique<Session>());
     defaultTools = toolState();
     loadPage(blankPage());
     setupAutosave();
+    connect(QGuiApplication::clipboard(), &QClipboard::dataChanged, this, &WritingSheet::clipboardChanged);
     connect(&output, &QFutureWatcher<Result>::finished, this, &WritingSheet::completeOutput);
 }
 

@@ -7,8 +7,12 @@
 
 struct Surface {
     QQuickWindow window;
-    Canvas canvas{window.contentItem()};
+    struct TestCanvas : Canvas {
+        using Canvas::Canvas;
+        using Canvas::insertSelection;
+    } canvas{window.contentItem()};
     QPointingDevice pen;
+    Qt::MouseButtons sides;
 
     explicit Surface(QPointingDevice::PointerType tip = QPointingDevice::PointerType::Pen)
         : pen(QStringLiteral("Stylus"), 42, QInputDevice::DeviceType::Stylus, tip,
@@ -25,8 +29,21 @@ struct Surface {
     {
         QTabletEvent event(type, &pen, pos, window.mapToGlobal(pos), pressure, 0, 0, 0, 0, 0,
                            Qt::NoModifier, type == QEvent::TabletMove ? Qt::NoButton : Qt::LeftButton,
-                           pressure > 0 ? Qt::LeftButton : Qt::NoButton);
+                           sides | (pressure > 0 ? Qt::LeftButton : Qt::NoButton));
         event.setTimestamp(timestamp);
+        QCoreApplication::sendEvent(&window, &event);
+    }
+
+    void button(Qt::MouseButton key, bool down, bool tip = false)
+    {
+        const QPointF point(80, 60);
+        sides.setFlag(key, down);
+        auto held = sides;
+        if (tip)
+            held |= Qt::LeftButton;
+        QTabletEvent event(down ? QEvent::TabletPress : QEvent::TabletRelease, &pen,
+                           point, window.mapToGlobal(point), tip ? 0.5 : 0., 0, 0, 0, 0, 0,
+                           Qt::NoModifier, key, held);
         QCoreApplication::sendEvent(&window, &event);
     }
 

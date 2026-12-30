@@ -11,10 +11,15 @@
 #include <memory>
 #include <optional>
 
+class QMimeData;
+
 class WritingSheet : public Canvas {
     Q_OBJECT
     QML_NAMED_ELEMENT(WritingSheet)
     Q_PROPERTY(QQuickItem *inputExclusion MEMBER inputExclusion)
+    Q_PROPERTY(QQuickItem *selectionControls MEMBER selectionControls)
+    Q_PROPERTY(bool placingPaste MEMBER placingPaste)
+    Q_PROPERTY(bool hasClipboardSelection READ hasClipboardSelection NOTIFY clipboardChanged)
     Q_PROPERTY(bool standalone READ standalone NOTIFY documentChanged)
     Q_PROPERTY(bool readOnly READ readOnly NOTIFY documentChanged)
     Q_PROPERTY(bool draft READ draft NOTIFY documentChanged)
@@ -114,8 +119,17 @@ public:
     Q_INVOKABLE bool exportNote(const QUrl &destination);
     Q_INVOKABLE bool exportFile(const QUrl &destination, const QString &format);
     Q_INVOKABLE bool copyPage();
+    Q_INVOKABLE bool copySelection();
+    Q_INVOKABLE bool cutSelection();
+    static QMap<int, Stroke> copiedSelection();
+    bool hasClipboardSelection() const { return !copiedSelection().isEmpty(); }
+    Q_INVOKABLE QString pasteAt(QPointF center);
+    Q_INVOKABLE bool hasCutSource() const;
+    Q_INVOKABLE bool returnToCut();
 
 signals:
+    void clipboardChanged();
+    void pasteScaled(qreal factor);
     void documentChanged();
     void missingTab(int index, const QString &path, const QString &reason);
     void saveAsFailed(const QString &reason);
@@ -126,6 +140,7 @@ signals:
     void restoreView(qreal zoom, qreal x, qreal y);
     void pageRequested(int index);
     void outsidePress(QPointF point);
+    void pastePressed(QPointF point);
     void statusChanged();
     void outputFinished(const QString &error, bool copied);
 
@@ -136,6 +151,7 @@ private:
     bool editable() const override { return !readOnly(); }
     bool hasStrokeHistory(int through) const override;
     QString record(const PageEdit &edit) override;
+    QString objectIssue(const PageEdit &edit) const override;
     void remember(Change change);
     void step(bool undoing);
     void reduceHistory();
@@ -162,11 +178,13 @@ private:
     bool documentUpdated();
     bool organize(const QString &name, int parent, bool newFolder);
     void setupAutosave();
+    bool checkpointBeforeCut();
     void startSave();
     bool completeSave();
     struct Result {
         QString error;
         QImage picture = {};
+        QByteArray png = {};
     };
     bool startOutput(QFuture<Result> task);
     void completeOutput();
@@ -181,9 +199,12 @@ private:
     std::vector<std::unique_ptr<Session>> sessions;
     int activeTab = 0;
     QString closed;
-    quint64 sequence = 0;
+    quint64 sequence = 0, cutSerial = 0;
+    QPointer<const QMimeData> cutClipboard;
+    QString cutFolder, cutPage;
     qsizetype historyCost = 0;
-    QPointer<QQuickItem> inputExclusion;
+    QPointer<QQuickItem> inputExclusion, selectionControls;
+    bool placingPaste = false;
     QTimer continuous;
     Library::Book book;
     std::unique_ptr<QLockFile> lock;

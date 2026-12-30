@@ -60,17 +60,37 @@ QStringList history(const QString &root, const QString &path)
     return paths;
 }
 
-QString prune(const QString &root, qint64 budget, QDateTime now)
+static bool privateFolder(const QString &folder)
+{
+#ifdef Q_OS_UNIX
+    if (QFileInfo(folder).permissions() & (QFile::ReadGroup | QFile::WriteGroup | QFile::ExeGroup |
+                                          QFile::ReadOther | QFile::WriteOther | QFile::ExeOther))
+        return false;
+#endif
+    return Library::directory(folder) && QFileInfo(folder).isReadable();
+}
+
+QStringList cutPages(const QString &root)
+{
+    // These single pages are private. Only whole .folio versions enter scheduled backups.
+    static const QRegularExpression version(R"(\A[0-9]{13}-.+\.cut\z)");
+    const auto folder = root + "/Cuts";
+    return Library::directory(root) && privateFolder(folder) ? matching(folder, version) : QStringList{};
+}
+
+static QString pruneVersions(const QStringList &versions, qint64 budget, QDateTime now)
 {
     QSet<QString> days;
-    const auto versions = history(root, {});
+    QStringList expired;
     for (const auto &version : versions) {
         const auto time = timestamp(version);
         const auto key = QFileInfo(version).fileName().mid(14) + time.date().toString(Qt::ISODate);
         const auto size = QFileInfo(version).size();
+        // A recent Cut may still be the only copy after autosave and a crash.
+        if (size > budget && version.endsWith(".cut") && time >= now.addDays(-7))
+            return "Increase the local history space limit to protect recent cuts.";
         if (time < now.addDays(-30) || (time < now.addDays(-7) && days.contains(key)) || size > budget) {
-            if (!QFile::remove(version))
-                return "Cannot remove expired version " + version;
+            expired.append(version);
             if (size > budget)
                 budget = 0;
         } else {
@@ -78,7 +98,48 @@ QString prune(const QString &root, qint64 budget, QDateTime now)
             budget -= size;
         }
     }
+    for (const auto &version : std::as_const(expired))
+        if (!QFile::remove(version))
+            return "Cannot remove expired version " + version;
     return {};
+}
+
+QString prune(const QString &root, qint64 budget, QDateTime now)
+{
+    auto versions = history(root, {});
+    const auto cuts = cutPages(root);
+    if (!cuts.isEmpty()) {
+        versions.append(cuts);
+        std::ranges::sort(versions, std::greater{}, timestamp);
+    }
+    return pruneVersions(versions, budget, now);
+}
+
+QString checkpointCut(const QString &root, const QString &title, const Page &page, qint64 budget, QDateTime now)
+{
+    const auto folder = root + "/Cuts";
+    if (!QDir().mkpath(root) || !Library::directory(root) || !QFileInfo(root).isReadable() ||
+        !QDir().mkpath(folder, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner) || !privateFolder(folder))
+        return "Cannot create recovery storage at " + folder;
+    QLockFile lock(root + "/history.lock");
+    if (!lock.tryLock())
+        return "Local history is in use. Try again.";
+    const auto dest = folder + '/' + QString::number(now.toMSecsSinceEpoch()) + '-' + Files::safeName(title) + ".cut";
+    Document::File copy;
+    QString error;
+    if (!Document::create(copy, dest, page, error))
+        return error;
+    Page check;
+    if (Document::load(copy, 0, check, error)) {
+        // A cut must not evict a whole document version to make room for one page.
+        for (const auto &version : history(root, {}))
+            budget -= QFileInfo(version).size();
+        error = pruneVersions(cutPages(root), budget, now);
+        if (error.isEmpty() && Document::checkVersion(copy, error))
+            return {};
+    }
+    QFile::remove(dest);
+    return error.isEmpty() ? "Cannot verify the recovery page." : error;
 }
 
 QString checkpoint(const QString &root, const QString &path, qint64 budget, QDateTime now)
@@ -101,7 +162,10 @@ QString checkpoint(const QString &root, const QString &path, qint64 budget, QDat
     const auto dest = root + '/' + QString::number(now.toMSecsSinceEpoch()) + '-' + hash(file.identity + file.id.toUtf8()) + ".folio";
     if (!Document::copy(file, dest, error))
         return error;
-    return prune(root, budget, now);
+    error = prune(root, budget, now);
+    if (!error.isEmpty())
+        QFile::remove(dest);
+    return error;
 }
 
 static QString store(const QString &destination)

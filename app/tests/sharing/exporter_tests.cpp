@@ -39,6 +39,10 @@ private slots:
             ApplicationWindow {
                 width: 750
                 height: 480
+                minimumWidth: 750
+                maximumWidth: 750
+                minimumHeight: 480
+                maximumHeight: 480
                 visible: true
                 WritingSheet { id: sheet }
                 ExportDialog { id: dialog; ink: sheet; objectName: "dialog" }
@@ -49,6 +53,7 @@ private slots:
         QScopedPointer<QObject> object(scene.create());
         auto *window = qobject_cast<QQuickWindow *>(object.data());
         QVERIFY(window && QTest::qWaitForWindowActive(window));
+        QTRY_COMPARE(window->size(), QSize(750, 480));
         auto *dialog = window->findChild<QObject *>("dialog");
         auto *panel = window->findChild<QObject *>("exportDialog");
         auto *ink = window->findChild<WritingSheet *>();

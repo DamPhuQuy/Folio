@@ -2,6 +2,7 @@
 #include "ink/path.h"
 
 #include <QLineF>
+#include <QPainter>
 #include <cmath>
 #include <numbers>
 #include <QtTest>
@@ -30,6 +31,38 @@ private slots:
         QVERIFY(!Ink::walkPiece(stroke.samples, 1, direction, strip));
         QCOMPARE(strips, 4);
         QCOMPARE(normals, 5);
+    }
+
+    void joinedOutlinePreservesCapsCornersAndOverlaps()
+    {
+        const QList<Sample> samples{{{10, 10}, 1}, {{40, 60}, 3}, {{80, 47}, 2}, {{36, 48}, 5},
+                                    {{20, 75}, 1}, {{11, 10}, 3}, {{10, 10}, 4}, {{32, 65}, 2}};
+        const auto render = [](const QPainterPath &path) {
+            QImage image(360, 360, QImage::Format_ARGB32_Premultiplied);
+            image.fill(Qt::transparent);
+            QPainter painter(&image);
+            painter.setRenderHint(QPainter::Antialiasing);
+            painter.scale(4, 4);
+            painter.fillPath(path, QColor(233, 130, 42, 120));
+            return image;
+        };
+        for (int from : {0, 2}) {
+            const int to = int(samples.size()) - from;
+            QPainterPath strips;
+            strips.setFillRule(Qt::WindingFill);
+            for (int i = from; i < to; ++i) {
+                const auto cap = Ink::walkPiece(samples, i, Ink::normal, [&](Sample a, QPointF u, Sample b, QPointF v) {
+                    const auto da = u * a.radius, db = v * b.radius;
+                    strips.addPolygon({a.point - da, b.point - db, b.point + db, a.point + da});
+                    strips.closeSubpath();
+                });
+                if (cap)
+                    strips.addEllipse(samples[i].point, samples[i].radius, samples[i].radius);
+            }
+            const auto joined = Ink::outline(samples, from, to);
+            QVERIFY(joined.elementCount() < strips.elementCount());
+            QCOMPARE(render(joined), render(strips));
+        }
     }
 
     void stationaryPressureKeepsRawDataWithoutRedrawingFixedWidthInk()

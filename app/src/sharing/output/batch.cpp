@@ -1,5 +1,6 @@
 #include "sharing/output/batch.h"
 #include "document/names.h"
+#include "page/objects/objects.h"
 #include "page/paper/paper.h"
 
 #include <QBuffer>
@@ -154,6 +155,8 @@ static bool sanitize(Page &page)
         } else if (stroke.isText()) {
             for (const auto key : {"txt", "size", "bold", "italic", "underline"})
                 entry[key] = stroke.object.value(key);
+            if (validTextFrame(stroke.object))
+                entry["frame"] = stroke.object["frame"];
             entry["color"] = stroke.color.name(QColor::HexArgb);
         } else if (!stroke.object.isEmpty()) {
             const auto kind = stroke.object["kind"].toString();

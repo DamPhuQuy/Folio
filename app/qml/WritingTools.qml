@@ -11,7 +11,6 @@ GridLayout {
     required property FolioAppearance appearance
     required property real viewport
     required property bool minimal
-    required property bool sidebarOpen
     required property bool shortcutsEnabled
     required property Menu documentMenu
     readonly property bool canUseKeys: ink.enabled && shortcutsEnabled
@@ -29,12 +28,6 @@ GridLayout {
     signal guideRequested(int kind)
     signal pictureRequested()
     signal pasteRequested()
-    signal failed(string reason)
-
-    function resizeSelection(factor) {
-        const issue = tools.ink.resizeSelection(factor)
-        if (issue) failed(issue)
-    }
 
     Shortcut {
         sequences: [StandardKey.Undo]
@@ -64,22 +57,6 @@ GridLayout {
     Shortcut { sequence: "L"; enabled: tools.canUseKeys; onActivated: tools.ink.tool = InkCanvas.Line }
     Shortcut { sequence: "R"; enabled: tools.canUseKeys; onActivated: tools.ink.tool = InkCanvas.Rectangle }
     Shortcut { sequence: "O"; enabled: tools.canUseKeys; onActivated: tools.ink.tool = InkCanvas.Ellipse }
-    Shortcut { sequences: [StandardKey.Paste]; enabled: tools.canUseKeys; onActivated: tools.pasteRequested() }
-    Shortcut {
-        sequences: ["Delete", "Backspace"]
-        enabled: tools.canUseKeys && tools.ink.hasSelection
-        onActivated: tools.ink.deleteSelection()
-    }
-    Shortcut {
-        sequence: "Escape"
-        enabled: tools.canUseKeys && !tools.sidebarOpen && (tools.ink.tool >= InkCanvas.Select || tools.ink.guide !== InkCanvas.NoGuide)
-        onActivated: {
-            if (tools.ink.guide !== InkCanvas.NoGuide) tools.ink.setGuide(InkCanvas.NoGuide, Qt.point(0, 0))
-            else if (tools.ink.hasSelection) tools.ink.clearSelection()
-            else tools.ink.tool = tools.ink.lastPen()
-        }
-    }
-
     component Tool: ActionButton {
         id: button
         property int toolIndex: -1
@@ -168,31 +145,6 @@ GridLayout {
                 visible: !tools.ink.hasSelection
                 checked: tools.ink.lassoMode
                 onClicked: tools.ink.lassoMode = true
-            }
-            ActionButton {
-                objectName: "shrinkSelection"
-                text: "Shrink selection"
-                path: "M5 12H19"
-                visible: tools.ink.hasSelection
-                onClicked: tools.resizeSelection(0.8)
-            }
-            ActionButton {
-                objectName: "enlargeSelection"
-                text: "Enlarge selection"
-                path: "M5 12H19 M12 5V19"
-                visible: tools.ink.hasSelection
-                onClicked: tools.resizeSelection(1.25)
-            }
-            ActionButton {
-                text: "Delete"
-                visible: tools.ink.hasSelection
-                palette.buttonText: tools.palette.brightText
-                onClicked: tools.ink.deleteSelection()
-            }
-            Label {
-                visible: tools.ink.hasSelection && tools.viewport >= 1850
-                color: tools.palette.dark
-                text: "Drag to move · Esc to clear"
             }
         }
         RowLayout {
@@ -348,6 +300,7 @@ GridLayout {
         }
         Tool {
             objectName: "insertButton"
+            enabled: !tools.ink.readOnly
             visible: !tools.small
             checked: tools.ink.tool >= InkCanvas.Line && tools.ink.tool <= InkCanvas.Text
             text: checked ? ["Line", "Arrow", "Rectangle", "Ellipse", "Text"][tools.ink.tool - InkCanvas.Line] : "Insert"
@@ -364,7 +317,7 @@ GridLayout {
                 width: 220
                 FolioMenu.Entry { text: "Text   (T)"; onTriggered: tools.ink.tool = InkCanvas.Text }
                 FolioMenu.Entry { text: "Picture…"; onTriggered: tools.pictureRequested() }
-                FolioMenu.Entry { text: "Paste picture"; onTriggered: tools.pasteRequested() }
+                FolioMenu.Entry { objectName: "insertPaste"; text: "Paste"; enabled: !tools.ink.readOnly && !tools.ink.writing; onTriggered: tools.pasteRequested() }
                 MenuSeparator {}
                 FolioMenu.Entry { text: "Line   (L)"; onTriggered: tools.ink.tool = InkCanvas.Line }
                 FolioMenu.Entry { text: "Arrow"; onTriggered: tools.ink.tool = InkCanvas.Arrow }
@@ -430,6 +383,7 @@ GridLayout {
             FolioMenu.Entry {
                 visible: tools.show("Editing")
                 text: "Insert…"
+                enabled: !tools.ink.readOnly
                 onTriggered: insertMenu.popup(more, 0, more.height)
             }
             MenuSeparator { visible: tools.show("Editing") }

@@ -5,6 +5,8 @@
 #include "page/paper/paper.h"
 
 #include <QBuffer>
+#include <QPainter>
+#include <QRandomGenerator>
 #include <QTemporaryDir>
 #include <QtTest>
 #ifdef Q_OS_LINUX
@@ -184,8 +186,10 @@ private slots:
         bytes.insert(bytes.size() - 12, Png::chunk("sINK", "old content"));
         const auto photo = QString::fromLatin1("data:image/png;base64," + bytes.toBase64());
         QVERIFY(makeObject(page.strokes[1], {{"x", 10}, {"y", 10}, {"w", 210}, {"h", 160}, {"data", photo}}));
-        QVERIFY(makeObject(page.strokes[2], {{"txt", "Việt"}, {"x", 20}, {"y", 70}, {"size", 36}, {"color", "blue"},
-                                             {"unknown", "old content"}}));
+        QJsonObject words{{"txt", "Việt Nam\nHai dòng"}, {"x", 20}, {"y", 70}, {"size", 36},
+                          {"frameWidth", 105}, {"color", "blue"}, {"unknown", "old content"}};
+        QVERIFY(wrapText(words, 350).isEmpty());
+        QVERIFY(makeObject(page.strokes[2], words));
         page.strokes[3].append({20, 20}, 2);
         page.strokes[3].append({100, 20}, 2);
         Document::File source;
@@ -210,7 +214,9 @@ private slots:
         QVERIFY(Document::load(clean, 1, out, error));
         QCOMPARE(Output::flatten(out), Output::flatten(page));
         QVERIFY(out.metadata.isEmpty());
-        QCOMPARE(out.strokes[2].object["txt"].toString(), "Việt");
+        QCOMPARE(out.strokes[2].object["txt"], words["txt"]);
+        QCOMPARE(out.strokes[2].object["frame"], words["frame"]);
+        QCOMPARE(textForEditing(out.strokes[2].object)["txt"].toString(), "Việt Nam\nHai dòng");
         QCOMPARE(out.strokes[3].samples.size(), 2);
         const auto data = out.strokes[1].object["data"].toString().section(',', 1).toLatin1();
         QVERIFY(!QByteArray::fromBase64(data).contains("old content"));
@@ -219,6 +225,94 @@ private slots:
         QVERIFY(Document::load(source, 1, out, error));
         QCOMPARE(out.strokes.size(), 3);
         QVERIFY(out.metadata.contains("old content"));
+    }
+
+    void selectionHidesCoveredContent()
+    {
+        auto page = blankPage({{"size", "a8"}});
+        page.metadata = Png::chunk("sINK", "private");
+        auto source = QImage::fromData(solidPng(Qt::red));
+        source.setText("Comment", "private");
+        QPainter label(&source);
+        auto font = label.font();
+        font.setPixelSize(8);
+        label.setFont(font);
+        label.drawText(source.rect(), Qt::AlignCenter, "SECRET");
+        label.end();
+        QBuffer data;
+        QVERIFY(data.open(QIODevice::WriteOnly));
+        QVERIFY(source.save(&data, "PNG"));
+        const auto photo = QString::fromLatin1("data:image/png;base64," + data.data().toBase64());
+        QVERIFY(makeObject(page.strokes[24], {{"x", 20}, {"y", 10}, {"w", 60}, {"h", 40}, {"data", photo}}));
+        // Ink covers pictures even when the picture has a higher ID.
+        auto &cover = page.strokes[8];
+        cover.appendExact(QPointF(0, 30) * pageScale, 10 * pageScale);
+        cover.appendExact(QPointF(100, 30) * pageScale, 10 * pageScale);
+        const auto picture = Output::selection(page, {24});
+        QCOMPARE(picture.size(), source.size());
+        QCOMPARE(picture.pixelColor(20, 2), QColor(Qt::red));
+        QBuffer png;
+        QVERIFY(png.open(QIODevice::WriteOnly));
+        QVERIFY(picture.save(&png, "PNG"));
+        QVERIFY(!png.data().contains("private"));
+        QVERIFY(!png.data().contains("sINK"));
+        const auto decoded = Png::decode(png.data());
+        QCOMPARE(decoded.size(), picture.size());
+        for (int y = 11; y < 29; ++y)
+            for (int x = 0; x < decoded.width(); ++x)
+                QCOMPARE(decoded.pixel(x, y), QRgb(0));
+        const auto both = Output::selection(page, {8, 24});
+        QCOMPARE(both.pixelColor(40, 20), cover.color);
+        page.strokes[24].picture.fill(Qt::red);
+        QCOMPARE(Output::selection(page, {24}), picture);
+        QCOMPARE(Output::selection(page, {8, 24}), both);
+
+        auto &top = page.strokes[16];
+        top.color = QColor(0, 0, 255, 128);
+        top.appendExact(QPointF(40, 30) * pageScale, 4 * pageScale);
+        QCOMPARE(Output::selection(page, {16, 24}).pixelColor(20, 20), top.color);
+        page.strokes[32] = page.strokes[24];
+        page.strokes[32].picture.fill(top.color);
+        QCOMPARE(Output::selection(page, {24}).pixelColor(20, 2), QColor(255, 0, 0, 127));
+        page.reduction = 2;
+        QCOMPARE(Output::selection(page, {24}).size(), QSize(30, 20));
+        QVERIFY(Output::selection(page, {24, 99}).isNull());
+        QVERIFY(Output::selection(page, {}).isNull());
+    }
+
+    void clipboardBandsMatchTheSingleImage()
+    {
+        auto page = blankPage({{"size", "a7"}});
+        page.strokes[1].appendExact({20, 10}, 2);
+        page.strokes[1].appendExact({145, 180}, 4);
+        page.strokes[1].appendExact({165, 330}, 1);
+        page.strokes[1].color = QColor(200, 20, 40, 120);
+        auto &cover = page.strokes[2];
+        cover.appendExact({50, 80}, 15);
+        cover.appendExact({172, 240}, 15);
+        const auto expected = Output::selection(page, {1});
+        QVERIFY(expected.height() > 768);
+        QSet<int> ids{1};
+        for (int id = 3; id <= 140; ++id) {
+            page.strokes[id].appendExact({100, 150}, 2);
+            page.strokes[id].color = Qt::transparent;
+            ids.insert(id);
+        }
+        const auto bands = Output::selection(page, ids);
+        QCOMPARE(bands, expected);
+        const auto png = Png::clipboardImage(bands);
+        QVERIFY(!png.isEmpty());
+        const auto decoded = Png::decode(png);
+        QCOMPARE(decoded.convertToFormat(QImage::Format_RGBA8888), expected.convertToFormat(QImage::Format_RGBA8888));
+        QCOMPARE(decoded.dotsPerMeterX(), expected.dotsPerMeterX());
+        QCOMPARE(decoded.dotsPerMeterY(), expected.dotsPerMeterY());
+        // Several independent deflate blocks, including a partial last one with incompressible pixels.
+        QImage noise(1023, 841, QImage::Format_RGBA8888);
+        QRandomGenerator random(19);
+        random.fillRange(reinterpret_cast<quint32 *>(noise.bits()), noise.sizeInBytes() / 4);
+        const auto roundTrip = Png::decode(Png::clipboardImage(noise));
+        QCOMPARE(roundTrip.convertToFormat(noise.format()), noise);
+        QVERIFY(Png::clipboardImage({}).isEmpty());
     }
 
     void paperOptions()

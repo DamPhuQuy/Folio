@@ -1,8 +1,11 @@
 #include "sheet/writingsheet.h"
+#include "page/objects/objects.h"
 #include "page/paper/paper.h"
 #include "settings/settings.h"
 
+#include <QClipboard>
 #include <QFontMetrics>
+#include <QTabletEvent>
 #include <QLockFile>
 #ifdef QT_PDF_LIB
 #include <QPdfDocument>
@@ -13,6 +16,7 @@
 #include <QQmlApplicationEngine>
 #include <QQmlExpression>
 #include <QQuickWindow>
+#include <QTextBlock>
 #include <QWheelEvent>
 #include <QtTest>
 
@@ -469,6 +473,49 @@ private slots:
         QVERIFY(search->property("text").toString().isEmpty());
         QVERIFY(QMetaObject::invokeMethod(changed, "click"));
         openResult("toolbarOrder");
+    }
+
+    void buttonTrial()
+    {
+        QQmlApplicationEngine engine;
+        engine.loadFromModule("Folio", "Main");
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0));
+        QVERIFY(window && QTest::qWaitForWindowActive(window));
+        auto *ink = window->findChild<WritingSheet *>("ink");
+        auto *settings = window->findChild<Settings *>("settings");
+        QVERIFY(ink && settings);
+        const auto tools = ink->toolState();
+        QVERIFY(QMetaObject::invokeMethod(window, "openSettings"));
+        auto *dialog = window->findChild<QObject *>("settingsDialog");
+        QVERIFY(dialog && QMetaObject::invokeMethod(dialog, "showTrial"));
+        QVERIFY(dialog->setProperty("pen", "Pen buttons"));
+        auto *pad = window->findChild<Canvas *>("trialCanvas");
+        auto *status = window->findChild<QQuickItem *>("penButtonStatus");
+        auto *detect = window->findChild<QQuickItem *>("detectButtons");
+        QVERIFY(pad && status && detect);
+        QTRY_VERIFY(status->isVisible() && pad->height() > 70);
+        const auto center = [](QQuickItem *item) { return item->mapToScene(item->boundingRect().center()).toPoint(); };
+        QTest::mouseClick(window, Qt::LeftButton, {}, center(detect));
+        QVERIFY(status->property("text").toString().contains("over the pad"));
+        QTest::mouseClick(window, Qt::RightButton, {}, center(pad));
+        QVERIFY(!status->property("text").toString().contains("released"));
+        QVERIFY(settings->setValues({{"button1Action", "undo"}, {"button2Action", "redo"}}));
+        QTest::mouseClick(window, Qt::LeftButton, {}, center(pad));
+        QCOMPARE(pad->sheet().strokes.size(), 1);
+        QPointingDevice pen("Stylus", 42, QInputDevice::DeviceType::Stylus, QPointingDevice::PointerType::Pen,
+                            QInputDevice::Capability::Position | QInputDevice::Capability::Pressure, 1, 3);
+        for (const auto key : {Qt::RightButton, Qt::MiddleButton}) {
+            for (bool down : {true, false}) {
+                const auto at = center(pad);
+                QTabletEvent e(down ? QEvent::TabletPress : QEvent::TabletRelease, &pen, at, window->mapToGlobal(at),
+                               0, 0, 0, 0, 0, 0, Qt::NoModifier, key, down ? key : Qt::NoButton);
+                QCoreApplication::sendEvent(window, &e);
+                QVERIFY(status->property("text").toString().contains(down ? "pressed" : "released"));
+            }
+            QCOMPARE(pad->sheet().strokes.size(), key == Qt::RightButton ? 0 : 1);
+        }
+        QCOMPARE(ink->toolState(), tools);
+        QVERIFY(ink->sheet().strokes.isEmpty() && !ink->canUndo() && !ink->modified());
     }
 
     void settingsSectionsAndTrial()
@@ -940,7 +987,7 @@ private slots:
         const auto click = [&](const QString &name) {
             auto *item = window->findChild<QQuickItem *>(name);
             QVERIFY(item && item->isVisible());
-            // The selection buttons replace Box and Lasso on the next layout pass.
+            // Wait for the floating actions to follow the new selection.
             QSignalSpy frame(window, &QQuickWindow::frameSwapped);
             window->update();
             QVERIFY(frame.wait());
@@ -969,6 +1016,22 @@ private slots:
         QVERIFY(ink->hasSelection());
         const auto box = ink->selectionRect();
         const auto original = strokes;
+        if (QGuiApplication::platformName() == "offscreen") {
+            const auto cost = ink->historyBytes();
+            click("copySelection");
+            QCOMPARE(ink->copiedSelection().keys(), original.keys());
+            QCOMPARE(ink->historyBytes(), cost);
+            QTest::keyClick(window, Qt::Key_X, Qt::ControlModifier);
+            QVERIFY2(strokes.isEmpty(), qPrintable(ink->error()));
+            QVERIFY(!ink->hasSelection());
+            ink->undo();
+            QCOMPARE(strokes.keys(), original.keys());
+            ink->redo();
+            QVERIFY(strokes.isEmpty());
+            ink->undo();
+            drag({50, 50}, {275, 150});
+            QVERIFY(ink->hasSelection());
+        }
         click("enlargeSelection");
         QCOMPARE(ink->tool(), Canvas::Select);
         QVERIFY(ink->hasSelection());
@@ -991,6 +1054,270 @@ private slots:
         QVERIFY(!ink->flattened());
         QCOMPARE(strokes.size(), 4);
         QCOMPARE(strokes.first().maxRadius, original.first().maxRadius * 1.25);
+    }
+
+    void rotateControls()
+    {
+        QQmlApplicationEngine engine;
+        engine.loadFromModule("Folio", "Main");
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0));
+        QVERIFY(window && QTest::qWaitForWindowActive(window));
+        auto *ink = window->findChild<WritingSheet *>("ink");
+        auto *handle = window->findChild<QQuickItem *>("rotationHandle");
+        auto *bar = window->findChild<QQuickItem *>("selectionBar");
+        QVERIFY(ink && handle && bar);
+        const auto center = [&](const char *name) {
+            auto *item = window->findChild<QQuickItem *>(name);
+            return item->mapToScene(item->boundingRect().center()).toPoint();
+        };
+        QTest::keyClick(window, Qt::Key_R);
+        QCOMPARE(ink->tool(), Canvas::Rectangle);
+        const auto pivot = ink->mapToScene({270, 245}).toPoint();
+        QTest::mouseClick(window, Qt::LeftButton, {}, pivot);
+        QTest::keyClick(window, Qt::Key_S);
+        QTest::mousePress(window, Qt::LeftButton, {}, pivot - QPoint(90, 60));
+        QTest::mouseRelease(window, Qt::LeftButton, {}, pivot + QPoint(90, 60));
+        QTRY_VERIFY(handle->isVisible() && bar->isVisible());
+        QSignalSpy edits(ink, &Canvas::edited);
+        const auto box = ink->selectionRect();
+        QTest::keyClick(window, Qt::Key_R, Qt::ControlModifier);
+        QCOMPARE(ink->selectionRect().height(), box.width());
+        QTest::keyClick(window, Qt::Key_R, Qt::ControlModifier | Qt::ShiftModifier);
+        QCOMPARE(ink->selectionRect(), box);
+        QTest::mouseClick(window, Qt::LeftButton, {}, center("rotateRight"));
+        QTest::mouseClick(window, Qt::LeftButton, {}, center("rotateLeft"));
+        QCOMPARE(edits.size(), 4);
+        QCOMPARE(ink->selectionRect(), box);
+        QTest::mouseClick(window, Qt::LeftButton, {}, center("snapRotation"));
+        const auto to = pivot + QPoint(72, 29);
+        for (bool cancel : {true, false}) {
+            QTest::mousePress(window, Qt::LeftButton, {}, center("rotationHandle"));
+            QVERIFY(ink->rotating());
+            QTest::mouseMove(window, to);
+            QVERIFY(!bar->isVisible());
+            QCOMPARE(ink->selectionAngle(), -75.);
+            if (cancel)
+                QTest::keyClick(window, Qt::Key_Escape);
+            QTest::mouseRelease(window, Qt::LeftButton, {}, to);
+            QVERIFY(!ink->writing() && ink->hasSelection());
+            QCOMPARE(edits.size(), cancel ? 4 : 5);
+        }
+        ink->undo();
+        QCOMPARE(ink->sheet().strokes.first().bounds.size(), QSizeF(110, 68));
+    }
+
+    void pasteControls()
+    {
+        if (QGuiApplication::platformName() != "offscreen" && !qEnvironmentVariableIsSet("FOLIO_TEST_CLIPBOARD"))
+            QSKIP("Requires an isolated clipboard.");
+        QQmlApplicationEngine engine;
+        engine.loadFromModule("Folio", "Main");
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0));
+        QVERIFY(window && QTest::qWaitForWindowActive(window));
+        auto *ink = window->findChild<WritingSheet *>("ink");
+        auto *view = window->findChild<QQuickItem *>("pageView");
+        auto *bar = window->findChild<QQuickItem *>("selectionBar");
+        auto *paste = window->findChild<QQuickItem *>("pasteSelection");
+        auto *settings = window->findChild<Settings *>("settings");
+        QVERIFY(ink && view && bar && paste && settings);
+        const auto click = [&](QQuickItem *item) {
+            QVERIFY(item && item->isVisible() && item->isEnabled());
+            QTest::mouseClick(window, Qt::LeftButton, {}, item->mapToScene(item->boundingRect().center()).toPoint());
+        };
+        const auto source = ink->mapToScene({110, 120}).toPoint();
+        ink->setTool(Canvas::Pen);
+        QTest::mouseClick(window, Qt::LeftButton, {}, source);
+        ink->setTool(Canvas::Select);
+        QTest::mouseClick(window, Qt::LeftButton, {}, source);
+        QTRY_VERIFY(bar->isVisible());
+        QTest::keyClick(window, Qt::Key_C, Qt::ControlModifier);
+        QTRY_VERIFY(paste->isVisible());
+        const auto cost = ink->historyBytes();
+        click(paste);
+        QVERIFY(QMetaObject::invokeMethod(QGuiApplication::clipboard(), "dataChanged"));
+        QVERIFY(view->property("placing").toBool() && !bar->isVisible());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QVERIFY(!view->property("placing").toBool() && bar->isVisible());
+        QCOMPARE(ink->historyBytes(), cost);
+        QVERIFY(view->setProperty("zoom", 1.5));
+        QVERIFY(view->setProperty("contentX", 120));
+        QVERIFY(view->setProperty("contentY", 210));
+        const auto visible = ink->mapRectFromItem(view, view->boundingRect()).intersected(ink->boundingRect());
+        QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+        QCOMPARE(ink->sheet().strokes.size(), 2);
+        QCOMPARE(ink->selectionRect().center(), visible.center());
+        const auto point = ink->mapToScene(visible.center()).toPoint();
+        QTest::mousePress(window, Qt::LeftButton, {}, point);
+        QTest::mouseMove(window, point + QPoint(40, 30));
+        QVERIFY(!bar->isVisible() && ink->writing());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTest::mouseRelease(window, Qt::LeftButton, {}, point + QPoint(40, 30));
+        QVERIFY(!ink->writing());
+        QCOMPARE(ink->sheet().strokes.last().bounds.center(), visible.center());
+        ink->undo();
+        QCOMPARE(ink->sheet().strokes.size(), 1);
+        QVERIFY(ink->historyBytes() > cost);
+        QVERIFY(ink->newDocument());
+        QTRY_VERIFY(paste->isVisible());
+        click(window->findChild<QQuickItem *>("insertButton"));
+        auto *entry = window->findChild<QQuickItem *>("insertPaste");
+        QTRY_VERIFY(entry && entry->isVisible());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(ink->isEnabled());
+        QVERIFY(!view->property("placing").toBool());
+        click(window->findChild<QQuickItem *>("insertButton"));
+        QTRY_VERIFY(entry->isVisible());
+        click(entry);
+        QTRY_VERIFY(view->property("placing").toBool() && ink->isEnabled());
+        const auto tap = ink->mapToScene({205, 275}).toPoint();
+        QTest::mouseClick(window, Qt::LeftButton, {}, tap);
+        QCOMPARE(ink->sheet().strokes.size(), 1);
+        QCOMPARE(ink->selectionRect().center(), ink->mapFromScene(tap));
+        QVERIFY(ink->hasSelection() && !view->property("placing").toBool());
+        const auto moved = tap + QPoint(45, -20);
+        QTest::mousePress(window, Qt::LeftButton, {}, tap);
+        QTest::mouseMove(window, moved);
+        QTest::mouseRelease(window, Qt::LeftButton, {}, moved);
+        QCOMPARE(ink->selectionRect().center(), ink->mapFromScene(moved));
+        QTest::keyClick(window, Qt::Key_Backspace);
+        QVERIFY(ink->sheet().strokes.isEmpty());
+        QTest::keyClick(window, Qt::Key_F11);
+        QTRY_VERIFY(window->property("focusMode").toBool());
+        click(paste);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QVERIFY(window->property("focusMode").toBool() && !view->property("placing").toBool());
+        click(paste);
+        QPointingDevice pen("Stylus", 42, QInputDevice::DeviceType::Stylus, QPointingDevice::PointerType::Pen,
+                            QInputDevice::Capability::Position | QInputDevice::Capability::Pressure, 1, 1);
+        const auto penPoint = ink->mapToScene({125, 135});
+        for (auto type : {QEvent::TabletPress, QEvent::TabletRelease}) {
+            const bool down = type == QEvent::TabletPress;
+            QTabletEvent event(type, &pen, penPoint, window->mapToGlobal(penPoint), down ? 0.6 : 0.,
+                               0, 0, 0, 0, 0, Qt::NoModifier, Qt::LeftButton, down ? Qt::LeftButton : Qt::NoButton);
+            QCoreApplication::sendEvent(window, &event);
+        }
+        QCOMPARE(ink->sheet().strokes.size(), 1);
+        QCOMPARE(ink->selectionRect().center(), QPointF(125, 135));
+        QVERIFY(bar->isVisible() && !ink->writing());
+        QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+        QCOMPARE(ink->sheet().strokes.size(), 2);
+        QTest::keyClick(window, Qt::Key_Delete);
+        QCOMPARE(ink->sheet().strokes.size(), 1);
+        const auto checkCorners = [&] {
+            for (const auto &corner : {QPointF(4, 4), QPointF(ink->width() - 4, 4),
+                                       QPointF(4, view->height() - 4), QPointF(ink->width() - 4, view->height() - 4)}) {
+                QVERIFY(ink->pasteAt(corner).isEmpty());
+                QTRY_VERIFY(bar->isVisible());
+                const auto area = bar->mapRectToItem(view, bar->boundingRect());
+                QVERIFY(view->boundingRect().contains(area));
+                QVERIFY(!area.intersects(paste->mapRectToItem(view, paste->boundingRect())));
+                auto *handle = window->findChild<QQuickItem *>("rotationHandle");
+                QVERIFY(handle && handle->isVisible());
+                const auto target = handle->mapRectToItem(view, handle->boundingRect());
+                QVERIFY(view->boundingRect().contains(target));
+                QVERIFY(!target.intersects(area));
+                QVERIFY(!target.intersects(paste->mapRectToItem(view, paste->boundingRect())));
+            }
+        };
+        checkCorners();
+        QTest::keyClick(window, Qt::Key_F11);
+        QTRY_VERIFY(!window->property("focusMode").toBool());
+        checkCorners();
+        QVERIFY(settings->setValues({{"hiddenGroups", QStringList{"Writing"}}, {"layout", "Minimal"}}));
+        QTRY_VERIFY(!window->findChild<QQuickItem *>("pen")->isVisible());
+        checkCorners();
+        click(paste);
+        QGuiApplication::clipboard()->setText("new clipboard");
+        QTRY_VERIFY(!paste->isVisible() && !view->property("placing").toBool());
+    }
+
+    void pasteIntoVisibleNeighborAndReturnAfterFailure()
+    {
+        if (QGuiApplication::platformName() != "offscreen" && !qEnvironmentVariableIsSet("FOLIO_TEST_CLIPBOARD"))
+            QSKIP("Requires an isolated clipboard.");
+        QQmlApplicationEngine engine;
+        engine.loadFromModule("Folio", "Main");
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0));
+        QVERIFY(window && QTest::qWaitForWindowActive(window));
+        auto *ink = window->findChild<WritingSheet *>("ink");
+        auto *view = window->findChild<QQuickItem *>("pageView");
+        auto *paste = window->findChild<QQuickItem *>("pasteSelection");
+        auto *back = window->findChild<QQuickItem *>("returnToCut");
+        QVERIFY(ink && view && paste && back);
+        QVERIFY(ink->setPaper({{"size", "a8"}, {"orientation", "portrait"}}, {}).isEmpty());
+        QVERIFY(ink->addPage());
+        QVERIFY(ink->goTo(0));
+        const auto at = ink->mapToScene({100, 75}).toPoint();
+        ink->setTool(Canvas::Pen);
+        QTest::mouseClick(window, Qt::LeftButton, {}, at);
+        ink->setTool(Canvas::Select);
+        QTest::mouseClick(window, Qt::LeftButton, {}, at);
+        QTest::keyClick(window, Qt::Key_X, Qt::ControlModifier);
+        QVERIFY(ink->sheet().strokes.isEmpty() && ink->hasCutSource());
+        QTRY_VERIFY(paste->isVisible());
+        QTest::mouseClick(window, Qt::LeftButton, {}, paste->mapToScene(paste->boundingRect().center()).toPoint());
+        const auto next = view->mapToScene({view->width() / 2, ink->height() * ink->scale() + 80}).toPoint();
+        QTest::mouseClick(window, Qt::LeftButton, {}, next);
+        QCOMPARE(ink->pageIndex(), 1);
+        QCOMPARE(ink->sheet().strokes.size(), 1);
+        QCOMPARE(ink->selectionRect().center(), ink->mapFromScene(next));
+        QVERIFY(ink->putText(0, {10, 10}, {{"txt", "Newer"}, {"size", 20}}).isEmpty());
+        QVERIFY(ink->newDocument());
+        auto full = blankPage({{"size", "a8"}});
+        full.strokes[1'000'000'000].appendExact({10, 10}, 1);
+        ink->loadPage(full);
+        const auto cost = ink->historyBytes();
+        QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+        QTRY_VERIFY(back->isVisible());
+        QCOMPARE(ink->sheet().strokes.keys(), full.strokes.keys());
+        QTest::mouseClick(window, Qt::LeftButton, {}, back->mapToScene(back->boundingRect().center()).toPoint());
+        QTRY_COMPARE(ink->tabIndex(), 0);
+        QCOMPARE(ink->pageIndex(), 0);
+        QCOMPARE(ink->historyBytes(), cost);
+        QVERIFY(ink->goTo(1));
+        QCOMPARE(ink->sheet().strokes.last().object["txt"].toString(), "Newer");
+    }
+
+    void clipboardKeysStayInEditors()
+    {
+        if (QGuiApplication::platformName() != "offscreen" && qgetenv("FOLIO_TEST_CLIPBOARD") != "1")
+            QSKIP("Requires an isolated clipboard.");
+        QQmlApplicationEngine engine;
+        engine.loadFromModule("Folio", "Main");
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0));
+        QVERIFY(window && QTest::qWaitForWindowActive(window));
+        auto *ink = window->findChild<WritingSheet *>("ink");
+        auto *search = window->findChild<QQuickItem *>("explorerSearch");
+        auto *words = window->findChild<QQuickItem *>("textInput");
+        auto *size = window->findChild<QQuickItem *>("textSize");
+        QVERIFY(ink && words && size && search);
+        const auto check = [&](QQuickItem *input, const QString &text) {
+            input->forceActiveFocus();
+            QTRY_VERIFY(input->hasActiveFocus());
+            auto *clipboard = QGuiApplication::clipboard();
+            clipboard->setText(text);
+            QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+            QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+            QTRY_COMPARE(input->property("text").toString(), text);
+            QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+            QTest::keyClick(window, Qt::Key_C, Qt::ControlModifier);
+            QCOMPARE(clipboard->text(), text);
+            QTest::keyClick(window, Qt::Key_X, Qt::ControlModifier);
+            QCOMPARE(input->property("text").toString(), "");
+            QVERIFY(ink->sheet().strokes.empty() && !ink->canUndo());
+        };
+        QTest::keyClick(window, Qt::Key_R);
+        QCOMPARE(ink->tool(), Canvas::Rectangle);
+        QTest::keyClick(window, Qt::Key_T);
+        QTest::mouseClick(window, Qt::LeftButton, {}, ink->mapToScene({60, 50}).toPoint());
+        QTRY_VERIFY(words->hasActiveFocus());
+        check(words, "Tiếng Việt");
+        check(size->property("contentItem").value<QQuickItem *>(), "42");
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(ink->isEnabled());
+        QTest::keyClick(window, Qt::Key_K, Qt::ControlModifier);
+        QTRY_VERIFY(search->hasActiveFocus());
+        check(search, "tìm kiếm");
     }
 
     void zoomKeepsInkUnderPointer()
@@ -1100,7 +1427,7 @@ private slots:
         QVERIFY(view->contains(view->mapFromItem(arc, {arc->width() / 2, 4})));
     }
 
-    void textDialog()
+    void textOnPage()
     {
         QQmlApplicationEngine engine;
         engine.loadFromModule("Folio", "Main");
@@ -1148,13 +1475,154 @@ private slots:
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, point + QPoint(4, 4));
         QTRY_VERIFY(input->hasActiveFocus());
         QVERIFY(input->setProperty("text", "Ghi chú\n" + QString(200, 'W')));
-        auto *dialog = window->findChild<QObject *>("textBox");
-        QVERIFY(dialog && dialog->property("fitIssue").toString().startsWith("Line 2"));
+        auto *editor = window->findChild<QQuickItem *>("textBox");
+        QVERIFY(editor && editor->property("fitIssue").toString().isEmpty());
+        QVERIFY(apply->isEnabled());
+        const QString tall = QString("Chữ\n").repeated(200);
+        QVERIFY(input->setProperty("text", tall));
+        QVERIFY(editor->property("fitIssue").toString().contains("too tall"));
+        QVERIFY(!apply->isEnabled());
+        QCOMPARE(input->property("text").toString(), tall);
+        QVERIFY(input->setProperty("cursorPosition", tall.size()));
+        const auto caret = [&] {
+            return input->mapRectToItem(editor, input->property("cursorRectangle").toRectF());
+        };
+        QTRY_VERIFY(editor->boundingRect().contains(caret().center()));
+        QVERIFY(input->setProperty("cursorPosition", 0));
+        QTRY_VERIFY(editor->boundingRect().contains(caret().center()));
+        const auto tooLong = QString(20000, 'W');
+        QVERIFY(input->setProperty("text", tooLong));
+        QVERIFY(editor->property("fitIssue").toString().contains("20,000"));
+        QCOMPARE(input->property("text").toString(), tooLong);
         QVERIFY(!apply->isEnabled());
         QVERIFY(input->setProperty("text", "Ghi chú\nDòng 2"));
         QVERIFY(apply->isEnabled());
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(ink->isEnabled());
+        QCOMPARE(items.first().object["txt"].toString(), "Ghi chú");
+        auto *edge = window->findChild<QQuickItem *>("textWidthHandle");
+        auto *tools = window->findChild<QQuickItem *>("textTools");
+        auto *view = window->findChild<QQuickItem *>("pageView");
+        QVERIFY(edge && tools && view);
+        QVERIFY(view->setProperty("contentY", 0));
+        for (int corner = 0; corner < 4; ++corner) {
+            const auto page = ink->mapRectToItem(view, ink->boundingRect()).intersected(view->boundingRect());
+            const QPointF at(corner & 1 ? page.right() - 14 : page.left() + 14,
+                             corner & 2 ? page.bottom() - 14 : page.top() + 14);
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, view->mapToScene(at).toPoint());
+            QTRY_VERIFY(input->hasActiveFocus());
+            QVERIFY(input->setProperty("text", "Chữ"));
+            QVERIFY(input->setProperty("cursorPosition", 3));
+            QTRY_VERIFY(editor->boundingRect().contains(caret().center()));
+            const auto handle = edge->mapRectToItem(editor, edge->boundingRect());
+            const auto commands = tools->mapRectToItem(editor, tools->boundingRect());
+            QVERIFY(!commands.intersects(handle));
+            QVERIFY(!commands.contains(caret().center()) && !handle.contains(caret().center()));
+            QTest::keyClick(window, Qt::Key_Escape);
+            QTRY_VERIFY(ink->isEnabled());
+        }
+    }
+
+    void textFrameAndComposition()
+    {
+        QQmlApplicationEngine engine;
+        engine.loadFromModule("Folio", "Main");
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window && QTest::qWaitForWindowActive(window));
+        auto *ink = window->findChild<WritingSheet *>("ink");
+        const auto item = [window](const char *name) { return window->findChild<QQuickItem *>(name); };
+        auto *input = item("textInput");
+        auto *editor = item("textBox");
+        auto *handle = item("textWidthHandle");
+        auto *frame = item("textFrame");
+        QVERIFY(ink && input && editor && handle && frame);
+        const auto start = ink->mapToScene({70, 100}).toPoint();
+        QTest::keyClick(window, Qt::Key_T);
+        const auto drag = [window](QPoint from, QPoint to) {
+            QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, from);
+            QTest::mouseMove(window, to);
+            QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, to);
+        };
+        drag(start, start + QPoint(160, 20));
+        QTRY_VERIFY(input->hasActiveFocus());
+        QVERIFY(qAbs(frame->width() - 160) < 1);
+        QVERIFY(QLineF(input->mapToScene({}), start).length() < 1);
+        QTest::keyClick(window, Qt::Key_R);
+        QCOMPARE(input->property("text").toString(), "r");
+        QCOMPARE(ink->tool(), Canvas::Text);
+        QTest::keyClick(window, Qt::Key_Backspace);
+        QInputMethodEvent preedit("Tie", {});
+        QCoreApplication::sendEvent(input, &preedit);
+        QVERIFY(input->property("inputMethodComposing").toBool());
+        QVERIFY(!ink->canUndo());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QVERIFY(input->isVisible());
+        QInputMethodEvent commit;
+        commit.setCommitString("Tiếng Việt");
+        QCoreApplication::sendEvent(input, &commit);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QVERIFY(input->isVisible());
+        QCOMPARE(input->property("text").toString(), "Tiếng Việt");
+        QTest::keyClick(window, Qt::Key_Return);
+        commit.setCommitString("Dòng thứ hai có dấu và nhiều từ.");
+        QCoreApplication::sendEvent(input, &commit);
+        const QString text = "Tiếng Việt\nDòng thứ hai có dấu và nhiều từ.";
+        QCOMPARE(input->property("text").toString(), text);
+        QTest::keyClick(window, Qt::Key_Tab);
+        QTRY_VERIFY(handle->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_Backtab, Qt::ShiftModifier);
+        QTRY_VERIFY(input->hasActiveFocus());
+        QCOMPARE(input->property("text").toString(), text);
+        const auto center = [](QQuickItem *button) { return button->mapToScene(button->boundingRect().center()).toPoint(); };
+        for (auto name : {"textBold", "textItalic", "textUnderline"}) {
+            QVERIFY(item(name));
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, center(item(name)));
+            QVERIFY(item(name)->property("checked").toBool());
+        }
+        QVERIFY(item("textSize")->setProperty("value", 48));
+        QVERIFY(editor->setProperty("tint", QColor("#267167")));
+        const auto initialHeight = frame->height();
+        drag(center(handle), center(handle) - QPoint(75, 0));
+        QTRY_VERIFY(frame->height() > initialHeight);
+        QVERIFY(qAbs(frame->width() - 85) < 1);
+        auto *quickDocument = input->property("textDocument").value<QQuickTextDocument *>();
+        QVERIFY(quickDocument && quickDocument->textDocument());
+        auto *document = quickDocument->textDocument();
+        QStringList layout;
+        for (auto block = document->begin(); block.isValid(); block = block.next()) {
+            for (int i = 0; i < block.layout()->lineCount(); ++i) {
+                const auto line = block.layout()->lineAt(i);
+                layout << block.text().mid(line.textStart(), line.textLength());
+            }
+        }
+        QVERIFY(layout.size() > 2);
+        const auto oldScale = ink->scale();
+        QTest::keyClick(window, Qt::Key_Equal, Qt::ControlModifier);
+        QTRY_VERIFY(ink->scale() > oldScale);
+        QVERIFY(QLineF(ink->mapToScene(editor->property("at").toPointF()), input->mapToScene({})).length() < 1);
+        QTest::keyClick(window, Qt::Key_Return, Qt::ControlModifier);
+        QTRY_VERIFY(ink->isEnabled());
+        const auto &items = ink->sheet().strokes;
+        QCOMPARE(items.size(), 1);
+        const auto saved = items.first().object;
+        QCOMPARE(saved["txt"].toString(), layout.join('\n'));
+        QCOMPARE(textForEditing(saved)["txt"].toString(), text);
+        QCOMPARE(saved["size"].toInt(), 48);
+        QCOMPARE(saved["color"].toString(), "#267167");
+        for (auto key : {"bold", "italic", "underline"})
+            QVERIFY(saved[key].toBool());
+        ink->undo();
+        QVERIFY(items.isEmpty() && !ink->canUndo());
+        ink->redo();
+        QCOMPARE(items.first().object, saved);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          ink->mapToScene(items.first().bounds.center()).toPoint());
+        QTRY_VERIFY(input->hasActiveFocus());
+        QCOMPARE(input->property("text").toString(), text);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(ink->isEnabled());
+        QCOMPARE(items.first().object, saved);
     }
 
     void writingSurvivesAutosaveAndPageChanges()

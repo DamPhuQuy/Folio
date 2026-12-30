@@ -5,6 +5,7 @@
 
 #include <QQmlProperty>
 #include <QQuickWindow>
+#include <QSGImageNode>
 #include <QSGTexture>
 #include <QSGTransformNode>
 #include <algorithm>
@@ -35,6 +36,65 @@ bool compactPaper(QImage &image)
 }
 }
 
+// A drag can transform the cached ink without moving the paper underneath it.
+class Canvas::PaperLayer final : public QQuickItem {
+public:
+    int paperWidth = 0;
+
+    explicit PaperLayer(Canvas *canvas) : QQuickItem(canvas)
+    {
+        setFlag(ItemHasContents);
+        setZ(-2);
+    }
+
+    QSGNode *updatePaintNode(QSGNode *old, UpdatePaintNodeData *) override
+    {
+        delete old;
+        auto *canvas = static_cast<Canvas *>(parentItem());
+        if (canvas->current.background.isNull())
+            return nullptr;
+        auto image = canvas->current.background;
+        // Smooth scaling expands indexed paper to RGB. Compact it first when it fits a texture.
+        const bool preview = paperWidth < image.width();
+        const bool compact = (!preview || image.height() <= 4096) && compactPaper(image);
+        if (preview && !compact) {
+            const auto scaled = image.scaledToWidth(paperWidth, Qt::SmoothTransformation);
+            if (!scaled.isNull())
+                image = scaled;
+        }
+        if (canvas->adaptive && Adaptive::allowed(canvas->current))
+            image = Adaptive::paper(canvas->current, std::move(image));
+        auto *texture = window()->createTextureFromImage(image, QQuickWindow::TextureHasMipmaps);
+        const auto imageNode = [&] {
+            auto *node = window()->createImageNode();
+            node->setTexture(texture);
+            node->setFiltering(QSGTexture::Linear);
+            node->setMipmapFiltering(QSGTexture::Linear);
+            return node;
+        };
+        auto *paper = imageNode();
+        paper->setOwnsTexture(true);
+        if (compact) {
+            // Stretch only the uniform middle, preserving both margins at their original scale.
+            constexpr int side = 3 * edge / 4;
+            const auto margin = canvas->implicitWidth() * side / canvas->current.background.width();
+            paper->setSourceRect(0, 0, side, image.height());
+            paper->setRect(0, 0, margin, canvas->implicitHeight());
+            auto *middle = imageNode();
+            middle->setSourceRect(side, 0, image.width() - 2 * side, image.height());
+            middle->setRect(margin, 0, canvas->implicitWidth() - 2 * margin, canvas->implicitHeight());
+            paper->appendChildNode(middle);
+            auto *right = imageNode();
+            right->setSourceRect(image.width() - side, 0, side, image.height());
+            right->setRect(canvas->implicitWidth() - margin, 0, margin, canvas->implicitHeight());
+            paper->appendChildNode(right);
+        } else {
+            paper->setRect(0, 0, canvas->implicitWidth(), canvas->implicitHeight());
+        }
+        return paper;
+    }
+};
+
 class Canvas::InkTile final : public QQuickItem {
 public:
     static bool intersects(const Stroke &stroke, QRectF area)
@@ -47,6 +107,7 @@ public:
     {
         setFlag(ItemHasContents);
         setPosition(area.topLeft());
+        setTransformOrigin(TopLeft);
         setSize(area.size());
         QQmlProperty::write(this, "layer.samples", 4);
         QQmlProperty::write(this, "layer.textureSize", pixels);
@@ -60,6 +121,8 @@ public:
         if (canvas->baseLayer != layer)
             return old;
         // Keep stroke geometry in page coordinates, including strokes spanning several tiles.
+        if (!layer->tiled)
+            return canvas->syncPage(old, true, this);
         if (!old) {
             auto *offset = new QSGTransformNode;
             QMatrix4x4 matrix;
@@ -80,16 +143,55 @@ Canvas::BaseLayer::BaseLayer(Canvas *canvas) : QQuickItem(canvas)
 {
     setFlag(ItemHasContents);
     setZ(-1);
+    setTransformOrigin(TopLeft);
     QQmlProperty::write(this, "layer.samples", 4);
     cacheTimer.setSingleShot(true);
     connect(&cacheTimer, &QTimer::timeout, canvas, &Canvas::cacheInk);
 }
 
+void Canvas::BaseLayer::preview()
+{
+    auto *canvas = static_cast<Canvas *>(parentItem());
+    const auto &strokes = canvas->current.strokes;
+    if (!transformed && !tiled && lastInkId) {
+        if (canvas->selection.size() == strokes.size()) {
+            transformed = this;
+        } else if (groupStart) {
+            qsizetype matches = 0;
+            for (auto it = strokes.lowerBound(groupStart); it != strokes.cend() && it.key() <= lastInkId; ++it) {
+                if (it->layer() != 1)
+                    continue;
+                if (!canvas->selection.contains(it.key())) {
+                    matches = 0;
+                    break;
+                }
+                ++matches;
+            }
+            if (matches && matches == canvas->selection.size())
+                transformed = tiles.value({});
+        }
+    }
+    if (!transformed) {
+        refreshInk();
+        return;
+    }
+    transformed->setPosition(canvas->selectionTransform().map(QPointF{}));
+    transformed->setRotation(canvas->angle);
+}
+
 void Canvas::BaseLayer::updatePolish()
 {
     auto *canvas = static_cast<Canvas *>(parentItem());
-    if (!tiled || !window() || canvas->baseLayer != this)
+    if (!window() || canvas->baseLayer != this)
         return;
+    if (!tiled) {
+        if (auto *group = tiles.value({})) {
+            group->dirty.unite(dirty);
+            if (!dirty.isEmpty() || canvas->moving)
+                group->update();
+        }
+        return;
+    }
 
     constexpr int side = 1024;
     const auto density = canvas->pixelDensity() * canvas->scale();
@@ -100,6 +202,7 @@ void Canvas::BaseLayer::updatePolish()
     };
     const auto visible = pixels(view);
     const auto page = pixels(boundingRect());
+    const auto inverse = canvas->selectionTransform().inverted();
     auto previous = std::exchange(tiles, {});
     for (int y = visible.top() / side * side; y <= visible.bottom(); y += side) {
         for (int x = visible.left() / side * side; x <= visible.right(); x += side) {
@@ -109,12 +212,13 @@ void Canvas::BaseLayer::updatePolish()
             if (!tile || !dirty.isEmpty()) {
                 const QRectF area(x / density.width(), y / density.height(),
                                   rect.width() / density.width(), rect.height() / density.height());
+                const auto source = inverse.mapRect(area);
                 // An empty layer still allocates a multisampled render target.
                 const auto &strokes = canvas->current.strokes;
                 auto it = strokes.cbegin();
                 for (; it != strokes.cend() && it.key() <= lastInkId; ++it) {
                     const bool dragging = canvas->moving && canvas->selection.contains(it.key());
-                    if (InkTile::intersects(*it, dragging ? area.translated(-canvas->drag) : area))
+                    if (InkTile::intersects(*it, dragging ? source : area))
                         break;
                 }
                 if (it == strokes.cend() || it.key() > lastInkId) {
@@ -147,18 +251,24 @@ QSizeF Canvas::pixelDensity() const
 
 void Canvas::refreshLayer()
 {
+    if (baseLayer->transformed)
+        baseLayer->refreshInk();
     const auto density = pixelDensity() * scale();
     const QSize pixels(qCeil(width() * density.width()), qCeil(height() * density.height()));
     const int needed = qRound(implicitWidth() * std::max(density.width(), density.height()));
+    if (!paperLayer)
+        paperLayer = new PaperLayer(this);
     const int original = current.background.width();
     if (baseLayer->replaced) {
         // Round up for small resizes and only filter if it cuts the upload by at least half.
         const int preview = (needed + 255) / 256 * 256;
-        baseLayer->paperWidth = preview > 0 && preview * 3 <= original * 2 ? preview : original;
-    } else if (baseLayer->paperWidth < original && needed > baseLayer->paperWidth) {
+        paperLayer->paperWidth = preview > 0 && preview * 3 <= original * 2 ? preview : original;
+        paperLayer->setSize(size());
+        paperLayer->update();
+    } else if (paperLayer->paperWidth < original && needed > paperLayer->paperWidth) {
         // Promote once per page. Mipmaps cover subsequent zoom-outs.
-        baseLayer->paperWidth = original;
-        baseLayer->update();
+        paperLayer->paperWidth = original;
+        paperLayer->update();
     }
     const bool dense = baseLayer->lastInkId && !pixels.isEmpty();
     const bool cache = dense && pixels.width() <= 4096 &&
@@ -172,17 +282,21 @@ void Canvas::refreshLayer()
     }
     qDeleteAll(baseLayer->tiles);
     baseLayer->tiles.clear();
-    baseLayer->firstTileContact = tiled;
+    baseLayer->firstCachedContact = dense;
     if (tiled)
         baseLayer->polish();
     if (cache) {
         // Keep one texel per screen pixel instead of stretching ink to a fractional edge.
         baseLayer->setSize({pixels.width() / density.width(), pixels.height() / density.height()});
         QQmlProperty::write(baseLayer, "layer.textureSize", pixels);
+        if (baseLayer->groupStart)
+            baseLayer->tiles.insert({}, new InkTile(baseLayer, baseLayer->boundingRect(), pixels));
     } else {
         baseLayer->setSize(size());
     }
     QQmlProperty::write(baseLayer, "layer.enabled", cache);
+    if (cache && moving)
+        baseLayer->preview();
 }
 
 void Canvas::invalidate(int id)
@@ -262,78 +376,36 @@ QSGNode *Canvas::syncPage(QSGNode *old, bool behind, InkTile *tile)
         delete old;
         old = nullptr;
         reset = false;
+    } else if (behind && changed.size() >= cacheThreshold && changed.size() >= current.strokes.size()) {
+        delete old;
+        old = nullptr;
     }
+    const auto preview = selectionTransform();
+    const auto inverse = preview.inverted();
     const auto sourceRect = [&](int id) {
-        if (!tile)
+        if (!tile || !baseLayer->tiled)
             return boundingRect();
         // Crop filled shapes and translucent bitmaps with a gutter for linear filtering.
         QRectF area(tile->position(), tile->size());
         if (moving && selection.contains(id))
-            area.translate(-drag);
+            area = inverse.mapRect(area);
         return boundingRect().intersected(area.adjusted(-1, -1, 1, 1).toAlignedRect());
     };
     const auto belongs = [&](int id, const Stroke &stroke) {
-        if (!behind || !baseLayer->tiled)
-            return behind == baseLayer->containsStroke(id, stroke);
+        if (id == editingText)
+            return false;
+        if (!behind)
+            return !baseLayer->containsStroke(id, stroke);
+        if (!baseLayer->tiled) {
+            const bool grouped = baseLayer->groupStart && id >= baseLayer->groupStart && stroke.layer() == 1;
+            return baseLayer->containsStroke(id, stroke) && grouped == bool(tile);
+        }
         if (!tile)
             return stroke.isImage();
         return id <= baseLayer->lastInkId && InkTile::intersects(stroke, sourceRect(id));
     };
-    auto *root = static_cast<PageNode *>(old);
-    if (!root) {
-        root = new PageNode;
-        changed.clear();
-        for (auto it = current.strokes.cbegin(); it != current.strokes.cend(); ++it)
-            if (belongs(it.key(), *it))
-                changed.insert(it.key());
-    }
-
-    auto *&paper = root->paper;
+    auto *root = old ? static_cast<PageNode *>(old) : new PageNode;
     const bool adapt = adaptive && Adaptive::allowed(current);
-    if (behind && !tile && !current.background.isNull() && root->paperWidth < baseLayer->paperWidth) {
-        auto image = current.background;
-        // Smooth scaling expands indexed paper to RGB. Compact it first when it fits a texture.
-        const bool preview = baseLayer->paperWidth < image.width();
-        const bool compact = (!preview || image.height() <= 4096) && compactPaper(image);
-        if (preview && !compact) {
-            const auto scaled = image.scaledToWidth(baseLayer->paperWidth, Qt::SmoothTransformation);
-            if (!scaled.isNull())
-                image = scaled;
-        }
-        root->paperWidth = compact ? current.background.width() : image.width();
-        if (adapt)
-            image = Adaptive::paper(current, std::move(image));
-        auto *texture = window()->createTextureFromImage(image, QQuickWindow::TextureHasMipmaps);
-        const auto imageNode = [&] {
-            auto *node = window()->createImageNode();
-            node->setTexture(texture);
-            node->setFiltering(QSGTexture::Linear);
-            node->setMipmapFiltering(QSGTexture::Linear);
-            return node;
-        };
-        delete paper;
-        paper = imageNode();
-        paper->setOwnsTexture(true);
-        root->prependChildNode(paper);
-        if (compact) {
-            // Stretch only the uniform middle, preserving both margins at their original scale.
-            constexpr int side = 3 * edge / 4;
-            const auto margin = implicitWidth() * side / root->paperWidth;
-            paper->setSourceRect(0, 0, side, image.height());
-            paper->setRect(0, 0, margin, implicitHeight());
-            auto *middle = imageNode();
-            middle->setSourceRect(side, 0, image.width() - 2 * side, image.height());
-            middle->setRect(margin, 0, implicitWidth() - 2 * margin, implicitHeight());
-            paper->appendChildNode(middle);
-            auto *right = imageNode();
-            right->setSourceRect(image.width() - side, 0, side, image.height());
-            right->setRect(implicitWidth() - margin, 0, margin, implicitHeight());
-            paper->appendChildNode(right);
-        } else {
-            paper->setRect(0, 0, implicitWidth(), implicitHeight());
-        }
-    }
-
     root->setPageRect(boundingRect(), behind);
     if (!behind) {
         if (old)
@@ -341,26 +413,34 @@ QSGNode *Canvas::syncPage(QSGNode *old, bool behind, InkTile *tile)
                 root->remove(id);
         rebuild.clear();
     }
-    for (int id : std::as_const(changed)) {
-        auto stroke = current.strokes.constFind(id);
-        if (stroke == current.strokes.cend() || !belongs(id, *stroke)) {
-            root->remove(id);
-            continue;
-        }
-        if (behind && old)
-            root->remove(id);
+    const auto sync = [&](int id, const Stroke &stroke) {
         const bool live = !behind && id == nextId && writing() && !erasing && !(stencil && stencil->dragging())
                           && (selected == Pen || selected == Calligraphy || selected == Highlighter);
-        auto *node = root->stroke(stroke->layer(), id, live && selected != Highlighter);
+        auto *node = root->stroke(stroke.layer(), id, live && selected != Highlighter);
         if (adapt)
-            node->sync(Adaptive::ink(*stroke), window(), sourceRect(id), live);
+            node->sync(Adaptive::ink(stroke), window(), sourceRect(id), live);
         else
-            node->sync(*stroke, window(), sourceRect(id), live);
+            node->sync(stroke, window(), sourceRect(id), live);
+    };
+    if (!old) {
+        for (const auto &[id, stroke] : std::as_const(current.strokes).asKeyValueRange())
+            if (belongs(id, stroke))
+                sync(id, stroke);
+    } else {
+        for (int id : std::as_const(changed)) {
+            const auto it = current.strokes.constFind(id);
+            if (it == current.strokes.cend() || !belongs(id, *it)) {
+                root->remove(id);
+                continue;
+            }
+            if (behind)
+                root->remove(id);
+            sync(id, *it);
+        }
     }
     changed.clear();
-    if (moving) {
-        QMatrix4x4 matrix;
-        matrix.translate(drag.x(), drag.y());
+    if (moving && !(behind && baseLayer->transformed) && !root->nodes.isEmpty()) {
+        const QMatrix4x4 matrix(preview);
         for (int id : std::as_const(selection)) {
             const auto stroke = current.strokes.constFind(id);
             if (stroke == current.strokes.cend())

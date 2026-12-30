@@ -65,9 +65,9 @@ class Presentation {
         size_t submitted = trial.first, seen = trial.first;
         int presented = 0, discarded = 0;
         double gap = 0, press = 0;
-        for (const auto &frame : frames) {
-            if (frame.end <= trial.first || frame.end > trial.end)
-                continue;
+        auto it = std::ranges::upper_bound(frames, trial.first, {}, &Frame::end);
+        for (; it != frames.end() && it->end <= trial.end; ++it) {
+            const auto &frame = *it;
             // Only the first submission for each group of new contacts counts as a Qt update.
             if (frame.end > submitted) {
                 presented += frame.shown != Time{};
@@ -87,6 +87,12 @@ class Presentation {
             }
         }
         const auto n = latency.size();
+        if (QCoreApplication::arguments().contains("--samples")) {
+            QByteArray samples;
+            for (const auto ms : latency)
+                samples += ' ' + QByteArray::number(qRound64(ms * 1000));
+            qInfo("presented_us %s scheduled_to_present%s", trial.name.constData(), samples.constData());
+        }
         std::ranges::sort(latency);
         if (!n || seen != trial.end || presented + discarded != trial.submissions || latency.front() < 0) {
             qCritical("presentation %s submissions=%d presented=%d discarded=%d missing=%zu INCOMPLETE",
@@ -94,8 +100,10 @@ class Presentation {
             return false;
         }
         qInfo("presentation %s samples=%zu presented=%d discarded=%d missing=0 "
-              "p99_present=%.3f max_press_present=%.3f max_gap_present=%.3f",
-              trial.name.constData(), n, presented, discarded, latency[n - n / 100 - 1], press, gap);
+              "p99_present=%.3f max_press_present=%.3f max_gap_present=%.3f "
+              "median_present=%.3f p95_present=%.3f max_present=%.3f",
+              trial.name.constData(), n, presented, discarded, latency[n - n / 100 - 1], press, gap,
+              (latency[(n - 1) / 2] + latency[n / 2]) / 2, latency[n - n / 20 - 1], latency.back());
         return true;
     }
 

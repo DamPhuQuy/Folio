@@ -11,6 +11,8 @@ Flickable {
     property real zoom: 0
 
     property bool blocked
+    property bool typing: false
+    property bool placing: false
     property bool continuous: true
     property bool scrolling: false
     readonly property bool stacked: continuous && ink.standalone && ink.pageCount > 1
@@ -19,15 +21,42 @@ Flickable {
     required property real headerHeight
     readonly property alias sheet: ink
     signal failed(string reason)
+    signal pasteFailed(string reason)
+    signal notice(string message)
+    onPlacingChanged: if (placing) {
+        cancelFlick()
+        notice("Tap the page to paste")
+    }
 
-    Shortcut { sequences: ["Ctrl+=", "Ctrl++"]; enabled: ink.enabled; onActivated: view.zoomBy(1.25) }
-    Shortcut { sequence: "Ctrl+-"; enabled: ink.enabled; onActivated: view.zoomBy(0.8) }
-    Shortcut { sequence: "Ctrl+0"; enabled: ink.enabled; onActivated: view.zoomBy(0) }
+    Shortcut { sequences: ["Ctrl+=", "Ctrl++"]; enabled: ink.enabled || view.typing; onActivated: view.zoomBy(1.25) }
+    Shortcut { sequence: "Ctrl+-"; enabled: ink.enabled || view.typing; onActivated: view.zoomBy(0.8) }
+    Shortcut { sequence: "Ctrl+0"; enabled: ink.enabled || view.typing; onActivated: view.zoomBy(0) }
 
+    function visibleCenter(): point {
+        const start = ink.mapFromItem(view, 0, 0)
+        const end = ink.mapFromItem(view, width, height)
+        return Qt.point((Math.max(0, start.x) + Math.min(ink.width, end.x)) / 2,
+                        (Math.max(0, start.y) + Math.min(ink.height, end.y)) / 2)
+    }
     function placePicture(file) {
-        const center = ink.mapFromItem(view, view.width / 2, Math.min(view.height, ink.height * ink.scale) / 2)
-        const issue = ink.insertPicture(file, center)
+        const issue = ink.insertPicture(file, visibleCenter())
         if (issue) failed(issue)
+    }
+    function paste(at: point) {
+        placing = false
+        const issue = ink.pasteAt(at)
+        if (issue) pasteFailed(issue)
+    }
+    function pasteInView() {
+        cancelFlick()
+        if (stacked && (ink.y + ink.height * ink.scale <= contentY || ink.y >= contentY + height))
+            focusAt(contentY + height / 2, true)
+        if (ink.y + ink.height * ink.scale <= contentY || ink.y >= contentY + height ||
+            ink.x + ink.width * ink.scale <= contentX || ink.x >= contentX + width) {
+            pasteFailed(ink.error || "Scroll to the page to paste.")
+            return
+        }
+        paste(visibleCenter())
     }
 
     function chooseGuide(kind: int) {
@@ -138,7 +167,7 @@ Flickable {
     ScrollBar.horizontal: ScrollBar { }
     WheelHandler {
         target: null
-        enabled: ink.enabled
+        enabled: ink.enabled || view.typing
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         acceptedModifiers: Qt.ControlModifier
         onWheel: event => {
@@ -159,6 +188,11 @@ Flickable {
         scale: view.zoom || Math.min(1, (view.width - 24) / implicitWidth)
         transformOrigin: Item.TopLeft
         enabled: !view.blocked && !busy
+        onPanRequested: delta => {
+            view.cancelFlick()
+            view.contentX = Math.max(0, Math.min(view.contentWidth - view.width, view.contentX - delta.x))
+            view.contentY = Math.max(0, Math.min(view.contentHeight - view.height, view.contentY - delta.y))
+        }
         onPageLoaded: if (!standalone) { view.contentY = 0; view.contentX = 0 }
         onDocumentChanged: if (!view.scrolling) view.reflow()
         onPageRequested: index => view.reveal(index)
@@ -169,6 +203,17 @@ Flickable {
             view.reflow()
             view.contentX = Math.max(0, Math.min(horizontal, view.contentWidth - view.width))
             view.contentY = Math.max(0, Math.min(vertical, view.contentHeight - view.height))
+        }
+        placingPaste: view.placing
+        // Wayland may announce our own selection again after the Paste button was pressed.
+        onClipboardChanged: if (!hasClipboardSelection) view.placing = false
+        onToolChanged: view.placing = false
+        onPasteScaled: factor => view.notice("Scaled to " + Number((factor * 100).toPrecision(3)) + "% to fit the page")
+        onPastePressed: point => {
+            view.focusAt(view.contentY + point.y, true)
+            const at = ink.mapFromItem(view, point)
+            if (ink.contains(at)) view.paste(at)
+            else if (ink.error) view.pasteFailed(ink.error)
         }
         onOutsidePress: point => {
             const local = view.mapFromItem(null, point)
@@ -196,9 +241,10 @@ Flickable {
             y: ink.selectionRect.y
             width: ink.selectionRect.width
             height: ink.selectionRect.height
+            rotation: ink.selectionAngle
             visible: width > 0 && height > 0
             color: Qt.alpha(view.palette.highlight, 0.09)
-            border.color: view.palette.highlight
+            border.color: ink.angleFits ? view.palette.highlight : view.palette.brightText
             border.width: Math.max(1, 1 / ink.scale)
         }
     }

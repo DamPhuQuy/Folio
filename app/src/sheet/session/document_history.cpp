@@ -51,6 +51,8 @@ void WritingSheet::redo()
 
 QString WritingSheet::record(const PageEdit &edit)
 {
+    if (readOnly())
+        return "This document is read-only.";
     if (!standalone()) {
         const auto issue = Canvas::record(edit);
         if (!issue.isEmpty())
@@ -98,13 +100,14 @@ void WritingSheet::reduceHistory()
 void WritingSheet::remember(Change change)
 {
     auto &tab = session();
+    change.serial = sequence + 1;
+    Q_ASSERT(change.cost > 0 && change.cost <= Change::limit);
+    tab.past.push_back(std::move(change));
+    ++sequence;
     for (const auto &redo : tab.future)
         historyCost -= redo.cost;
     tab.future.clear();
-    change.serial = ++sequence;
-    Q_ASSERT(change.cost > 0 && change.cost <= Change::limit);
-    historyCost += change.cost;
-    tab.past.push_back(std::move(change));
+    historyCost += tab.past.back().cost;
     reduceHistory();
 }
 

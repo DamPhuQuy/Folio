@@ -92,6 +92,27 @@ Item {
                 }
             }
 
+            Heading { text: "Pages before Cut" }
+            Note { text: "Local copies from all documents and drafts. Restore a page as a separate document." }
+            RowLayout {
+                FolioMenu.Choice {
+                    id: cut
+                    model: dialog.info.cuts || []
+                    textRole: "label"
+                    valueRole: "path"
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 100
+                    displayText: count ? currentText : "No pages available"
+                    enabled: count > 0
+                    Accessible.name: "Page before Cut"
+                }
+                ActionButton {
+                    text: "Restore a copy…"
+                    enabled: cut.count > 0
+                    onClicked: restore.choose(cut.currentValue, "")
+                }
+            }
+
             Heading { text: "Backups" }
             Note {
                 text: "Includes pinned folders, recent documents, favorites, drafts and local history." +

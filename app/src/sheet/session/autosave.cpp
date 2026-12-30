@@ -1,10 +1,26 @@
 #include "sheet/writingsheet.h"
 #include "sheet/pages/preview.h"
+#include "workspace/recovery/backup.h"
 
+#include <QCoreApplication>
 #include <QFileInfo>
 #include <QSettings>
+#include <QStandardPaths>
 #include <QtConcurrentRun>
 #include <utility>
+
+bool WritingSheet::checkpointBeforeCut()
+{
+    const auto data = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    if (data.isEmpty())
+        return fail("Cannot locate local recovery storage.");
+    QSettings settings("Folio", QCoreApplication::applicationName());
+    const auto options = settings.value("workspace/preferences").toMap();
+    const auto title = noteTitle().left(48) + " p" + QString::number(number + 1);
+    const auto reason = Backup::checkpointCut(data + "/History", title, sheet(),
+        qint64(options.value("historyMiB", 2048).toInt()) * 1024 * 1024, QDateTime::currentDateTimeUtc());
+    return reason.isEmpty() || fail("Cannot keep a recovery copy before cutting. " + reason);
+}
 
 void WritingSheet::setupAutosave()
 {

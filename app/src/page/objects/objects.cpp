@@ -2,9 +2,12 @@
 #include "page/objects/objects_p.h"
 
 #include <QBuffer>
+#include <QCryptographicHash>
 #include <QGuiApplication>
 #include <QImageReader>
+#include <QJsonArray>
 #include <QPainter>
+#include <QTextLayout>
 #include <cmath>
 #include <utility>
 
@@ -32,26 +35,33 @@ static QImage pictureImage(const QString &data, ObjectBudget &budget)
     return std::move(image).convertToFormat(QImage::Format_ARGB32_Premultiplied);
 }
 
+QFont textFont(const QJsonObject &style)
+{
+    QFont font(QStringList{"Segoe UI", "Noto Sans", "sans-serif"});
+    font.setPixelSize(qRound(style["size"].toDouble()));
+    font.setWeight(style["bold"].toBool() ? QFont::DemiBold : QFont::Normal);
+    font.setItalic(style["italic"].toBool());
+    font.setUnderline(style["underline"].toBool());
+    return font;
+}
+
 namespace {
 struct TextLayout {
-    QFont font{QStringList{"Segoe UI", "Noto Sans", "sans-serif"}};
+    QFont font;
     QStringList lines;
     qreal step, ascent;
     QRect rect;
     qsizetype wideLine = 0;
 
-    explicit TextLayout(const QJsonObject &entry, int maxWidth = 0)
+    explicit TextLayout(const QJsonObject &entry, int maxWidth = 0) : font(textFont(entry))
     {
         const auto size = entry["size"].toDouble();
-        font.setPixelSize(qRound(size));
-        font.setWeight(entry["bold"].toBool() ? QFont::DemiBold : QFont::Normal);
-        font.setItalic(entry["italic"].toBool());
-        font.setUnderline(entry["underline"].toBool());
         const QFontMetricsF metrics(font);
         lines = entry["txt"].toString().split('\n');
         step = size * 1.25;
         ascent = metrics.ascent();
-        QRectF bounds(0, 0, 1, lines.size() * step);
+        const auto width = entry["frame"].toObject()["width"].toDouble();
+        QRectF bounds(0, 0, std::max(1., width), lines.size() * step);
         for (qsizetype i = 0; i < lines.size(); ++i) {
             bounds |= metrics.boundingRect(lines.at(i)).translated(0, i * step + ascent);
             if (maxWidth && bounds.toAlignedRect().width() > maxWidth) {
@@ -91,6 +101,95 @@ static bool validText(const QJsonObject &entry)
     return true;
 }
 
+static QString signature(const QString &text)
+{
+    return QString::fromLatin1(QCryptographicHash::hash(text.toUtf8(), QCryptographicHash::Sha256).toHex());
+}
+
+bool validTextFrame(const QJsonObject &entry)
+{
+    const auto frame = entry["frame"].toObject();
+    const auto width = frame["width"].toDouble(-1);
+    const auto text = entry["txt"].toString();
+    if (frame.size() != 3 || width < 0 || width > 16384 || !frame["soft"].isArray() ||
+        text.size() > 20000 || frame["digest"].toString() != signature(text))
+        return false;
+    int previous = -1;
+    for (const auto index : frame["soft"].toArray()) {
+        const int pos = index.toInt(-1);
+        if (pos <= previous + 1 || pos >= text.size() - 1 || text.at(pos) != '\n' ||
+            text.at(pos - 1) == '\n' || text.at(pos + 1) == '\n')
+            return false;
+        previous = pos;
+    }
+    return true;
+}
+
+QJsonObject textForEditing(const QJsonObject &entry)
+{
+    auto style = entry;
+    const auto frame = style.take("frame").toObject();
+    if (validTextFrame(entry)) {
+        const auto rendered = entry["txt"].toString();
+        QString text;
+        int from = 0;
+        for (const auto index : frame["soft"].toArray()) {
+            text += QStringView(rendered).sliced(from, index.toInt() - from);
+            from = index.toInt() + 1;
+        }
+        text += QStringView(rendered).sliced(from);
+        style["txt"] = text;
+        style["frameWidth"] = frame["width"];
+    }
+    return style;
+}
+
+QString wrapText(QJsonObject &entry, int available)
+{
+    const auto width = entry.take("frameWidth").toDouble(-1);
+    if (!validText(entry) || width < 0 || width > 16384)
+        return "Enter up to 20,000 characters at a size from 1 to 1024.";
+    const auto limit = width > 0 ? width : std::min(available, 16384);
+    if (limit < 1 || limit > available)
+        return "The text frame is wider than the available space.";
+    QJsonArray soft;
+    QString rendered;
+    const auto font = textFont(entry);
+    QTextOption option;
+    option.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+    const auto paragraphs = entry["txt"].toString().split('\n');
+    for (qsizetype i = 0; i < paragraphs.size(); ++i) {
+        if (i)
+            rendered += '\n';
+        const auto &paragraph = paragraphs.at(i);
+        QTextLayout layout(paragraph, font);
+        layout.setTextOption(option);
+        layout.beginLayout();
+        for (;;) {
+            auto line = layout.createLine();
+            if (!line.isValid())
+                break;
+            line.setLineWidth(limit);
+            if (line.naturalTextWidth() > limit + 0.01)
+                return "The frame is too narrow for this text. Widen it or reduce the font size.";
+            if (line.textStart()) {
+                soft.append(rendered.size());
+                rendered += '\n';
+            }
+            rendered += QStringView(paragraph).sliced(line.textStart(), line.textLength());
+        }
+        layout.endLayout();
+    }
+    if (rendered.size() > 20000)
+        return "Text exceeds 20,000 characters including automatic line breaks. Widen the frame or shorten the text.";
+    // Old versions display and edit txt. Keep only break offsets, never a second copy of the words.
+    entry["txt"] = rendered;
+    entry.remove("frame");
+    if (width || !soft.isEmpty())
+        entry["frame"] = QJsonObject{{"width", width}, {"soft", soft}, {"digest", signature(rendered)}};
+    return {};
+}
+
 QString textFitError(const QJsonObject &entry, QSize paper)
 {
     if (!validText(entry))
@@ -100,6 +199,8 @@ QString textFitError(const QJsonObject &entry, QSize paper)
         return QString("Line %1 is too wide. Press Enter to split it or reduce the size.").arg(layout.wideLine);
     if (layout.rect.height() > paper.height())
         return "Text is too tall for this page. Use fewer lines or reduce the size.";
+    if (!ObjectBudget{}.take(layout.rect.size()))
+        return "This text frame is too large to store. Use fewer lines or a smaller frame.";
     return {};
 }
 
@@ -136,7 +237,9 @@ bool readObject(Stroke &stroke, const QJsonObject &entry, ObjectBudget &budget)
         box = QSizeF(w, h);
     } else {
         item.color = QColor(entry["color"].toString());
-        item.picture = textImage(entry, item.color, budget);
+        if (!validTextFrame(entry))
+            item.object.remove("frame");
+        item.picture = textImage(item.object, item.color, budget);
         box = item.picture.size();
     }
     if (item.picture.isNull())

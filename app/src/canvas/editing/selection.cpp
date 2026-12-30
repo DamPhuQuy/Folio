@@ -3,7 +3,102 @@
 #include "page/editing/selection.h"
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
+
+static QTransform turnAround(QPointF pivot, qreal degrees)
+{
+    QTransform turn;
+    turn.translate(pivot.x(), pivot.y());
+    turn.rotate(degrees);
+    turn.translate(-pivot.x(), -pivot.y());
+    return turn;
+}
+
+QTransform Canvas::selectionTransform() const
+{
+    return turnAround(box.center(), angle) * QTransform::fromTranslate(drag.x(), drag.y());
+}
+
+bool Canvas::canRotate() const
+{
+    return hasSelection() && std::ranges::all_of(selection, [this](int id) {
+        const auto it = current.strokes.constFind(id);
+        return it != current.strokes.cend() && it->layer() == 1;
+    });
+}
+
+bool Canvas::beginRotation()
+{
+    if (writing() || !editable() || !canRotate())
+        return false;
+    baseLayer->cacheTimer.stop();
+    moving = true;
+    setInput(Rotation);
+    return true;
+}
+
+void Canvas::previewRotation(qreal degrees, bool snap)
+{
+    if (!rotating() || !std::isfinite(degrees))
+        return;
+    degrees = std::remainder(degrees, 360.);
+    if (snap)
+        degrees = 15 * std::round(degrees / 15);
+    if (degrees == angle)
+        return;
+    angle = degrees;
+    drag = {};
+    const auto turn = turnAround(box.center(), angle);
+    fits = !angle || boundingRect().contains(turn.mapRect(box)) ||
+           turnSelection(current, selection, turn, size(), drag).isEmpty();
+    baseLayer->preview();
+    update();
+    emit selectionChanged();
+}
+
+QString Canvas::rotateSelection(qreal degrees)
+{
+    if (writing() && !rotating())
+        return "Finish the current operation before rotating.";
+    QString issue;
+    QMap<int, Stroke> turned;
+    if (!editable())
+        issue = "This document is read-only.";
+    else if (!std::isfinite(degrees))
+        issue = "Choose a valid angle.";
+    else if (const auto delta = std::remainder(degrees, 360.); !qFuzzyIsNull(delta)) {
+        QPointF shift;
+        issue = turnSelection(current, selection, turnAround(box.center(), delta), size(), shift, &turned);
+    }
+    if (turned.isEmpty()) {
+        cancelTransform();
+        return issue;
+    }
+    moving = false;
+    drag = {};
+    angle = 0;
+    fits = true;
+    issue = replaceSelection(std::move(turned));
+    if (rotating())
+        setInput(None);
+    return issue;
+}
+
+void Canvas::cancelTransform()
+{
+    if (!moving)
+        return;
+    moving = false;
+    drag = {};
+    angle = 0;
+    fits = true;
+    for (int id : std::as_const(selection))
+        invalidate(id);
+    update();
+    setInput(None);
+    emit selectionChanged();
+}
 
 QString Canvas::resizeSelection(qreal factor)
 {
@@ -11,10 +106,26 @@ QString Canvas::resizeSelection(qreal factor)
         return "This document is read-only.";
     if (!hasSelection() || writing())
         return {};
-    PageEdit edit;
-    const auto error = scaleSelection(current, selection, factor, edit.after);
-    if (!error.isEmpty() || edit.after.isEmpty())
+    QMap<int, Stroke> scaled;
+    const auto error = scaleSelection(current, selection, factor, scaled);
+    if (!error.isEmpty() || scaled.isEmpty())
         return error;
+    return replaceSelection(std::move(scaled));
+}
+
+QString Canvas::replaceSelection(QMap<int, Stroke> replacements)
+{
+    PageEdit edit;
+    edit.after = std::move(replacements);
+    if (std::ranges::any_of(std::as_const(edit.after), [](const Stroke &s) { return s.isText() || s.isImage(); })) {
+        if (const auto error = objectIssue(edit); !error.isEmpty()) {
+            for (int id : std::as_const(selection))
+                invalidate(id);
+            update();
+            emit selectionChanged();
+            return error;
+        }
+    }
     box = {};
     for (auto it = edit.after.cbegin(); it != edit.after.cend(); ++it) {
         edit.before.insert(it.key(), current.strokes.value(it.key()));
@@ -30,18 +141,13 @@ QString Canvas::resizeSelection(qreal factor)
 
 void Canvas::clearSelection()
 {
-    if (selected == Select && !erasing)
+    cancelTransform();
+    if (tool() == Select && !erasing)
         setInput(None);
-    if (moving) {
-        for (int id : std::as_const(selection))
-            invalidate(id);
-        update();
-    }
-    moving = false;
-    drag = {};
     selection.clear();
     lasso.clear();
     box = {};
+    applyButton();
     emit selectionChanged();
 }
 
@@ -51,7 +157,7 @@ void Canvas::dragSelection(QPointF point)
         drag = point - anchor;
         drag.setX(std::clamp(drag.x(), std::min(0., -box.left()), std::max(0., width() - box.right())));
         drag.setY(std::clamp(drag.y(), std::min(0., -box.top()), std::max(0., height() - box.bottom())));
-        baseLayer->refreshInk();
+        baseLayer->preview();
         update();
     } else if (!lasso.isEmpty()) {
         if ((point - lasso.constLast()).manhattanLength() * scale() < 2)
@@ -67,26 +173,20 @@ void Canvas::finishSelection(QPointF point)
 {
     dragSelection(point);
     if (moving) {
-        moving = false;
-        if (drag.isNull()) {
-            for (int id : std::as_const(selection))
-                invalidate(id);
-            update();
+        if (drag.isNull() || !editable()) {
+            cancelTransform();
         } else {
-            PageEdit edit;
-            for (int id : std::as_const(selection)) {
-                auto stroke = current.strokes.value(id);
-                edit.before.insert(id, stroke);
+            auto moved = selectedStrokes();
+            for (auto &stroke : moved) {
                 stroke.bounds.translate(drag);
                 for (auto &sample : stroke.samples)
                     sample.point += drag;
-                edit.after.insert(id, std::move(stroke));
             }
-            box.translate(drag);
+            moving = false;
             drag = {};
-            apply(edit, false);
-            commit(std::move(edit));
+            replaceSelection(std::move(moved));
         }
+        return;
     } else {
         // A loop can finish at the exact spot where the pen touched down.
         const auto extent = lasso.boundingRect();
@@ -133,16 +233,66 @@ void Canvas::finishSelection(QPointF point)
     emit selectionChanged();
 }
 
-void Canvas::deleteSelection()
+QMap<int, Stroke> Canvas::selectedStrokes() const
 {
-    if (!editable())
-        return;
-    if (!hasSelection() || writing())
-        return;
-    PageEdit edit;
-    for (int id : std::as_const(selection))
-        edit.before.insert(id, current.strokes.value(id));
+    QMap<int, Stroke> result;
+    for (int id : selection)
+        result.insert(id, current.strokes.value(id));
+    return result;
+}
+
+QString Canvas::insertSelection(const PageEdit &edit)
+{
+    // Allocate the whole group before changing the page or consuming Redo.
+    auto merged = current.strokes;
+    if (merged.isEmpty())
+        merged = edit.after;
+    else
+        merged.insert(edit.after);
+    QSet<int> ids;
+    ids.reserve(edit.after.size());
+    QRectF bounds;
+    for (auto it = edit.after.cbegin(); it != edit.after.cend(); ++it) {
+        ids.insert(it.key());
+        const auto r = it->maxRadius + 3;
+        bounds |= it->bounds.adjusted(-r, -r, r, r);
+    }
+    dirty.unite(ids);
+    baseLayer->dirty.unite(ids);
+    if (const auto error = record(edit); !error.isEmpty())
+        return error;
+    setTool(Select);
     clearSelection();
-    apply(edit, false);
-    commit(std::move(edit));
+    current.strokes.swap(merged);
+    nextId = edit.after.lastKey();
+    selection = std::move(ids);
+    box = bounds;
+    // Keep a large paste above existing ink so its texture can move independently.
+    if (!merged.isEmpty() && selection.size() >= cacheThreshold &&
+        std::ranges::all_of(edit.after, [](const Stroke &s) { return s.layer() == 1; })) {
+        baseLayer->groupStart = edit.after.firstKey();
+        baseLayer->lastInkId = nextId;
+        baseLayer->replaced = replaced = true;
+        refreshLayer();
+    }
+    baseLayer->refreshInk();
+    update();
+    scheduleCache();
+    emit selectionChanged();
+    emit editApplied(edit.before, edit.after);
+    emit historyChanged();
+    emit edited();
+    return {};
+}
+
+bool Canvas::deleteSelection()
+{
+    if (!editable() || !hasSelection() || writing())
+        return false;
+    PageEdit edit;
+    edit.before = selectedStrokes();
+    if (!record(edit).isEmpty())
+        return false;
+    applyHistoryEdit(edit, false);
+    return true;
 }

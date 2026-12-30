@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 4.3)
-project(Folio VERSION 0.3.1 LANGUAGES CXX)
+project(Folio VERSION 0.4.0 LANGUAGES CXX)
 
 # Qt's dependency probes run in separate CMake projects without our MSVC flag mapping.
 find_package(Qt6 6.12.1 REQUIRED COMPONENTS Quick QuickControls2 QuickDialogs2 Widgets Concurrent)
@@ -25,12 +25,12 @@ set(qml_files
     qml/FocusControls.qml qml/FolioAppearance.qml qml/SettingsOverlay.qml
     qml/settings/SettingsDialog.qml qml/settings/SettingsCatalog.qml qml/settings/SettingField.qml
     qml/settings/WritingTrial.qml qml/settings/ThemeTools.qml
-    qml/Main.qml qml/PageView.qml qml/WritingTools.qml qml/InkColorButton.qml
+    qml/Main.qml qml/PageView.qml qml/SelectionTools.qml qml/WritingTools.qml qml/InkColorButton.qml
     qml/LibraryBar.qml qml/PageControls.qml qml/OrganizeDialog.qml
     qml/Explorer.qml qml/BackupDialog.qml qml/ExportDialog.qml
     qml/DocumentBar.qml qml/PagesPanel.qml
     qml/ActionButton.qml qml/Glyph.qml qml/FolioDialog.qml qml/FolioMenu.qml
-    qml/PaperDialog.qml qml/TextDialog.qml)
+    qml/PaperDialog.qml qml/TextEditor.qml)
 foreach(file IN LISTS qml_files)
     get_filename_component(name "${file}" NAME)
     set_source_files_properties("${file}" PROPERTIES QT_RESOURCE_ALIAS "${name}")
@@ -89,7 +89,7 @@ if(BUILD_TESTING)
     find_package(Qt6 REQUIRED COMPONENTS Test)
     add_subdirectory(tests)
     qt_add_executable(ink-benchmark benchmarks/ink_benchmark.cpp)
-    target_link_libraries(ink-benchmark PRIVATE inkplugin ink folio_sharing)
+    target_link_libraries(ink-benchmark PRIVATE inkplugin ink folio_sharing Qt6::Concurrent)
     if(WIN32)
         target_link_libraries(ink-benchmark PRIVATE psapi)
     elseif(LINUX)

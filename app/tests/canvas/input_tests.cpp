@@ -13,6 +13,131 @@ private slots:
         Canvas::configureSurface();
     }
 
+    void penButtonsKeepTheCurrentStrokeAndIgnoreMouseClicks()
+    {
+        Surface s;
+        QSignalSpy buttons(&s.canvas, &Canvas::penButton);
+        const auto defaults = s.canvas.toolState();
+        s.tablet(QEvent::TabletPress, {60, 60}, 0.5);
+        s.button(Qt::RightButton, true, true);
+        QCOMPARE(s.canvas.tool(), Canvas::Calligraphy);
+        s.tablet(QEvent::TabletMove, {120, 60}, 0.6);
+        s.tablet(QEvent::TabletRelease, {120, 60}, 0);
+        QCOMPARE(s.canvas.tool(), Canvas::Eraser);
+        QCOMPARE(s.canvas.toolState(), defaults);
+        QVERIFY(!s.canvas.sheet().strokes.isEmpty());
+        s.tablet(QEvent::TabletPress, {70, 60}, 0.5);
+        s.button(Qt::RightButton, false, true);
+        QCOMPARE(s.canvas.tool(), Canvas::Eraser);
+        s.tablet(QEvent::TabletRelease, {70, 60}, 0);
+        QCOMPARE(s.canvas.tool(), Canvas::Calligraphy);
+        QVERIFY(s.canvas.sheet().strokes.isEmpty());
+        s.canvas.undo();
+        QCOMPARE(s.canvas.sheet().strokes.size(), 1);
+        QTest::mouseClick(&s.window, Qt::RightButton, {}, {70, 60});
+        QCOMPARE(buttons.size(), 2);
+        QCOMPARE(buttons.first().first().toInt(), 1);
+        QCOMPARE(s.canvas.toolState(), defaults);
+        s.canvas.setWritingOptions({{"button1Mode", "toggle"}, {"button2Action", "off"}});
+        for (auto tool : {Canvas::Eraser, Canvas::Calligraphy}) {
+            s.button(Qt::RightButton, true);
+            s.button(Qt::RightButton, false);
+            s.button(Qt::MiddleButton, true);
+            s.button(Qt::MiddleButton, false);
+            QCOMPARE(s.canvas.tool(), tool);
+        }
+    }
+
+    void temporaryLassoKeepsTheSelectionUntilAnOutsideTap()
+    {
+        Surface s;
+        s.canvas.setTool(Canvas::Highlighter);
+        s.stroke({60, 60}, {100, 60});
+        s.button(Qt::MiddleButton, true);
+        QCOMPARE(s.canvas.tool(), Canvas::Select);
+        s.tablet(QEvent::TabletPress, {40, 40}, 0.5);
+        for (const auto point : QPolygonF{{120, 40}, {120, 80}, {40, 80}, {40, 40}})
+            s.tablet(QEvent::TabletMove, point, 0.5);
+        QVERIFY(!s.canvas.lassoPoints().isEmpty());
+        s.tablet(QEvent::TabletRelease, {40, 40}, 0);
+        s.button(Qt::MiddleButton, false);
+        QCOMPARE(s.canvas.tool(), Canvas::Select);
+        QVERIFY(s.canvas.hasSelection());
+        QVERIFY(!s.canvas.property("lassoMode").toBool());
+        s.stroke({80, 60}, {100, 100});
+        QCOMPARE(s.canvas.selectionRect().center(), QPointF(100, 100));
+        QVERIFY(s.canvas.rotateSelection(90).isEmpty());
+        s.stroke({240, 30}, {240, 30});
+        QVERIFY(!s.canvas.hasSelection());
+        QCOMPARE(s.canvas.tool(), Canvas::Highlighter);
+        QCOMPARE(s.canvas.sheet().strokes.size(), 1);
+    }
+
+    void waylandCombinesTipAndButtonRelease()
+    {
+        Surface s;
+        QSignalSpy buttons(&s.canvas, &Canvas::penButton);
+        s.button(Qt::RightButton, true);
+        s.tablet(QEvent::TabletPress, {70, 70}, 0.5);
+        s.sides = {};
+        s.tablet(QEvent::TabletRelease, {70, 70}, 0);
+        QCOMPARE(buttons.size(), 2);
+        QCOMPARE(s.canvas.tool(), Canvas::Calligraphy);
+        s.stroke({70, 70}, {75, 80});
+        QCOMPARE(s.canvas.sheet().strokes.size(), 1);
+        s.sides = Qt::RightButton;
+        s.tablet(QEvent::TabletPress, {70, 70}, 0.5);
+        s.sides = {};
+        s.tablet(QEvent::TabletRelease, {70, 70}, 0);
+        QVERIFY(s.canvas.sheet().strokes.isEmpty());
+        QCOMPARE(s.canvas.tool(), Canvas::Calligraphy);
+    }
+
+    void buttonCommandsNeverRepeatOrEditHalfAStroke()
+    {
+        Surface s;
+        s.canvas.setWritingOptions({{"button1Action", "undo"}, {"button2Action", "redo"}});
+        s.stroke({60, 60}, {100, 60});
+        s.tablet(QEvent::TabletPress, {70, 80}, 0.6);
+        s.button(Qt::RightButton, true, true);
+        s.tablet(QEvent::TabletRelease, {70, 80}, 0);
+        s.button(Qt::RightButton, true);
+        s.button(Qt::RightButton, false);
+        QCOMPARE(s.canvas.sheet().strokes.size(), 2);
+        s.button(Qt::RightButton, true);
+        s.button(Qt::RightButton, true);
+        s.button(Qt::RightButton, false);
+        QCOMPARE(s.canvas.sheet().strokes.size(), 1);
+        s.button(Qt::MiddleButton, true);
+        s.button(Qt::MiddleButton, false);
+        QCOMPARE(s.canvas.sheet().strokes.size(), 2);
+        s.canvas.setTool(Canvas::Pen);
+        s.canvas.setInkColor(Qt::green);
+        s.canvas.setWidthMm(1.5);
+        s.canvas.setTool(Canvas::Highlighter);
+        s.canvas.setInkColor(Qt::yellow);
+        s.canvas.setWidthMm(6);
+        s.canvas.setWritingOptions({{"button1Action", "switch"}, {"button2Action", "pan"}});
+        for (auto tool : {Canvas::Pen, Canvas::Highlighter, Canvas::Pen}) {
+            s.button(Qt::RightButton, true);
+            s.button(Qt::RightButton, false);
+            QCOMPARE(s.canvas.tool(), tool);
+            QCOMPARE(s.canvas.inkColor(), QColor(tool == Canvas::Pen ? Qt::green : Qt::yellow));
+            QCOMPARE(s.canvas.widthMm(), tool == Canvas::Pen ? 1.5 : 6.);
+        }
+        QSignalSpy pan(&s.canvas, &Canvas::panRequested);
+        s.button(Qt::MiddleButton, true);
+        s.stroke({80, 60}, {90, 90});
+        QCOMPARE(pan.size(), 1);
+        QCOMPARE(pan.first().first().toPointF(), QPointF(10, 30));
+        QCOMPARE(s.canvas.sheet().strokes.size(), 2);
+        QEvent deactivate(QEvent::WindowDeactivate);
+        QCoreApplication::sendEvent(&s.window, &deactivate);
+        s.sides = {};
+        s.stroke({80, 60}, {90, 90});
+        QCOMPARE(s.canvas.sheet().strokes.size(), 3);
+    }
+
     void penCursorClearsOnContactAndReturnsOnLift()
     {
         Surface s;

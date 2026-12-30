@@ -57,12 +57,15 @@ void Canvas::itemChange(ItemChange change, const ItemChangeData &data)
     QQuickItem::itemChange(change, data);
     if (change == ItemSceneChange) {
         cancel();
+        resetButtons();
         if (host)
             host->removeEventFilter(this);
         host = data.window;
         if (host)
             host->installEventFilter(this);
     }
+    if ((change == ItemEnabledHasChanged || change == ItemVisibleHasChanged) && !data.boolValue)
+        resetButtons();
     if (change == ItemSceneChange || change == ItemDevicePixelRatioHasChanged) {
         emit pixelDensityChanged();
         rebuildCursors();
@@ -77,6 +80,7 @@ void Canvas::loadPage(Page page, bool storedIds, bool pressed)
     baseLayer->cacheTimer.stop();
     cancel();
     clearSelection();
+    resetButtons();
     if (stencil)
         setGuide(NoGuide, {});
     delete std::exchange(laser, nullptr);
@@ -117,8 +121,10 @@ void Canvas::loadPage(Page page, bool storedIds, bool pressed)
         }
     }
     current = std::move(page);
+    editingText = 0;
     nextId = current.strokes.isEmpty() ? 0 : current.strokes.lastKey();
     baseLayer->lastInkId = current.strokes.size() >= cacheThreshold ? nextId : 0;
+    baseLayer->groupStart = 0;
     baseLayer->dirty.clear();
     refreshPaper();
     dirty.clear();

@@ -45,8 +45,11 @@ ApplicationWindow {
     readonly property bool compact: available < 1000 || look.dense || look.scale < 1
     readonly property bool showPages: !focusMode
     // The shared tooltip lives in the overlay alongside menus and dialogs.
-    readonly property bool inputBlocked: documents.blocked || Overlay.overlay.visibleChildren.some(
+    readonly property bool inputBlocked: textBox.visible || documents.blocked || Overlay.overlay.visibleChildren.some(
         item => item !== view.ToolTip.toolTip.contentItem.parent)
+    readonly property bool writingKeys: !sidebar.editing && !sidebar.blockingInput
+                                        && !(activeFocusItem instanceof TextInput)
+                                        && !(activeFocusItem instanceof TextEdit)
     readonly property bool pagesOnLeft: look.options.pageSide === "Left"
     readonly property real pageMargin: showPages ? pages.width : 0
     property bool closingAfterSave: false
@@ -110,9 +113,18 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "Escape"
-        enabled: window.focusMode && !sidebar.shown && view.sheet.enabled
-                 && view.sheet.guide === InkCanvas.NoGuide && view.sheet.tool < InkCanvas.Select
-        onActivated: window.toggleFocus()
+        enabled: window.writingKeys && !sidebar.shown && view.sheet.enabled
+                 && (view.placing || view.sheet.guide !== InkCanvas.NoGuide
+                     || view.sheet.tool >= InkCanvas.Select || window.focusMode)
+        onActivated: {
+            const ink = view.sheet
+            if (view.placing) view.placing = false
+            else if (ink.tool === InkCanvas.Select && ink.writing && ink.hasSelection) ink.cancelTransform()
+            else if (ink.tool === InkCanvas.Select && (ink.hasSelection || ink.writing)) ink.clearSelection()
+            else if (ink.guide !== InkCanvas.NoGuide) ink.setGuide(InkCanvas.NoGuide, Qt.point(0, 0))
+            else if (ink.tool >= InkCanvas.Select) ink.tool = ink.lastPen()
+            else window.toggleFocus()
+        }
     }
 
     palette.window: look.panel
@@ -192,6 +204,7 @@ ApplicationWindow {
     }
 
     header: FocusScope {
+        enabled: !textBox.visible
         visible: !window.focusMode || handle.expanded
         onVisibleChanged: if (!visible && activeFocus) handle.forceActiveFocus(Qt.TabFocusReason)
         // Reuse the toolbar while only the ink changes.
@@ -252,8 +265,7 @@ ApplicationWindow {
             WritingTools {
                 Layout.leftMargin: Math.max(0, (window.available - 1180) / 2)
                 documentMenu: view.sheet.standalone && !documents.visible ? documents.actions : null
-                shortcutsEnabled: !sidebar.editing && !sidebar.blockingInput
-                sidebarOpen: sidebar.shown
+                shortcutsEnabled: window.writingKeys && !view.placing
                 appearance: look
                 viewport: window.available
                 minimal: window.minimal
@@ -266,8 +278,7 @@ ApplicationWindow {
                 ink: view.sheet
                 onGuideRequested: kind => view.chooseGuide(kind)
                 onPictureRequested: pictureFile.open()
-                onPasteRequested: view.placePicture("")
-                onFailed: reason => failure.show(reason)
+                onPasteRequested: view.placing = true
             }
             ActionButton {
                 objectName: "saveButton"
@@ -292,6 +303,7 @@ ApplicationWindow {
 
     Explorer {
         id: sidebar
+        enabled: !textBox.visible
         objectName: "explorer"
         inputBlocked: window.inputBlocked
         previewing: profile.previewing
@@ -317,6 +329,7 @@ ApplicationWindow {
 
     ListView {
         id: tabs
+        enabled: !textBox.visible
         objectName: "tabs"
         anchors.left: parent.left
         anchors.leftMargin: sidebar.inset
@@ -376,6 +389,7 @@ ApplicationWindow {
 
     Rectangle {
         id: warning
+        enabled: !textBox.visible
         anchors.left: parent.left
         anchors.leftMargin: sidebar.inset
         anchors.right: parent.right
@@ -430,8 +444,22 @@ ApplicationWindow {
         sheet.adaptivePaper: look.dark && look.options.adaptivePaper
         headerHeight: window.header.height
         sheet.inputExclusion: exportDialog.progressItem
+        sheet.selectionControls: selectionTools
+        onPasteFailed: reason => failure.show(reason, sheet.hasCutSource())
+        onNotice: message => settingsLayer.report(message)
         blocked: sidebar.blockingInput || window.inputBlocked
+        typing: textBox.visible
         onFailed: reason => failure.show(reason)
+    }
+
+    SelectionTools {
+        id: selectionTools
+        anchors.fill: view
+        pageView: view
+        appearance: look
+        shortcutsEnabled: window.writingKeys
+        onFailed: reason => failure.show(reason)
+        onNotice: reason => settingsLayer.report(reason)
     }
 
     PageControls {
@@ -455,6 +483,7 @@ ApplicationWindow {
     }
 
     FocusControls {
+        enabled: !textBox.visible
         id: handle
         visible: window.focusMode
         onVisibleChanged: if (!visible && activeFocus) view.sheet.forceActiveFocus()
@@ -500,9 +529,11 @@ ApplicationWindow {
         }
     }
 
-    TextDialog {
+    TextEditor {
         id: textBox
-        ink: view.sheet
+        anchors.fill: view
+        pageView: view
+        appearance: look
     }
 
     Files.FileDialog {
@@ -526,14 +557,33 @@ ApplicationWindow {
     FolioDialog {
         id: failure
         property string reason
-        function show(message) { reason = message; open() }
+        property bool afterCut
+        function show(message, cut = false) { reason = message; afterCut = cut; open() }
         width: 420
-        title: "Folio"
+        title: afterCut ? "Could not paste" : "Folio"
         standardButtons: Dialog.Ok
-        contentItem: Label {
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            text: failure.reason
+        contentItem: ColumnLayout {
+            Label {
+                Layout.fillWidth: true
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                text: failure.reason
+            }
+            Label {
+                visible: failure.afterCut
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: "To recover without undoing later edits, open Settings → Storage & Recovery → Pages before Cut."
+            }
+            ActionButton {
+                objectName: "returnToCut"
+                visible: failure.afterCut
+                text: "Return to source page"
+                onClicked: {
+                    failure.close()
+                    if (!view.sheet.returnToCut()) failure.show(view.sheet.error)
+                }
+            }
         }
     }
     FolioDialog {

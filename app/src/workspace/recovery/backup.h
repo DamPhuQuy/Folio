@@ -3,6 +3,8 @@
 #include <QDateTime>
 #include <QStringList>
 
+struct Page;
+
 namespace Backup {
 struct Policy {
     int daily = 7;
@@ -17,6 +19,8 @@ struct Sources {
 };
 
 QStringList history(const QString &root, const QString &path);
+QStringList cutPages(const QString &root);
+QString checkpointCut(const QString &root, const QString &title, const Page &page, qint64 budget, QDateTime now);
 QString checkpoint(const QString &root, const QString &path, qint64 budget, QDateTime now);
 QString prune(const QString &root, qint64 budget, QDateTime now);
 

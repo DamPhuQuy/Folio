@@ -199,6 +199,40 @@ private slots:
         QCOMPARE(read(root + "/draft.folio"), "pending");
     }
 
+    void privateCutPages()
+    {
+        QTemporaryDir tmp;
+        const auto root = tmp.filePath("History");
+        const auto page = sheet();
+        Document::File file;
+        QVERIFY(Document::create(file, tmp.filePath("Source.folio"), page, error));
+        const auto size = file.size;
+        QVERIFY(Backup::checkpoint(root, file.path, size, now).isEmpty());
+        const auto versions = Backup::history(root, {});
+        QCOMPARE(versions.size(), 1);
+        QVERIFY(!Backup::checkpointCut(root, "A p1", page, size, now).isEmpty());
+        QVERIFY(Backup::cutPages(root).isEmpty());
+        QCOMPARE(Backup::history(root, {}), versions);
+        QVERIFY(Backup::checkpointCut(root, "A p1", page, 2 * size, now).isEmpty());
+        const auto cuts = Backup::cutPages(root);
+        QCOMPARE(cuts.size(), 1);
+        QVERIFY(!Backup::checkpointCut(root, "B p1", page, 2 * size, now.addSecs(1)).isEmpty());
+        QCOMPARE(Backup::cutPages(root), cuts);
+        QCOMPARE(Backup::history(root, {}), versions);
+#ifdef Q_OS_UNIX
+        const auto folder = root + "/Cuts";
+        const auto owner = QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner;
+        QVERIFY(QFile::setPermissions(folder, owner | QFile::ReadGroup));
+        QVERIFY(!Backup::checkpointCut(root, "A p1", page, 3 * size, now.addSecs(2)).isEmpty());
+        QVERIFY(QFile::setPermissions(folder, owner));
+#endif
+        QVERIFY(Document::save(file, 0, page, error));
+        QVERIFY(Backup::checkpoint(root, file.path, size, now.addDays(8)).isEmpty());
+        QVERIFY(Backup::cutPages(root).isEmpty());
+        QCOMPARE(Backup::history(root, {}).size(), 1);
+        QVERIFY(!QFileInfo::exists(versions.first()));
+    }
+
     void incrementalBackup()
     {
         QTemporaryDir tmp;
@@ -212,6 +246,7 @@ private slots:
         QVERIFY(Document::create(second, root + "/second.folio", page, error));
         Backup::Sources sources{{root}, {}, tmp.filePath("History")};
         QVERIFY(Backup::checkpoint(sources.history, first.path, 1 << 25, now).isEmpty());
+        QVERIFY(Backup::checkpointCut(sources.history, "Private p1", page, 1 << 25, now).isEmpty());
         const Backup::Policy policy{1, 2, 2};
         for (int days : {-45, -20, -18, -7, 0}) {
             QVERIFY(Document::save(first, 0, page, error));
@@ -224,6 +259,7 @@ private slots:
         QCOMPARE(Backup::save(destination, sources, policy, now.addDays(1)), QString());
         QCOMPARE(Backup::snapshots(destination), points);
         for (const auto &point : points) {
+            QCOMPARE(Backup::contents(point).size(), 3); // Two documents and a whole-document version.
             const auto folder = Backup::restore(point, {}, tmp.path(), error);
             QVERIFY2(!folder.isEmpty(), qPrintable(error));
             QVERIFY(QFileInfo::exists(folder + "/Book/first.folio"));

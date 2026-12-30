@@ -46,6 +46,8 @@ Canvas::Tool Canvas::nextTool() const
 
 void Canvas::setTool(int tool)
 {
+    if (buttonTool != Normal && tool >= Calligraphy && tool <= Laser)
+        resetButtons();
     if (tool >= Calligraphy && tool <= Laser && tool != nextTool())
         changeToolField("defaultTool", tool);
 }
@@ -132,11 +134,17 @@ void Canvas::applyTools(const QVariantMap &values)
         delete std::exchange(laser, nullptr);
         selected = Tool(tool);
     }
-    if (selected == Calligraphy || selected == Pen || selected == Highlighter)
-        previousPen = selected;
-    else if (values.contains("lastPen")) {
+    if (values.contains("lastPen")) {
         const int saved = values.value("lastPen").toInt();
         previousPen = saved == Pen || saved == Highlighter ? Tool(saved) : Calligraphy;
+        const int other = values.value("otherPen", int(Pen)).toInt();
+        alternatePen = other == Pen || other == Highlighter ? Tool(other) : Calligraphy;
+        if (alternatePen == previousPen)
+            alternatePen = previousPen == Pen ? Calligraphy : Pen;
+    }
+    if ((selected == Calligraphy || selected == Pen || selected == Highlighter) && selected != previousPen) {
+        alternatePen = previousPen;
+        previousPen = selected;
     }
     for (const auto pen : {Calligraphy, Pen, Highlighter, Eraser}) {
         const auto key = toolKey(pen);

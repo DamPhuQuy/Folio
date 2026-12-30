@@ -119,6 +119,7 @@ void WritingSheet::rememberView()
     tab.number = number;
     tab.tools = toolState();
     tab.tools["lastPen"] = lastPen();
+    tab.tools["otherPen"] = otherPen();
     if (filePath().isEmpty()) {
         tab.blankPaper = sheet().paper;
         return;

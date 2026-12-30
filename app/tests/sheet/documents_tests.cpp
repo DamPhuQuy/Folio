@@ -1,12 +1,16 @@
 #include "sheet/writingsheet.h"
 #include "page/paper/paper.h"
 #include "sheet/pages/preview.h"
+#include "workspace/workspace.h"
+#include <QProcess>
 #include <QScopeGuard>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QPainter>
 #include <QQuickWindow>
 #include <QtTest>
+#include <cstdlib>
+#include <sqlite3.h>
 
 class DocumentsTests : public QObject {
     Q_OBJECT
@@ -314,6 +318,63 @@ private slots:
         QVERIFY(ink.discardDraft(rescue));
     }
 
+    void failedSaveKeepsOriginalAndRecoversLatestText_data()
+    {
+        QTest::addColumn<bool>("full");
+        QTest::newRow("full") << true;
+#ifdef Q_OS_LINUX
+        QTest::newRow("permission-revoked") << false;
+#endif
+    }
+
+    void failedSaveKeepsOriginalAndRecoversLatestText()
+    {
+        QFETCH(bool, full);
+        WritingSheet ink;
+        const auto original = path(full ? "full-volume" : "revoked");
+        QVERIFY(ink.saveAs(original));
+        const QString content(18000, 'w');
+        QVERIFY(ink.putText(0, {15, 15}, {{"txt", content}, {"frameWidth", 1250}, {"size", 4}}).isEmpty());
+        const auto rendered = ink.sheet().strokes.first().object["txt"].toString();
+        // Force SQLITE_FULL only on the original, leaving the recovery directory writable.
+        const auto noGrowth = +[](sqlite3 *db, char **, const sqlite3_api_routines *) {
+            if (QString::fromUtf8(sqlite3_db_filename(db, "main")).endsWith("full-volume.folio"))
+                return sqlite3_exec(db, "PRAGMA max_page_count=1", nullptr, nullptr, nullptr);
+            return SQLITE_OK;
+        };
+        const auto hook = reinterpret_cast<void (*)()>(noGrowth);
+        if (full) {
+            QCOMPARE(sqlite3_auto_extension(hook), SQLITE_OK);
+            const auto reset = qScopeGuard([&] { sqlite3_cancel_auto_extension(hook); });
+            QVERIFY(!ink.save());
+            QVERIFY2(ink.error().contains("full"), qPrintable(ink.error()));
+        } else {
+            const auto name = original.toLocalFile();
+            const auto permissions = QFile::permissions(name);
+            const auto reset = qScopeGuard([&] { QFile::setPermissions(name, permissions); });
+            QVERIFY(QFile::setPermissions(name, QFile::ReadOwner));
+            if (QFileInfo(name).isWritable())
+                QSKIP("This account can still write to read-only files.");
+            QVERIFY(!ink.save());
+        }
+        QVERIFY2(ink.modified() && !ink.recovery().isEmpty(), qPrintable(ink.error()));
+        QCOMPARE(ink.sheet().strokes.first().object["txt"].toString(), rendered);
+        Document::File file;
+        Page page;
+        QString reason;
+        QVERIFY(Document::open(file, original.toLocalFile(), reason));
+        QVERIFY(Document::load(file, 0, page, reason));
+        QVERIFY(page.strokes.isEmpty());
+        QVERIFY(Document::open(file, ink.recovery(), reason));
+        QVERIFY(Document::load(file, 0, page, reason));
+        QCOMPARE(page.strokes.size(), 1);
+        QCOMPARE(page.strokes.first().object["txt"].toString(), rendered);
+        QVERIFY2(ink.save(), qPrintable(ink.error()));
+        QVERIFY(!ink.modified());
+        QVERIFY(Document::load(ink.file(), 0, page, reason));
+        QCOMPARE(page.strokes.first().object["txt"].toString(), rendered);
+    }
+
     void savePageSeparatelyWhenOtherPagesAreUnavailable()
     {
         WritingSheet ink;
@@ -461,6 +522,117 @@ private slots:
         QString reason;
         QVERIFY(Document::load(ink.file(), 0, check, reason));
         QCOMPARE(check.strokes.size(), ink.sheet().strokes.size());
+    }
+
+    void cutRecovery_data()
+    {
+        QTest::addColumn<bool>("draft");
+        QTest::addColumn<QString>("stage");
+        for (bool draft : {false, true}) {
+            for (QString stage : {"during", "autosaved", "paste", "write"}) {
+                const auto name = (draft ? "draft-" : "saved-") + stage;
+                QTest::newRow(qPrintable(name)) << draft << stage;
+            }
+        }
+    }
+
+    void cutRecovery()
+    {
+        QFETCH(bool, draft);
+        QFETCH(QString, stage);
+        const bool during = stage == "during";
+        const auto profile = qEnvironmentVariable("FOLIO_TEST_CUT_PROFILE");
+        const auto previous = QCoreApplication::applicationName();
+        const auto reset = qScopeGuard([&] { QCoreApplication::setApplicationName(previous); });
+        QCoreApplication::setApplicationName(profile.isEmpty() ? QUuid::createUuid().toString(QUuid::Id128) : profile);
+        const auto root = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+        const auto source = root + "/Source.folio";
+        const auto target = root + "/Target.folio";
+        if (!profile.isEmpty()) {
+            QQuickWindow window;
+            WritingSheet ink(window.contentItem());
+            window.resize(440, 420);
+            window.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&window));
+            QVERIFY(text(ink, "Original").isEmpty());
+            QVERIFY(draft ? ink.save() : ink.saveAs(QUrl::fromLocalFile(source)));
+            QCOMPARE(ink.draft(), draft);
+            QTest::mouseClick(&window, Qt::LeftButton, {}, {150, 160});
+            ink.setTool(Canvas::Select);
+            QTest::mouseClick(&window, Qt::LeftButton, {}, {150, 160});
+            QVERIFY(ink.hasSelection() && ink.modified());
+            const auto cost = ink.historyBytes();
+            QFile block(root + "/History");
+            QVERIFY(block.open(QIODevice::WriteOnly | QIODevice::NewOnly));
+            QVERIFY(!ink.cutSelection());
+            QVERIFY(ink.error().contains("recovery"));
+            QCOMPARE(ink.historyBytes(), cost);
+            QCOMPARE(ink.sheet().strokes.size(), 2);
+            QVERIFY(block.remove());
+            if (during)
+                connect(&ink, &Canvas::editApplied, &ink, [] { std::_Exit(47); });
+            QVERIFY2(ink.cutSelection(), qPrintable(ink.error()));
+            QVERIFY(!during);
+            QVERIFY(text(ink, "Newer").isEmpty());
+            QTRY_VERIFY(!ink.modified());
+            if (stage == "autosaved")
+                std::_Exit(47);
+            QVERIFY(ink.newDocument());
+            QVERIFY(text(ink, "Destination").isEmpty());
+            QVERIFY(ink.saveAs(QUrl::fromLocalFile(target)));
+            if (stage == "paste")
+                connect(&ink, &Canvas::editApplied, &ink, [] { std::_Exit(47); });
+            QVERIFY(ink.pasteAt({250, 260}).isEmpty());
+            QCOMPARE(ink.sheet().strokes.size(), 2);
+            // Interrupt the real destination transaction after writing the pasted objects.
+            const auto stop = +[](sqlite3 *db, char **, const sqlite3_api_routines *) {
+                return sqlite3_trace_v2(db, SQLITE_TRACE_STMT, [](unsigned, void *, void *, void *sql) {
+                    if (QByteArrayView(static_cast<const char *>(sql)).startsWith("UPDATE document SET revision"))
+                        std::_Exit(47);
+                    return 0;
+                }, nullptr);
+            };
+            QCOMPARE(sqlite3_auto_extension(reinterpret_cast<void (*)()>(stop)), SQLITE_OK);
+            ink.save();
+            QFAIL("The destination save did not reach the interruption point.");
+        }
+        QVERIFY(root.endsWith('/' + QCoreApplication::applicationName()) && !QFileInfo::exists(root));
+        QVERIFY(QDir().mkpath(root));
+        const auto cleanup = qScopeGuard([&] { QDir(root).removeRecursively(); });
+        QProcess child;
+        auto env = QProcessEnvironment::systemEnvironment();
+        env.insert("FOLIO_TEST_CUT_PROFILE", QCoreApplication::applicationName());
+        env.insert("TMPDIR", root);
+        env.insert("TEMP", root);
+        env.insert("QT_QPA_PLATFORM", "offscreen");
+        env.insert("QT_QUICK_BACKEND", "software");
+        child.setProcessEnvironment(env);
+        child.setProcessChannelMode(QProcess::MergedChannels);
+        child.start(QCoreApplication::applicationFilePath(), {QString("cutRecovery:") + QTest::currentDataTag()});
+        QVERIFY(child.waitForFinished());
+        QVERIFY2(child.exitCode() == 47, child.readAll().constData());
+
+        Workspace workspace;
+        const auto cuts = workspace.details()["cuts"].toList();
+        QCOMPARE(cuts.size(), 1);
+        QSignalSpy restored(&workspace, &Workspace::restored);
+        workspace.restore(cuts.first().toMap()["path"].toString(), {}, QUrl::fromLocalFile(temp.path()));
+        QTRY_COMPARE(restored.size(), 1);
+        WritingSheet reopened;
+        QVERIFY(reopened.openDocument(restored.first().first().toString()));
+        QCOMPARE(reopened.sheet().strokes.size(), 2);
+        QCOMPARE(reopened.sheet().strokes.last().samples.first().point, QPointF(150, 160));
+        QVERIFY(reopened.openDocument(draft ? reopened.drafts().value(0) : source));
+        QVERIFY(!reopened.canUndo());
+        QCOMPARE(reopened.sheet().strokes.size(), during ? 1 : 2);
+        QCOMPARE(reopened.sheet().strokes.last().object["txt"].toString(), during ? "Original" : "Newer");
+        if (stage == "paste" || stage == "write") {
+            if (stage == "write")
+                QVERIFY(QFileInfo::exists(target + "-journal"));
+            QVERIFY2(reopened.openDocument(target), qPrintable(reopened.error()));
+            QCOMPARE(reopened.sheet().strokes.size(), 1);
+            QCOMPARE(reopened.sheet().strokes.first().object["txt"].toString(), "Destination");
+        }
     }
 
 #ifdef Q_OS_UNIX

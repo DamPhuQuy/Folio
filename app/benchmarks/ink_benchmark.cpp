@@ -1,5 +1,7 @@
 #include "documents.h"
+#include "editing.h"
 #include "presentation.h"
+#include "soak.h"
 #include "sheet/pages/preview.h"
 #include "sheet/writingsheet.h"
 
@@ -7,6 +9,7 @@
 #include <QEventLoop>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
+#include <QProcess>
 #include <QQuickWindow>
 #include <QScreen>
 #include <QStandardPaths>
@@ -112,7 +115,8 @@ struct Benchmark : QObject {
     bool attach(QQuickWindow &window)
     {
         host = &window;
-        window.setFlag(Qt::WindowDoesNotAcceptFocus);
+        if (!Measurements::usesClipboard())
+            window.setFlag(Qt::WindowDoesNotAcceptFocus);
         window.installEventFilter(this);
         QObject::connect(&window, &QQuickWindow::afterAnimating, &window, [this] {
             afterAnimation = Clock::now();
@@ -188,7 +192,7 @@ struct Benchmark : QObject {
         return lift.isAccepted();
     }
 
-    void report(const char *name, size_t first, int points, Clock::time_point firstDue)
+    void report(const char *name, size_t first, int points, Clock::time_point firstDue, bool motion)
     {
         Timing timing{firstDue, points};
         std::vector<double> latency, fromDispatch;
@@ -201,17 +205,28 @@ struct Benchmark : QObject {
         }
         const auto worst = first + timing.worst;
         const double press = latency[0], move = latency[1];
+        if (QCoreApplication::arguments().contains("--samples")) {
+            QByteArray samples;
+            for (size_t i = 0; i < latency.size(); ++i) {
+                samples += ' ' + QByteArray::number(qRound64((latency[i] - fromDispatch[i]) * 1000));
+                samples += '/' + QByteArray::number(qRound64(latency[i] * 1000));
+            }
+            qInfo("samples_us %s scheduled_to_dispatch/scheduled_to_swap%s", name, samples.constData());
+        }
         std::sort(latency.begin(), latency.end());
         std::sort(fromDispatch.begin(), fromDispatch.end());
         const size_t n = latency.size();
         const size_t rank = n - n / 100 - 1;
-        const bool ok = timing.passes(latency[rank]);
+        const bool ok = fromDispatch.front() >= 0 &&
+                        (motion ? timing.frames && latency[rank] <= 33.3 : timing.passes(latency[rank]));
         presentation.record(name, first, received.size(), points, firstDue, period, timing.frames);
         qInfo("%-12s inputs=%zu frames=%d first_press=%.3f first_move=%.3f p99=%.3f "
               "max=%.3f max_gap=%.3f %s", name, n, timing.frames, press, move, latency[rank],
               latency.back(), timing.maxGap, ok ? "PASS" : "FAIL");
-        qInfo("  presses=%zu max_press=%.3f dispatch_p99=%.3f max_late=%.3f late_gt5ms=%d",
-              n / points, timing.maxPress, fromDispatch[rank], timing.maxLate, timing.late);
+        qInfo("  presses=%zu max_press=%.3f dispatch_p99=%.3f max_late=%.3f late_gt5ms=%d "
+              "median=%.3f p95=%.3f",
+              n / points, timing.maxPress, fromDispatch[rank], timing.maxLate, timing.late,
+              (latency[(n - 1) / 2] + latency[n / 2]) / 2, latency[n - n / 20 - 1]);
         qInfo("  sample_span=%.3f max_input_interval=%.3f longest_dispatch=%.3f DPR=%.2f",
               Milliseconds(received.back() - received[first]).count(), Milliseconds(maxInterval).count(),
               Milliseconds(longestDispatch).count(), host->devicePixelRatio());
@@ -260,6 +275,13 @@ struct Benchmark : QObject {
 
     bool write(const char *name, int strokes, int points, int columns, int y, bool seed = false)
     {
+        return stream(name, strokes, points, seed, false, [&](int sent, auto due) {
+            return sample(sent / points, sent % points, points, columns, y, due);
+        });
+    }
+
+    bool stream(const char *name, int strokes, int points, bool seed, bool motion, auto dispatch)
+    {
         trace.clear();
         longestDispatch = {};
         const auto first = received.size();
@@ -289,7 +311,7 @@ struct Benchmark : QObject {
             }
             do {
                 const auto due = seed ? Clock::time_point{} : firstDue + period * sent;
-                if (!sample(sent / points, sent % points, points, columns, y, due)) {
+                if (!dispatch(sent, due)) {
                     loop.exit(1);
                     return;
                 }
@@ -305,7 +327,7 @@ struct Benchmark : QObject {
             return false;
         }
         if (name)
-            report(name, first, points, firstDue);
+            report(name, first, points, firstDue, motion);
         return true;
     }
 
@@ -341,6 +363,8 @@ struct Benchmark : QObject {
             return false;
         }
         const double ms = Milliseconds(submitted.back() - start).count();
+        if (Measurements::usesClipboard())
+            presentation.record(action, received.size() - 1, received.size(), 1, start, period, 1);
         samples.append(ms);
         qInfo("%s tab=%d page=%d %.3f ms %s", action, ui->tabIndex() + 1, ui->pageIndex() + 1, ms,
               ms <= limit ? "PASS" : "FAIL");
@@ -456,6 +480,28 @@ struct Benchmark : QObject {
         return ui->save() && presentation.finish() && passed;
     }
 
+    bool resumeStroke(const char *label, const QImage &clipboard)
+    {
+        if (clipboard.isNull())
+            return write(label, 1, 100, 1, 500);
+        // Start a real Wayland transfer while the first contacts arrive.
+        QProcess consumer;
+        consumer.start("wl-paste", {"--no-newline", "--type", "image/png"});
+        if (!write(label, 1, 100, 1, 500))
+            return false;
+        for (int tries = 0; consumer.state() != QProcess::NotRunning && tries < 100; ++tries)
+            Measurements::settle(10);
+        const auto data = consumer.readAllStandardOutput();
+        const auto image = QImage::fromData(data, "PNG");
+        if (consumer.state() != QProcess::NotRunning || consumer.exitCode() || image.isNull() ||
+            image.convertToFormat(clipboard.format()) != clipboard) {
+            qCritical() << "Failed clipboard transfer" << consumer.errorString() << consumer.readAllStandardError();
+            return false;
+        }
+        qInfo("Clipboard received %lld bytes", qint64(data.size()));
+        return true;
+    }
+
     bool resumeUi(Clock::time_point started)
     {
         QTemporaryDir temp;
@@ -467,8 +513,9 @@ struct Benchmark : QObject {
             qCritical("Cannot find the main writing sheet");
             return false;
         }
-        window->setFlag(Qt::WindowTransparentForInput);
         const auto args = QCoreApplication::arguments();
+        if (!Measurements::usesClipboard())
+            window->setFlag(Qt::WindowTransparentForInput);
         if (args.contains("--fixed")) {
             window->setMinimumSize({1180, 800});
             window->setMaximumSize({1180, 800});
@@ -479,6 +526,16 @@ struct Benchmark : QObject {
             return false;
         if (!attach(*window))
             return false;
+        if (args.contains("--editing") || args.contains("--soak")) {
+            QList<double> times;
+            if (!temp.isValid() || !shown("startup", started, 1000, times) || !checkRenderer())
+                return false;
+            const bool ok = args.contains("--soak") ? Measurements::soak(*this, temp)
+                                                     : Measurements::editing(*this, temp);
+            if (!ok)
+                qCritical() << "Editing benchmark verification failed" << ui->error();
+            return ok && presentation.finish() && passed;
+        }
         const bool standalone = args.contains("--resume-documents") || args.contains("--documents");
         if (presetIndex >= 0 && args.value(presetIndex + 1) == "custom-max") {
             ui->setTool(Canvas::Highlighter);
@@ -543,6 +600,12 @@ struct Benchmark : QObject {
             // Every measured pause follows an edit, including the first one for each tool.
             if (!write(nullptr, 1, 100, 1, 500))
                 return false;
+            QImage clipboard;
+            if (args.contains("--clipboard")) {
+                clipboard = Output::flatten(ui->sheet());
+                if (clipboard.isNull() || !ui->copyPage())
+                    return false;
+            }
             const auto pauses = standalone ? QList{1000, 2000, 5000, 5000, 2000, 1000}
                                            : QList{1000, 2000, 2000, 1000};
             for (int ms : pauses) {
@@ -551,7 +614,7 @@ struct Benchmark : QObject {
                 pause.exec();
                 const auto before = ui->sheet().strokes.size();
                 const auto label = QByteArray("ui-") + QByteArray::number(ms / 1000) + 's';
-                if (!jobs.ok || !ui->error().isEmpty() || !write(label.constData(), 1, 100, 1, 500)
+                if (!jobs.ok || !ui->error().isEmpty() || !resumeStroke(label.constData(), clipboard)
                     || ui->sheet().strokes.size() != before + 1) {
                     qCritical() << "Failed to resume writing" << ui->error();
                     return false;
@@ -718,7 +781,16 @@ int main(int argc, char **argv)
     Canvas::configureSurface();
     const auto args = app.arguments();
     const bool ui = args.contains("--dense") || args.contains("--settings") || args.contains("--settings-baseline") || args.contains("--resume-ui") || args.contains("--resume-documents") || args.contains("--documents");
-    const bool passed = ui ? Benchmark().resumeUi(started) : Benchmark().run();
+    if (Measurements::usesClipboard() && qgetenv("FOLIO_BENCH_CLIPBOARD") != "1") {
+        qCritical("Use an isolated desktop and set FOLIO_BENCH_CLIPBOARD=1. This test replaces the clipboard.");
+        return EXIT_FAILURE;
+    }
+    if (args.contains("--clipboard") && (!args.contains("--resume-documents") ||
+        !QGuiApplication::platformName().startsWith("wayland"))) {
+        qCritical("--clipboard requires --resume-documents, Wayland and wl-paste");
+        return EXIT_FAILURE;
+    }
+    const bool passed = ui || Measurements::usesClipboard() ? Benchmark().resumeUi(started) : Benchmark().run();
 #ifdef Q_OS_LINUX
     rusage usage{};
     if (getrusage(RUSAGE_SELF, &usage) == 0) {

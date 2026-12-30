@@ -6,9 +6,15 @@ class Canvas::BaseLayer : public QQuickItem {
 public:
     explicit BaseLayer(Canvas *canvas);
     void updatePolish() override;
+    void preview();
     void refreshInk()
     {
-        if (tiled)
+        if (transformed) {
+            transformed->setRotation(0);
+            transformed->setPosition({});
+            transformed = nullptr;
+        }
+        if (tiled || groupStart)
             polish();
         update();
     }
@@ -29,9 +35,10 @@ public:
     QPointer<BaseLayer> retiring;
     QHash<QPoint, InkTile *> tiles;
     bool tiled = false;
-    bool firstTileContact = false;
+    bool firstCachedContact = false;
     int lastInkId = 0;
-    int paperWidth = 0;
+    int groupStart = 0;
+    QPointer<QQuickItem> transformed;
     bool replaced = false;
     QSet<int> dirty;
 };

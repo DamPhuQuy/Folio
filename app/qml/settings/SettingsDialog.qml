@@ -238,7 +238,7 @@ FolioDialog {
                         FolioMenu.Choice {
                             Layout.fillWidth: true
                             Accessible.name: "Tool to customize"
-                            model: dialog.section === "Cursor" ? catalog.cursorTools : catalog.pens
+                            model: dialog.section === "Cursor" ? catalog.cursorTools : catalog.pens.concat(["Pen buttons"])
                             currentIndex: model.indexOf(dialog.section === "Cursor" ? dialog.cursorTool : dialog.pen)
                             onActivated: {
                                 if (dialog.section === "Cursor") dialog.cursorTool = currentText
@@ -268,6 +268,9 @@ FolioDialog {
                         id: rows
                         model: {
                             const page = catalog.fields.filter(field => field.section === dialog.section)
+                            if (dialog.filter === "Pen buttons")
+                                return page.filter(field => field.filter === dialog.filter && (!field.key.endsWith("Mode")
+                                    || ["eraser", "lasso", "pan"].includes(dialog.values[field.key.replace("Mode", "Action")])))
                             return page.filter(field => !!field.filter && field.filter === dialog.filter)
                                        .concat(page.filter(field => !field.filter))
                         }
@@ -286,7 +289,7 @@ FolioDialog {
                         }
                     }
                     ActionButton {
-                        visible: dialog.section === "Writing"
+                        visible: dialog.section === "Writing" && dialog.filter !== "Pen buttons"
                         text: "Apply defaults to open tabs"
                         onClicked: { dialog.ink.applyDefaults(dialog.values); dialog.status("Defaults applied to open tabs") }
                     }
@@ -321,8 +324,9 @@ FolioDialog {
                     }
                     RowLayout {
                         ActionButton {
-                            text: "Reset " + dialog.section + "…"
-                            onClicked: dialog.confirm("Reset", dialog.section)
+                            readonly property string group: dialog.filter === "Pen buttons" ? dialog.filter : dialog.section
+                            text: "Reset " + group + "…"
+                            onClicked: dialog.confirm("Reset", group)
                         }
                         ActionButton {
                             visible: dialog.section === "Appearance"
@@ -407,7 +411,7 @@ FolioDialog {
                     delegate: CheckBox {
                         required property string modelData
                         text: modelData
-                        checked: modelData !== "Calibration"
+                        checked: modelData !== "Calibration" && modelData !== "Pen buttons"
                     }
                 }
                 Label {

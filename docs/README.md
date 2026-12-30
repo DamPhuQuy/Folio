@@ -11,6 +11,26 @@
 | Automated checks | [Testing a staged installation](AUTOMATION.md) |
 | Handwriting terminology | [Glossary](../GLOSSARY.md) |
 
+## Editing handwritten notes · v0.4.0
+
+These Vietnamese documents describe the agreed scope of the next release.
+The [Linux baseline](editing/VERIFICATION.md#m0--đối-chứng-linux) records
+the initial measurements and outstanding issues before feature work.
+The [M1 checks](editing/VERIFICATION.md#m1--sao-chép-cắt-và-phục-hồi) cover
+selection sharing, source recovery and a repeat of the dense-page benchmark.
+The [M2 checks](editing/VERIFICATION.md#m2--dán-nhóm-giữa-trang-và-tab) cover
+editable paste, recovery during destination writes and OpenGL measurements.
+The [M3–M6 checks](editing/VERIFICATION.md#m3m6--chỉnh-sửa-và-tích-hợp-trên-linux)
+cover rotation, stylus buttons, on-page text, Vietnamese input and the
+round trip through the stable Linux application.
+The [OpenGL measurements](editing/PERFORMANCE.md) explain how to compare
+the two versions and distinguish Qt submission from Wayland presentation.
+
+- [Khảo sát tính năng còn thiếu ở v0.3.1](FEATURE_GAPS.md)
+- [Đặc tả chỉnh sửa ghi chú · Q01–Q43](editing/SPEC.md)
+- [Kế hoạch triển khai · M0–M8](editing/PLAN.md)
+- [Ma trận nghiệm thu · V01–V40](editing/VERIFICATION.md)
+
 ## Standalone document workflow
 
 The development build uses `.folio` files. The following Vietnamese documents

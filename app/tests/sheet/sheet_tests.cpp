@@ -1,14 +1,17 @@
 #include "sheet/writingsheet.h"
 #include "sheet/pages/preview.h"
 #include "page/format/codec.h"
+#include "page/objects/objects.h"
 #include "page/paper/paper.h"
 #include "sharing/output/export.h"
 
+#include <QBuffer>
 #include <QClipboard>
 #include <QGuiApplication>
 #include <QMimeData>
 #include <QQuickWindow>
 #include <QtTest>
+#include <new>
 
 class SheetTests : public QObject {
     Q_OBJECT
@@ -172,6 +175,332 @@ private slots:
         QVERIFY(QFileInfo(pdf.toLocalFile()).size() > 0);
     }
 
+    void selectionClipboard()
+    {
+        if (QGuiApplication::platformName() != "offscreen" && qgetenv("FOLIO_TEST_CLIPBOARD") != "1")
+            QSKIP("Requires an isolated clipboard.");
+        QTemporaryDir tmp;
+        QQuickWindow window;
+        WritingSheet ink(window.contentItem());
+        auto page = blankPage({{"size", "a7"}});
+        page.strokes[8].appendExact({50, 60}, 2, 0.25);
+        page.strokes[8].appendExact({110, 70}, 3, 0.8);
+        page.strokes[8].color = QColor(200, 100, 20, 64);
+        QVERIFY(makeObject(page.strokes[16], {{"txt", "Tiếng Việt"}, {"x", 80}, {"y", 240},
+                                              {"size", 28}, {"color", "#102030"}}));
+        ink.loadPage(page);
+        QVERIFY(ink.saveAs(QUrl::fromLocalFile(tmp.filePath("source.folio"))));
+        window.resize(400, 400);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        ink.setTool(Canvas::Select);
+        QTest::mousePress(&window, Qt::LeftButton, {}, {10, 10});
+        QTest::mouseRelease(&window, Qt::LeftButton, {}, {250, 200});
+        QVERIFY(ink.copySelection());
+        QVERIFY(!ink.modified() && !ink.canUndo());
+        const auto copy = ink.copiedSelection();
+        QCOMPARE(copy.keys(), page.strokes.keys());
+        QCOMPARE(copy[8].color, page.strokes[8].color);
+        QCOMPARE(copy[8].samples.last().pressure, 0.8);
+        QCOMPARE(copy[8].samples.last().radius, 3.);
+        QCOMPARE(copy[16].object, page.strokes[16].object);
+        QCOMPARE(copy[16].picture, page.strokes[16].picture);
+        auto *clipboard = QGuiApplication::clipboard();
+        QCOMPARE(clipboard->mimeData()->formats(), QStringList{"image/png"});
+        const auto png = clipboard->mimeData()->data("image/png");
+        QVERIFY(!QImage::fromData(png, "PNG").isNull());
+        auto *same = new QMimeData;
+        same->setData("image/png", png);
+        clipboard->setMimeData(same);
+        QVERIFY(ink.copiedSelection().isEmpty());
+        QVERIFY(ink.copySelection());
+        QVERIFY(ink.copyPage());
+        QTRY_VERIFY(!ink.busy());
+        QVERIFY(ink.copiedSelection().isEmpty());
+        const auto full = Output::flatten(page);
+        QCOMPARE(QImage::fromData(clipboard->mimeData()->data("image/png"), "PNG").convertToFormat(full.format()), full);
+        if (QGuiApplication::platformName().startsWith("wayland"))
+            QCOMPARE(clipboard->mimeData()->formats(), QStringList{"image/png"});
+        else
+            QCOMPARE(clipboard->image(), full);
+        QVERIFY(ink.copySelection());
+        QVERIFY(ink.newDocument());
+        QCOMPARE(ink.copiedSelection().keys(), copy.keys());
+        auto *external = new QMimeData;
+        external->setData("image/png", png);
+        clipboard->setMimeData(external);
+        QVERIFY(ink.pasteAt({100, 100}).isEmpty());
+        QCOMPARE(ink.sheet().strokes.size(), 1);
+        QVERIFY(ink.sheet().strokes.first().isImage());
+        clipboard->setText("outside");
+        QVERIFY(ink.copiedSelection().isEmpty());
+        QVERIFY(!ink.pasteAt({100, 100}).isEmpty());
+        ink.setVisible(false);
+        WritingSheet other(window.contentItem());
+        QVERIFY(other.openDocument(tmp.filePath("source.folio")));
+        QVERIFY(other.readOnly());
+        other.setTool(Canvas::Select);
+        QTest::mouseClick(&window, Qt::LeftButton, {}, {50, 60});
+        QVERIFY(other.copySelection());
+        QCOMPARE(other.copiedSelection().keys(), QList<int>{8});
+        QVERIFY(!other.cutSelection());
+        QVERIFY(!other.deleteSelection());
+        QVERIFY(!other.insertPicture({}, {100, 100}).isEmpty());
+        QVERIFY(!other.pasteAt({100, 100}).isEmpty());
+        QCOMPARE(other.sheet().strokes.keys(), copy.keys());
+        QVERIFY(!other.modified() && !other.canUndo());
+    }
+
+    void failedPasteAllocationKeepsPageAndHistory()
+    {
+        if (QGuiApplication::platformName() != "offscreen" && !qEnvironmentVariableIsSet("FOLIO_TEST_CLIPBOARD"))
+            QSKIP("Requires an isolated clipboard.");
+        struct NoMemory : WritingSheet {
+            QString record(const PageEdit &) override { throw std::bad_alloc(); }
+        } ink;
+        auto page = blankPage({{"size", "a8"}});
+        page.strokes[8].appendExact({27, 50}, 2);
+        ink.loadPage(page);
+        QImage external(16, 16, QImage::Format_RGB32);
+        external.fill(Qt::red);
+        QGuiApplication::clipboard()->setImage(external);
+        const auto cost = ink.historyBytes();
+        QSignalSpy edits(&ink, &Canvas::editApplied);
+        QVERIFY(ink.pasteAt({50, 50}).contains("memory"));
+        QCOMPARE(ink.sheet().strokes.keys(), page.strokes.keys());
+        QCOMPARE(ink.historyBytes(), cost);
+        QVERIFY(!ink.canUndo() && !ink.modified() && !ink.hasSelection());
+        QVERIFY(edits.isEmpty());
+    }
+
+    void editableGroupPaste()
+    {
+        if (QGuiApplication::platformName() != "offscreen" && !qEnvironmentVariableIsSet("FOLIO_TEST_CLIPBOARD"))
+            QSKIP("Requires an isolated clipboard.");
+        QTemporaryDir tmp;
+        QQuickWindow window;
+        WritingSheet ink(window.contentItem());
+        auto page = blankPage({{"size", "a7"}});
+        QBuffer png;
+        QVERIFY(png.open(QIODevice::WriteOnly));
+        QVERIFY(page.background.copy(0, 0, 8, 8).save(&png, "PNG"));
+        const auto image = QString::fromLatin1("data:image/png;base64," + png.data().toBase64());
+        QVERIFY(makeObject(page.strokes[8], {{"x", 60}, {"y", 60}, {"w", 90}, {"h", 80}, {"data", image}}));
+        page.strokes[16].appendExact({50, 60}, 2, 0.25);
+        page.strokes[16].appendExact({270, 70}, 3, 0.8);
+        page.strokes[16].pencil = true;
+        page.strokes[24].appendExact({70, 80}, 5);
+        page.strokes[24].appendExact({120, 80}, 5);
+        page.strokes[24].color = QColor(200, 100, 20, 64);
+        page.strokes[32].object = {{"kind", "line"}, {"fill", false}};
+        page.strokes[32].appendExact({100, 130}, 1);
+        page.strokes[32].appendExact({125, 150}, 1);
+        QVERIFY(makeObject(page.strokes[40], {{"txt", "Tiếng Việt"}, {"x", 80}, {"y", 260},
+                                              {"size", 28}, {"color", "#102030"}}));
+        ink.loadPage(page);
+        QVERIFY(ink.saveAs(QUrl::fromLocalFile(tmp.filePath("source.folio"))));
+        window.resize(400, 400);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        ink.setTool(Canvas::Select);
+        QTest::mousePress(&window, Qt::LeftButton, {}, {10, 10});
+        QTest::mouseRelease(&window, Qt::LeftButton, {}, {285, 170});
+        QVERIFY2(ink.copySelection(), qPrintable(ink.error()));
+        QCOMPARE(ink.copiedSelection().keys(), page.strokes.keys());
+        QSignalSpy scaled(&ink, &WritingSheet::pasteScaled);
+        QSignalSpy edits(&ink, &Canvas::editApplied);
+        QVERIFY(ink.pasteAt({1, 1}).isEmpty());
+        QCOMPARE(edits.size(), 1);
+        QCOMPARE(scaled.size(), 0);
+        QCOMPARE(ink.sheet().strokes.size(), 10);
+        QCOMPARE(ink.selectionRect().topLeft(), QPointF(-3, -3));
+        QCOMPARE(ink.sheet().strokes[56].samples.last().radius, 3.);
+        QCOMPARE(ink.sheet().strokes[56].bounds.size(), page.strokes[16].bounds.size());
+        QCOMPARE(ink.sheet().strokes[16].bounds, page.strokes[16].bounds);
+        ink.undo();
+        QCOMPARE(ink.sheet().strokes.keys(), page.strokes.keys());
+        QVERIFY(!ink.canUndo());
+        ink.setLassoMode(true);
+        QTest::mousePress(&window, Qt::LeftButton, {}, {10, 10});
+        for (auto pos : {QPoint(285, 10), QPoint(285, 170), QPoint(10, 170)})
+            QTest::mouseMove(&window, pos);
+        QTest::mouseRelease(&window, Qt::LeftButton, {}, {10, 10});
+        QVERIFY(ink.copySelection());
+        QCOMPARE(ink.copiedSelection().keys(), page.strokes.keys());
+        QVERIFY(ink.newDocument());
+        auto small = blankPage({{"size", "a8"}});
+        small.strokes[17].appendExact({10, 10}, 1);
+        ink.loadPage(small);
+        QVERIFY(ink.saveAs(QUrl::fromLocalFile(tmp.filePath("target.folio"))));
+        const auto issue = ink.pasteAt({200, 140});
+        QVERIFY2(issue.isEmpty(), qPrintable(issue));
+        QCOMPARE(scaled.size(), 1);
+        const auto factor = scaled.first().first().toDouble();
+        QVERIFY(factor > 0 && factor < 1);
+        QVERIFY(ink.hasSelection() && ink.tool() == Canvas::Select);
+        const auto pasted = ink.sheet().strokes;
+        QCOMPARE(pasted.keys(), QList<int>({17, 25, 33, 41, 49, 57}));
+        QCOMPARE(pasted[25].picture, page.strokes[8].picture);
+        QCOMPARE(pasted[33].samples.last().pressure, 0.8);
+        QCOMPARE(pasted[33].samples.last().radius, 3 * factor);
+        QVERIFY(pasted[33].pencil);
+        QCOMPARE(pasted[41].color, page.strokes[24].color);
+        QCOMPARE(pasted[49].object, page.strokes[32].object);
+        QCOMPARE(pasted[57].object["txt"], page.strokes[40].object["txt"]);
+        QCOMPARE(pasted[57].object["size"].toDouble(), 28 * factor);
+        QCOMPARE(ink.selectionRect().width(), ink.width() + 6);
+        ink.undo();
+        QCOMPARE(ink.sheet().strokes.keys(), small.strokes.keys());
+        QVERIFY(!ink.canUndo());
+        ink.redo();
+        QCOMPARE(ink.sheet().strokes.keys(), pasted.keys());
+        ink.setTool(Canvas::Eraser);
+        const auto at = pasted[33].samples.last().point - QPointF(8, 0);
+        QTest::mouseClick(&window, Qt::LeftButton, {}, at.toPoint());
+        QCOMPARE(ink.sheet().strokes.size(), 5);
+        QVERIFY(!ink.sheet().strokes.contains(33));
+        auto text = pasted[57].object;
+        text["txt"] = "Đã sửa";
+        QVERIFY(ink.putText(57, pasted[57].bounds.topLeft(), text).isEmpty());
+        QVERIFY(ink.activateTab(0));
+        QCOMPARE(ink.sheet().strokes[40].object["txt"].toString(), "Tiếng Việt");
+        QCOMPARE(ink.sheet().strokes.keys(), page.strokes.keys());
+        QCOMPARE(ink.sheet().strokes[16].samples.last().pressure, 0.8);
+        QVERIFY(ink.activateTab(1));
+        QVERIFY(ink.reload());
+        QCOMPARE(ink.sheet().strokes.keys(), QList<int>({17, 25, 41, 49, 57}));
+        QCOMPARE(ink.sheet().strokes[25].bounds, pasted[25].bounds);
+        QCOMPARE(ink.sheet().strokes[57].bounds.topLeft(), pasted[57].bounds.topLeft());
+        QCOMPARE(ink.sheet().strokes[57].object["txt"].toString(), "Đã sửa");
+        QCOMPARE(ink.copiedSelection()[40].object["txt"].toString(), "Tiếng Việt");
+        QCOMPARE(ink.copiedSelection()[16].samples.last().point, QPointF(270, 70));
+    }
+
+    void cutAcrossPagesAndFailedPaste()
+    {
+        if (QGuiApplication::platformName() != "offscreen")
+            QSKIP("Requires an isolated clipboard.");
+        QTemporaryDir tmp;
+        QQuickWindow window;
+        WritingSheet ink(window.contentItem());
+        auto page = blankPage({{"size", "a7"}});
+        page.strokes[8].appendExact({80, 90}, 2);
+        ink.loadPage(page);
+        QVERIFY(ink.saveAs(QUrl::fromLocalFile(tmp.filePath("source.folio"))));
+        QVERIFY(ink.addPage());
+        QVERIFY(ink.goTo(0));
+        window.resize(400, 400);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        ink.setTool(Canvas::Select);
+        QTest::mouseClick(&window, Qt::LeftButton, {}, {80, 90});
+        QVERIFY(ink.cutSelection());
+        QVERIFY(ink.goTo(1));
+        QVERIFY(ink.pasteAt({60, 75}).isEmpty());
+        ink.undo();
+        QVERIFY(ink.sheet().strokes.isEmpty());
+        ink.undo();
+        QCOMPARE(ink.pageIndex(), 0);
+        QCOMPARE(ink.sheet().strokes.keys(), page.strokes.keys());
+        ink.redo();
+        QVERIFY(ink.sheet().strokes.isEmpty());
+        ink.redo();
+        QCOMPARE(ink.pageIndex(), 1);
+        QCOMPARE(ink.sheet().strokes.first().samples.first().point, QPointF(60, 75));
+        QTest::mouseClick(&window, Qt::LeftButton, {}, {60, 75});
+        QVERIFY(ink.cutSelection());
+        QVERIFY(ink.putText(0, {30, 30}, {{"txt", "Newer"}, {"size", 20}}).isEmpty());
+        QVERIFY(ink.movePage(0));
+        QVERIFY(ink.newDocument());
+        page.strokes[1'000'000'000].appendExact({50, 50}, 2);
+        ink.loadPage(page);
+        const auto cost = ink.historyBytes();
+        QVERIFY(!ink.pasteAt({50, 50}).isEmpty());
+        QCOMPARE(ink.historyBytes(), cost);
+        QCOMPARE(ink.sheet().strokes.keys(), page.strokes.keys());
+        QVERIFY(!ink.modified() && !ink.canUndo() && ink.hasCutSource());
+        QVERIFY(ink.returnToCut());
+        QCOMPARE(ink.tabIndex(), 0);
+        QCOMPARE(ink.pageIndex(), 0);
+        QCOMPARE(ink.sheet().strokes.size(), 1);
+        QCOMPARE(ink.sheet().strokes.first().object["txt"].toString(), "Newer");
+        QCOMPARE(ink.historyBytes(), cost);
+        QGuiApplication::clipboard()->setText("external");
+        QVERIFY(!ink.hasCutSource());
+    }
+
+    void pasteInLibraryKeepsEditableInk()
+    {
+        if (QGuiApplication::platformName() != "offscreen")
+            QSKIP("Requires an isolated clipboard.");
+        QTemporaryDir tmp;
+        QQuickWindow window;
+        WritingSheet ink(window.contentItem());
+        QVERIFY(ink.createLibrary(QUrl::fromLocalFile(tmp.path()), "Library paste"));
+        window.resize(400, 400);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        ink.setTool(Canvas::Pen);
+        QTest::mouseClick(&window, Qt::LeftButton, {}, {80, 90});
+        ink.setTool(Canvas::Select);
+        QTest::mouseClick(&window, Qt::LeftButton, {}, {80, 90});
+        QVERIFY(ink.cutSelection());
+        QVERIFY(ink.addPage());
+        QVERIFY(ink.pasteAt({130, 145}).isEmpty());
+        QVERIFY(ink.hasSelection());
+        ink.undo();
+        QVERIFY(ink.sheet().strokes.isEmpty());
+        ink.redo();
+        QVERIFY(ink.returnToCut());
+        QCOMPARE(ink.pageIndex(), 0);
+        QVERIFY(ink.sheet().strokes.isEmpty());
+        QVERIFY(ink.select(0, 1));
+        QCOMPARE(ink.sheet().strokes.size(), 1);
+        QVERIFY(!ink.sheet().strokes.first().isImage());
+        QCOMPARE(ink.sheet().strokes.first().samples.first().point, QPointF(130, 145));
+    }
+
+    void cutKeepsSourceOnFailure()
+    {
+        if (QGuiApplication::platformName() != "offscreen")
+            QSKIP("Only exercise the isolated offscreen clipboard.");
+        QQuickWindow window;
+        struct NoUndo : WritingSheet {
+            using WritingSheet::WritingSheet;
+            bool attempted = false;
+            QString record(const PageEdit &) override { attempted = true; return "History full"; }
+        } ink(window.contentItem());
+        auto page = blankPage({{"size", "a7"}});
+        page.strokes[8].appendExact({80, 90}, 2);
+        ink.loadPage(page);
+        window.resize(400, 400);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        ink.setTool(Canvas::Select);
+        QTest::mouseClick(&window, Qt::LeftButton, {}, {80, 90});
+        const auto cost = ink.historyBytes();
+        auto *clipboard = QGuiApplication::clipboard();
+        connect(clipboard, &QClipboard::dataChanged, &ink, [clipboard] {
+            clipboard->setText("replacement");
+        }, Qt::SingleShotConnection);
+        QVERIFY(!ink.cutSelection());
+        QCOMPARE(clipboard->text(), "replacement");
+        QVERIFY(ink.hasSelection());
+        connect(clipboard, &QClipboard::dataChanged, &ink, &Canvas::clearSelection, Qt::SingleShotConnection);
+        QVERIFY(!ink.cutSelection());
+        QVERIFY(!ink.hasSelection());
+        QVERIFY(!ink.attempted);
+        QTest::mouseClick(&window, Qt::LeftButton, {}, {80, 90});
+        QVERIFY(!ink.cutSelection());
+        QVERIFY(ink.attempted && ink.hasSelection());
+        QVERIFY(!ink.hasCutSource());
+        QCOMPARE(ink.pasteAt({180, 160}), "History full");
+        QVERIFY(ink.hasSelection());
+        QVERIFY(!ink.modified() && !ink.canUndo());
+        QCOMPARE(ink.historyBytes(), cost);
+        QCOMPARE(ink.sheet().strokes.size(), 1);
+    }
+
     void shareUnsavedPage()
     {
         if (QGuiApplication::platformName() != "offscreen")
@@ -205,6 +534,9 @@ private slots:
         QTRY_COMPARE(done.size(), 2);
         QVERIFY(done.last().at(1).toBool());
         QCOMPARE(clipboard->image(), expected);
+        const auto png = clipboard->mimeData()->data("image/png");
+        QCOMPARE(QImage::fromData(png, "PNG").convertToFormat(expected.format()), expected);
+        QVERIFY(!png.contains("sINK-private") && !png.contains("Comment"));
         QVERIFY(clipboard->image().textKeys().isEmpty());
         QVERIFY(!clipboard->mimeData()->hasText());
         QVERIFY(sheet.modified() && sheet.canUndo());

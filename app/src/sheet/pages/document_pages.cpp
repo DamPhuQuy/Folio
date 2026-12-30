@@ -252,11 +252,23 @@ bool WritingSheet::transferPages(const QList<int> &pages, const QString &path)
 bool WritingSheet::eventFilter(QObject *watched, QEvent *event)
 {
     if ((event->type() == QEvent::TabletPress || event->type() == QEvent::MouseButtonPress) &&
-        standalone() && isEnabled() && isVisible() && !writing()) {
-        const auto point = static_cast<QSinglePointEvent *>(event)->position();
+        isEnabled() && isVisible() && !writing()) {
+        auto *press = static_cast<QSinglePointEvent *>(event);
+        const auto point = press->position();
         if (inputExclusion && inputExclusion->isVisible() && inputExclusion->contains(inputExclusion->mapFromScene(point)))
             return false;
-        if (pageCount() > 1 && !contains(mapFromScene(point)))
+        // Tablet presses reach this window filter before Qt Quick dispatches them to buttons.
+        if (selectionControls && selectionControls->isVisible()) {
+            const auto local = selectionControls->mapFromScene(point);
+            if (selectionControls->childAt(local.x(), local.y()))
+                return false;
+            if (placingPaste && press->button() == Qt::LeftButton && selectionControls->contains(local)) {
+                event->accept();
+                emit pastePressed(local);
+                return true;
+            }
+        }
+        if (press->button() == Qt::LeftButton && standalone() && pageCount() > 1 && !contains(mapFromScene(point)))
             emit outsidePress(point);
     }
     return Canvas::eventFilter(watched, event);

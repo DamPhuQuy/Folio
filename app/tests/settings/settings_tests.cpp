@@ -435,6 +435,41 @@ private slots:
         QCOMPARE(target.value("accent").toString(), "#220044");
     }
 
+    void penButtonsTransferOnlyWhenSelected()
+    {
+        QTemporaryDir tmp;
+        Settings source(tmp.filePath("source"), false);
+        QCOMPARE(source.value("button1Action").toString(), "eraser");
+        QCOMPARE(source.value("button2Action").toString(), "lasso");
+        QCOMPARE(source.value("button2Mode").toString(), "hold");
+        QVERIFY(!source.setValue("button2Mode", "repeat"));
+        QVERIFY(!source.setValue("button1Action", "delete"));
+        QVERIFY(source.setValues({{"button1Action", "pan"}, {"button1Mode", "toggle"},
+                                  {"button2Action", "undo"}, {"penWidth", 1.1}}));
+        const auto file = QUrl::fromLocalFile(tmp.filePath("buttons.json"));
+        QVERIFY(source.exportSettings(file));
+        const auto local = tmp.filePath("target");
+        {
+            Settings target(local, false);
+            QVERIFY(target.setValue("penSensitivity", 125));
+            QVERIFY(target.previewImport(file));
+            QVERIFY(target.importGroups().contains("Pen buttons"));
+            QVERIFY(target.applyImport({"Writing"}));
+            QCOMPARE(target.value("button1Action").toString(), "eraser");
+            QVERIFY(target.applyImport({"Pen buttons"}));
+            QVERIFY(target.retry());
+        }
+        Settings reopened(local, false);
+        QCOMPARE(reopened.value("button1Action").toString(), "pan");
+        QCOMPARE(reopened.value("button1Mode").toString(), "toggle");
+        QCOMPARE(reopened.value("button2Action").toString(), "undo");
+        QVERIFY(reopened.reset("Pen buttons"));
+        QCOMPARE(reopened.value("button1Action").toString(), "eraser");
+        QCOMPARE(reopened.value("button2Action").toString(), "lasso");
+        QCOMPARE(reopened.value("penSensitivity").toInt(), 125);
+        QCOMPARE(reopened.value("penWidth").toDouble(), 1.1);
+    }
+
     void portableSettings()
     {
         QTemporaryDir tmp;

@@ -125,6 +125,15 @@ filters the results to overrides.
   discard the marks. Choose **Apply defaults to open tabs** to override their
   current tools. Turn off **Remember last used** to start new tabs from
   your defaults. Width and pressure changes take effect on a new stroke.
+- Under **Writing → Pen buttons**, choose **Detect**, hover over the trial
+  pad and press a side button. If the pad stays silent, check the tablet
+  driver's button mapping. The first button defaults to Eraser and the
+  second to Lasso. Choose **Hold** or **Toggle** for Eraser, Lasso or Pan.
+  You can also assign Undo, Redo, Switch pens or Off. Switch pens recalls
+  the other pen in the last pair you used. A tool change during a stroke
+  waits for lift. Undo and Redo only work between strokes. Release Lasso to
+  keep the selection, then tap outside it to return to the pen. **Reset
+  Pen buttons…** restores just these mappings.
 - **Cursor** adjusts hover and pen-down behavior for the mouse and stylus.
   The outline follows the actual tool. A fixed cursor size changes the pointer
   alone. Set the eraser diameter under Writing.
@@ -134,7 +143,8 @@ filters the results to overrides.
 
 Use **Export settings…** to transfer personal choices as JSON. Open **Import…**
 on the receiving machine, review the groups and select how to handle duplicate
-themes. Device calibration is optional. File paths, recent documents, backups
+themes. Select Pen buttons and Calibration explicitly to import them.
+File paths, recent documents, backups
 and session contents stay on the original machine.
 
 If a custom layout or theme blocks access, launch `folio --safe-mode`.
@@ -151,6 +161,13 @@ through day 30. Drafts have their own storage. Automatic backup is
 opt-in and defaults to seven daily, four weekly and three monthly
 restore points. Restore into a different location, open the result and
 check it before retiring the original.
+
+**Pages before Cut** lists local recovery copies of individual pages from
+documents and drafts. Choose the time and page, then **Restore a copy…**
+to recover the page in a separate document. This includes unsaved strokes
+and objects hidden under other objects. These files stay in the private
+`History/Cuts` folder and are excluded from scheduled backups. Folio protects
+the first seven days of cuts. If space runs out, Cut leaves the page intact.
 
 ## Change paper
 
@@ -174,11 +191,16 @@ cannot be opened.
 
 ## Insert and edit
 
-- Choose **Insert → Text** (`T`) and tap the page. Enter plain text, choose a
-  size in document pixels and apply bold, italic or underline. Tap existing
-  text with the same tool to edit it. If a line is too wide, press Enter
-  to split it. Clicking outside keeps the dialog open. Use **Cancel** or
-  `Esc` to discard the edit.
+- Choose **Insert → Text** (`T`). Tap to type directly on the paper or drag
+  to set a fixed width. Tap existing text with the same tool to edit it.
+  The width handle reflows the text without changing the font size. You can
+  also Tab to the handle and press Left or Right. Choose a color, a size
+  in document pixels, bold, italic or underline. Enter adds a line break.
+  **Apply text** (`Ctrl+Enter`) saves one edit. **Cancel** (`Esc`) discards
+  the draft. If your input method is composing a word, finish or dismiss
+  that word first. When the text exceeds the page or the 20,000 UTF-16
+  unit limit including automatic line breaks, the draft stays open for
+  correction.
 - Choose **Line** (`L`), **Arrow**, **Rectangle** (`R`) or **Ellipse** (`O`).
   Drag to draw, or tap for a default size. Use the tool menu to switch
   shapes. Shapes share the Pen color and width. New text uses the Pen color.
@@ -193,10 +215,34 @@ cannot be opened.
   the pen. A stroke with a sample inside the loop is selected in full.
   Drag the selection to move it, use **Delete** to remove it or press
   `Esc` to clear it.
+- **Copy** (`Ctrl+C`) shares the visible parts of the selection as a
+  transparent PNG, including on read-only pages. Objects outside the
+  selection can still obscure the selected content. **Cut** (`Ctrl+X`)
+  also removes the group in one undo step after verifying a local recovery
+  copy. If Cut was your last edit in the source, `Ctrl+Z` puts the group back.
+- **Paste** (`Ctrl+V`) places the group in the middle of the visible part of
+  the page. To choose a position, press **Paste** at the edge of the writing
+  area or choose **Insert → Paste**, then tap the page. Press `Esc` to cancel.
+  The pasted group stays selected. You can drag it or select individual
+  objects to edit. Folio moves the group inside the page and scales it down
+  only if necessary. A notice shows the scale.
+- Editable copies stay in memory while Folio owns the clipboard, including
+  when you switch pages or tabs. Copying an image from another application
+  replaces the group with a picture. Undo removes a whole paste in one step.
+  If pasting fails after Cut, **Return to source page** navigates back without
+  undoing any edits. Use **Settings → Storage & Recovery → Pages before Cut**
+  to recover a separate copy if you have made other changes.
 - Use **−** (×0.8) or **+** (×1.25) beside **Delete** to resize the
   selection together. Stroke widths and text sizes scale with the group.
   Near the page edge the group shifts or stops growing to fit. If an
   item exceeds a size limit, the whole selection stays unchanged.
+- With only ink and shapes selected, drag the rotation handle. Hold
+  `Shift` or enable **15°** to snap to steps. On the keyboard, Tab to the
+  handle and use Left or Right. `Ctrl+R` turns the selection 90° clockwise
+  and `Ctrl+Shift+R` turns it counterclockwise. Press `Esc` while dragging
+  to cancel. Folio shifts the group inside the paper when possible. A turn
+  that cannot fit leaves the original in place. Rotation stays unavailable
+  for selections containing pictures or text.
 - Pictures sit behind ink and shapes. Text sits on top. Use **Select**
   and **Delete** to remove text or pictures.
 
@@ -314,6 +360,50 @@ Use `--resume-documents` for 1, 2 and 5 second pauses. Repeat with
 See the [Linux verification report](documents/VERIFICATION.md) for
 the development build and its comparison with v0.1.3.
 
+### Editing benchmarks
+
+Run these cases only in a **separate graphical session with a disposable
+clipboard**. They replace its contents. Use an empty profile and leave the
+benchmark window in front. On Linux, see the [session setup](AUTOMATION.md)
+before starting a nested desktop.
+
+```sh
+export FOLIO_BENCH_CLIPBOARD=1 QSG_INFO=1 QT_FORCE_STDERR_LOGGING=1
+./out/app/ink-benchmark --editing 1000 --samples
+./out/app/ink-benchmark --editing 5000 --partial
+./out/app/ink-benchmark --editing 10000 --distinct
+./out/app/ink-benchmark --editing 1000 --mixed
+./out/app/ink-benchmark --editing 1000 --after-paste
+./out/app/ink-benchmark --resume-documents --clipboard --export --backup
+./out/app/ink-benchmark --soak --seconds 1800
+```
+
+Run the plain `--editing` case at 1,000, 5,000 and 10,000 strokes. Each
+stroke has 200 samples. The grid repeats every 1,000 strokes, so the largest
+case includes ten overlapping passes. `--distinct` offsets successive passes
+and varies pressure. `--partial` leaves a stationary dot on the target.
+`--mixed` includes a 2,800 × 1,800 picture and Vietnamese text and checks
+that rotation is disabled. `--after-paste` measures each pen immediately
+after a paste. The benchmark verifies the saved samples and separates
+refusal of an oversized duplicate from a successful paste on a blank page.
+See [the group limits](editing/VERIFICATION.md#v34--tải-chuẩn-200-điểm-mẫu-mỗi-nét).
+
+On Wayland, `--resume-documents --clipboard` needs `wl-paste`. It starts
+a PNG transfer while the pen writes and verifies the received pixels.
+`--soak` defaults to 30 minutes with ten temporary documents. It writes,
+erases, edits text, transfers groups across tabs, rotates, resizes, undoes
+and redoes, checks autosave and exports PDF in the background. It closes
+and reopens each file. A shorter `--seconds` value is useful for setup.
+
+Repeat at 1180 × 800 and 3840 × 2160 on a 60 Hz output. Check the
+reported window size, refresh rate, DPR and OpenGL renderer for every
+run. On a matching output, pass `-qwindowgeometry 3840x2160` if the
+application retains its initial window size. `--samples` logs the time
+from each scheduled event to dispatch and submission in microseconds.
+With `--presentation` it also logs the time to Wayland presentation.
+
+### Measuring input latency
+
 Use `--resume-ui` to measure the full writing window with a temporary library.
 Calligraphy, Pen and Highlighter each repeat the same gesture after pauses of
 1, 2, 2 and 1 seconds. Each pause follows an edit. The test records the time
@@ -337,8 +427,10 @@ and the separate release. It pairs each contact with the first frame that
 synchronises after it. The `frames` column counts Qt submissions with new
 input. The compositor can replace a submission before presenting it.
 
-- `p99`, `first_press` and `max_press` measure from each scheduled contact
-  to Qt's `frameSwapped`. The last value covers every pen-down in the case.
+- `median`, `p95`, `p99` and `max` measure from each scheduled contact to
+  Qt's `frameSwapped`. The median averages the two middle values for even
+  counts. P95 and P99 use the nearest rank rounded up. `first_press` is the
+  first pen-down latency and `max_press` covers every pen-down in the case.
 - `dispatch_p99` starts when the GUI thread dispatches the event. Compare
   this with `p99` to investigate stalls. `max_late` and `late_gt5ms` give
   the worst delay before dispatch and the count over one sample period.
@@ -354,7 +446,8 @@ Building the probe requires matching Qt Gui private headers, Qt Wayland
 Client, Wayland protocol tools, the presentation-time XML and a C compiler.
 An explicit request fails if support is unavailable or the data is incomplete.
 The probe counts presented and discarded submissions and estimates
-`p99_present` from the first presented frame carrying each sample.
+`median_present`, `p95_present`, `p99_present` and `max_present` from the
+first presented frame carrying each sample.
 These additional timings are diagnostic. The pass thresholds still apply
 to submission. Neither measurement includes digitiser delay or panel scanout.
 See the [Radeon stress test](VULKAN_STRESS.md) for measurement limits.
@@ -452,9 +545,11 @@ moving a selection, undo and changes in scale.
 On Linux the canvas uses 4× MSAA without depth or stencil attachments.
 The current scene uses axis-aligned rectangular clips. Recheck this setting
 before introducing rotated clips or 3D content. On Wayland, the first
-stylus stroke after a tile rebuild posts one update request so that Qt can
-draw the contact while the compositor is presenting the preceding frame.
-Subsequent strokes use Qt's normal scheduling.
+stylus stroke after the cache has synchronized posts one update request
+so Qt can draw the contact while the compositor presents the preceding
+frame. This applies to single textures and tiles. Contacts in a batch
+that is still building the cache leave that request available for the
+next stroke. Subsequent strokes use Qt's normal scheduling.
 
 On a headless 60 Hz Wayland output with the Radeon 780M (OpenGL,
 1916 × 1054 window, Qt 6.12.1 Release), the old renderer passed the

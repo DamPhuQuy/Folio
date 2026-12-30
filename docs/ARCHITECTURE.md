@@ -58,12 +58,43 @@ stores a position, radius and optional pressure per sample. Drawing and erasing 
 [session history](../app/src/sheet/session/document_history.cpp).
 The render cache never replaces the editable strokes.
 
+The [pen button handler](../app/src/canvas/input/input.cpp) reconciles the
+reported button mask with individual transitions. This covers a side button
+released in the same packet as the pen tip. It defers temporary tool changes
+until the next stroke and clears held buttons when the window loses focus.
+
+### Editing a selection
+
+[Selection tools](../app/qml/SelectionTools.qml) operate on the active
+canvas. The [page transforms](../app/src/page/editing/selection.cpp) compute
+the size and position of the whole group before replacing any objects. A
+rotation uses the original samples at the start of the gesture. The
+[text editor](../app/qml/TextEditor.qml) keeps its draft outside the page
+until Apply and uses the same [line breaks](FORMAT.md#text-wrapping-in-schema-1)
+for display, export and older readers.
+
+The [clipboard owner](../app/src/sheet/output/output.cpp) keeps editable
+objects in a process-local MIME data instance. The public format of a
+selection is a transparent PNG. The [renderer](../app/src/page/objects/paint.cpp)
+paints objects in their usual order, subtracting coverage from unselected
+objects. Replacing the clipboard, even with the same PNG, drops the editable
+selection. Before cutting, Folio writes and verifies a source page in
+`History/Cuts`. This copy survives clipboard changes and process exit.
+
 ### Rendering and ownership
 
 On page load the [scene graph](../app/src/canvas/render/scene.cpp) sizes the paper
 texture for the current zoom and device pixel ratio. A small view can use a
 filtered preview. Zooming beyond its resolution replaces it with the original
 image once. The document keeps the original pixels for saving and export.
+
+Paper sits below a separate ink layer. At a zoom that fits the cache, a
+whole-page drag moves the ink texture. A large paste of ink over an existing
+page can move its own cached layer. Other selections transform individual
+nodes. At higher zoom, visible tiles use the inverse transform to identify
+strokes entering each tile. On release, Folio rebuilds the affected geometry
+from the committed samples. Adjacent strips in settled ink share indexed
+vertices while retaining the same triangles as the live stroke.
 
 The [highlighter](../app/src/canvas/render/stroke_node.cpp) keeps the settled stroke
 and a display image for each active tile. Only the region touched by the

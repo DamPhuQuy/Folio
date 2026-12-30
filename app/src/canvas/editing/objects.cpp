@@ -1,4 +1,5 @@
 #include "canvas/canvas.h"
+#include "page/format/png.h"
 #include "page/limits.h"
 #include "page/objects/objects.h"
 #include "page/paper/paper.h"
@@ -9,7 +10,10 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QImageReader>
+#include <QMimeData>
+#include <QTextCursor>
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <utility>
 
@@ -18,11 +22,11 @@ QString Canvas::putObject(int id, Stroke stroke)
     PageEdit edit;
     if (id)
         edit.before.insert(id, current.strokes.value(id));
-    else {
-        nextId += idStride;
-        id = nextId;
-    }
+    else
+        id = nextId + idStride;
     edit.after.insert(id, std::move(stroke));
+    if (const auto error = objectIssue(edit); !error.isEmpty())
+        return error;
     apply(edit, false);
     if (const auto error = commit(std::move(edit)); !error.isEmpty())
         return error;
@@ -34,8 +38,43 @@ QString Canvas::putObject(int id, Stroke stroke)
     return {};
 }
 
-QString Canvas::textIssue(const QJsonObject &style) const
+QFont Canvas::editorFont(const QJsonObject &style) const
 {
+    return textFont(style);
+}
+
+void Canvas::setEditorSpacing(QQuickTextDocument *document, qreal size) const
+{
+    if (!document || !document->textDocument() || !(size >= 1 && size <= 1024))
+        return;
+    QTextCursor cursor(document->textDocument());
+    cursor.select(QTextCursor::Document);
+    QTextBlockFormat format;
+    format.setLineHeight(size * 1.25, QTextBlockFormat::FixedHeight);
+    cursor.mergeBlockFormat(format);
+}
+
+void Canvas::previewText(int id)
+{
+    if (editingText == id)
+        return;
+    if (editingText)
+        invalidate(editingText);
+    editingText = id;
+    if (editingText)
+        invalidate(editingText);
+    update();
+}
+
+QString Canvas::textIssue(QJsonObject style, qreal left) const
+{
+    if (!(left >= 0 && left <= width()))
+        return "Choose a position on the page.";
+    if (style.contains("frameWidth")) {
+        const auto issue = wrapText(style, qFloor((width() - left) / pageScale + 1e-6));
+        if (!issue.isEmpty())
+            return issue;
+    }
     return textFitError(style, current.documentSize());
 }
 
@@ -43,17 +82,30 @@ QString Canvas::putText(int id, QPointF point, const QJsonObject &style)
 {
     if (!editable())
         return "This document is read-only.";
+    if (!std::isfinite(point.x()) || !std::isfinite(point.y()) || (style.contains("frameWidth") &&
+        (point.x() < 0 || point.x() > width())))
+        return "Choose a position on the page.";
     const auto old = current.strokes.constFind(id);
     if (writing() || (id && (old == current.strokes.cend() || !old->isText())))
         return "This text is no longer available.";
     auto entry = id ? old->object : QJsonObject{{"color", inkColor().name()}};
     entry["txt"] = style.value("txt");
     entry["size"] = style.value("size");
+    if (style.contains("color") && QColor(style["color"].toString()) != QColor(entry["color"].toString()))
+        entry["color"] = style["color"];
     for (auto key : {"bold", "italic", "underline"})
         if (!id || entry.contains(key) || style.value(key) != QJsonValue(false))
             entry[key] = style.value(key);
+    if (style.contains("frameWidth")) {
+        entry["frameWidth"] = style["frameWidth"];
+        if (auto issue = wrapText(entry, qFloor((width() - point.x()) / pageScale + 1e-6)); !issue.isEmpty())
+            return issue;
+    } else if (id && entry["txt"] != old->object["txt"])
+        entry.remove("frame");
     if (id && entry == old->object && point == old->bounds.topLeft())
         return {};
+    if (const auto issue = textFitError(entry, current.documentSize()); !issue.isEmpty())
+        return issue;
     entry["x"] = point.x() / pageScale;
     entry["y"] = point.y() / pageScale;
     Stroke text;
@@ -70,7 +122,9 @@ QString Canvas::putText(int id, QPointF point, const QJsonObject &style)
 static QString readPicture(const QUrl &file, QImage &image, QByteArray &format)
 {
     if (file.isEmpty()) {
-        image = QGuiApplication::clipboard()->image();
+        const auto *clipboard = QGuiApplication::clipboard();
+        const auto *mime = clipboard->mimeData();
+        image = mime && mime->hasFormat("image/png") ? Png::decode(mime->data("image/png")) : clipboard->image();
     } else {
         QFile source(file.toLocalFile());
         if (!file.isLocalFile() || !QFileInfo(source).isFile() || !source.open(QIODevice::ReadOnly)
@@ -118,7 +172,7 @@ QString Canvas::setPaper(const QJsonObject &paper, const QUrl &file)
     return commit(std::move(edit));
 }
 
-QString Canvas::insertPicture(const QUrl &file, QPointF center)
+QString Canvas::makePicture(const QUrl &file, QPointF center, Stroke &picture) const
 {
     if (!editable())
         return "This document is read-only.";
@@ -141,9 +195,16 @@ QString Canvas::insertPicture(const QUrl &file, QPointF center)
                             {"y", std::clamp(pos.y(), 0., qreal(current.documentSize().height() - image.height()))},
                             {"w", image.width()}, {"h", image.height()},
                             {"data", QString::fromLatin1("data:image/" + format + ";base64," + encoded.data().toBase64())}};
-    Stroke picture;
     if (!makeObject(picture, entry, &current))
         return "Picture exceeds this page's image limits. Try a smaller picture.";
+    return {};
+}
+
+QString Canvas::insertPicture(const QUrl &file, QPointF center)
+{
+    Stroke picture;
+    if (const auto error = makePicture(file, center, picture); !error.isEmpty())
+        return error;
     setTool(Select);
     return putObject(0, std::move(picture));
 }
