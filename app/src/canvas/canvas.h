@@ -184,6 +184,7 @@ private:
     void move(QPointF point, qreal pressure, quint64 timestamp);
     void eraseTo(QPointF point);
     void settleTip(QPointF point);
+    void markTipDirty();
     void finish(QPointF point, qreal pressure = 0.5, quint64 timestamp = 0);
     void cancel();
     void apply(const PageEdit &edit, bool reverse);
@@ -241,7 +242,7 @@ private:
     QPointF previous;
     qreal previousPressure = 0;
     quint64 previousTime = 0;
-    QTimer settleTimer;
+    QTimer settleTimer, pendingFrame;
     int nextId = 0;
     int editingText = 0;
     PageEdit pending;

@@ -169,6 +169,13 @@ bool writeContents(Database &db, qint64 id, const Page &page, const QSet<int> *c
                 return db.fail("Inconsistent imported stroke order.");
         }
         storedIds.insert(key);
+        // Plain ink was validated when loaded. Count its samples and empty JSON without rebuilding it.
+        if (changedInk && s.object.isEmpty() && !s.samples.isEmpty() && !changedInk->contains(it.key())) {
+            available -= 2 + s.samples.size() * sampleBytes;
+            if (available < 0)
+                return db.fail("Too much ink on one page.");
+            continue;
+        }
         const auto description = descriptionFor(s);
         if (s.isText() || s.isImage()) {
             if (s.isText() == s.isImage() || s.picture.isNull() || !s.samples.isEmpty())
@@ -179,13 +186,6 @@ bool writeContents(Database &db, qint64 id, const Page &page, const QSet<int> *c
             return db.fail("Invalid stroke or shape.");
         }
 
-        // Unchanged plain ink was validated when loaded. Still charge its samples and the empty JSON object.
-        if (changedInk && description.isEmpty() && !changedInk->contains(it.key())) {
-            available -= 2 + s.samples.size() * sampleBytes;
-            if (available < 0)
-                return db.fail("Too much ink on one page.");
-            continue;
-        }
         const auto json = QJsonDocument(description).toJson(QJsonDocument::Compact);
         available -= json.size() + s.samples.size() * sampleBytes;
         if (available < 0 || json.size() > maxSettings)

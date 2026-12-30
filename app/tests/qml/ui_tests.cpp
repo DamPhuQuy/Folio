@@ -1188,7 +1188,7 @@ private slots:
         QTRY_VERIFY(paste->isVisible());
         click(window->findChild<QQuickItem *>("insertButton"));
         auto *entry = window->findChild<QQuickItem *>("insertPaste");
-        QTRY_VERIFY(entry && entry->isVisible());
+        QTRY_VERIFY(entry && entry->isVisible() && entry->isEnabled());
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(ink->isEnabled());
         QVERIFY(!view->property("placing").toBool());

@@ -128,6 +128,14 @@ void Canvas::eraseTo(QPointF point)
     apply(step, false);
 }
 
+void Canvas::markTipDirty()
+{
+    // A delayed Wayland callback can leave the final samples waiting after tip-up.
+    if (active == Tablet && dirty.isEmpty() && QGuiApplication::platformName().startsWith("wayland"))
+        pendingFrame.start(20);
+    dirty.insert(nextId);
+}
+
 void Canvas::move(QPointF point, qreal pressure, quint64 timestamp)
 {
     if (erasing) {
@@ -141,7 +149,7 @@ void Canvas::move(QPointF point, qreal pressure, quint64 timestamp)
         stencil->drag(point);
     } else if (stencil && stencil->snapping()) {
         stencil->draw(current.strokes[nextId], point, widthMm(), selected == Calligraphy, pressure, profiles[selected]);
-        dirty.insert(nextId);
+        markTipDirty();
     } else if (tool() == Select) {
         dragSelection(point);
     } else if (shapeTool()) {
@@ -161,7 +169,7 @@ void Canvas::move(QPointF point, qreal pressure, quint64 timestamp)
                 const auto tip = stroke.samples.constLast().point;
                 previousPressure = pressure;
                 if (stroke.follow(tip, tip, widthMm(), 0, selected == Calligraphy, pressure, profile)) {
-                    dirty.insert(nextId);
+                    markTipDirty();
                     update();
                 }
             }
@@ -170,7 +178,7 @@ void Canvas::move(QPointF point, qreal pressure, quint64 timestamp)
         // Use a nominal 200 Hz interval for events without distinct timestamps.
         const auto elapsed = timestamp > previousTime ? timestamp - previousTime : 5;
         if (stroke.follow(previous, point, widthMm(), elapsed, selected == Calligraphy, pressure, profile))
-            dirty.insert(nextId);
+            markTipDirty();
         previousPressure = pressure;
         if (stroke.samples.constLast().point != point)
             settleTimer.start(profile.settleMs);
@@ -188,7 +196,7 @@ void Canvas::settleTip(QPointF point)
     auto &stroke = current.strokes[nextId];
     if (stroke.samples.constLast().point != point) {
         stroke.append(point, stroke.samples.constLast().radius, previousPressure);
-        dirty.insert(nextId);
+        markTipDirty();
         update();
     }
 }
@@ -278,7 +286,7 @@ void Canvas::finish(QPointF point, qreal pressure, quint64 timestamp)
         }
         pending.after.insert(nextId, current.strokes.value(nextId));
         // Retire the live pen batch or commit the last translucent tiles on lift.
-        dirty.insert(nextId);
+        markTipDirty();
         update();
     }
     commit(std::exchange(pending, {}));

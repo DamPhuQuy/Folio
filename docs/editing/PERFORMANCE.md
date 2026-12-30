@@ -11,6 +11,7 @@ Các phép đo [V33–V37](VERIFICATION.md#ma-trận-v01v40) dùng ngưỡng đ�
 - Với Wayland, nếu compositor bỏ một khung và khung tiếp theo còn mang mẫu đó, lấy thời điểm của khung được trình chiếu. Ghi riêng số lần bỏ khung và phản hồi thiếu. Đánh giá ngưỡng theo mốc Qt. Giữ lượt có kết quả bất lợi.
 - Tính lại từ nhật ký microgiây. Trung vị lấy trung bình hai phần tử giữa nếu số mẫu chẵn. P95 và P99 lấy hạng làm tròn lên. Kiểm tra từng chuỗi theo ngưỡng trước khi gộp số liệu. Với hành động đơn như Copy, một lần thực hiện là một mẫu.
 - Đảo thứ tự hai phiên bản giữa các cặp. Dùng cùng bộ Natural mặc định và 400 mẫu mỗi bút. Tính [trung vị phần trăm thay đổi CPU theo cặp](../settings/PERFORMANCE.md#quy-trình-so-sánh-đề-xuất) cho từng bút. Tách các lượt có xuất PDF và sao lưu vì khối lượng công việc nền có thể khác nhau.
+- Trong hồ sơ trống có cảnh báo `QFSFileEngine::open: No file name specified`. Đã tái hiện khi chỉ khởi tạo `QGuiApplication`. Ngăn xếp dừng ở `ConfigManager::loadFromPath` của trình cắm giao diện `qt6engine` trên máy. Giữ nguyên môi trường này cho cả hai bản.
 
 ## V34 · Chỉnh sửa và viết tiếp sau khi dán
 
@@ -98,6 +99,25 @@ Khi gộp, số lần ghi cho 42 nét còn 3. Ở bảy cặp thăm dò, cả 29
 Lượt thăm dò chuyển trang sau khi gộp đạt 31/32 chuỗi. Ở 4K, lần chạm sang trang kế sau 5 giây mất 22,408 ms nhưng P99 của chuỗi là 37,946 ms. Tại mẫu 35, phần chuẩn bị khung mất 29,162 ms.
 
 Đo riêng CPU từng luồng ở 1180 × 800 cho đến khung cuối theo Q40, tách lệnh lưu sau cùng. Trong sáu bộ sau lượt đầu, CPU bản gộp tăng 3,378% so với v0.3.1. Luồng giao diện tăng 11,8 ms theo trung vị chênh lệch từng cặp. Kể cả lượt đầu, v0.3.1 trượt 4/294 nét, bản dùng lịch cũ 2/294 và bản gộp 2/294. Mẫu chậm nhất của bản gộp mất 236,761 ms, gồm 235,923 ms trễ trước khi gửi sự kiện. Chưa xác định nguyên nhân. Đã bỏ thông báo trạng thái trùng khi trang đang chờ lưu và tránh kiểm tra clipboard mỗi lần nhấc bút khi nút Paste đang ẩn.
+
+### Kiểm tra lại bằng bộ đo tích hợp
+
+Mã `7b8de3f` bổ sung [`--burst`](../NATIVE.md#measuring-input-latency). Đo từ trước nét đầu tới khung cuối, sau đó lưu, mở lại và đối chiếu 5.042 nét. Có 17 cặp mỗi kích thước. Cả 68 tiến trình đều đọc lại đúng nội dung, đủ 57.120 mẫu đầu vào và đủ phản hồi Wayland. Tính trung vị CPU riêng ở 16 cặp nóng. Số lượt vượt độ trễ tính cả lượt nguội.
+
+| Cửa sổ | CPU so với v0.3.1 | Trượt ở v0.3.1 | Trượt ở `7b8de3f` | P99 xấu nhất ở `7b8de3f` (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| 1180 × 800 | +5,0222% | 1/714 | 0/714 | 31,791 |
+| 3840 × 2160 | +2,6653% | 7/714 | 5/714 | 85,935 |
+
+Ở 1180 × 800, CPU vượt ngưỡng 5%. Ở 4K có cả lần chờ yêu cầu cập nhật 57,910 ms và lần mất 58,902 ms ở bước đổi bộ đệm. Cuối đợt, có tiến trình đối chứng dùng 1,380 giây CPU trong hơn 34 giây thực. Chỉ số áp lực I/O của Linux trong 60 giây đạt 46,58% ở mức `some`. Chỉ số này đo toàn máy. Chưa thể gán từng lần trượt cho một tiến trình khác.
+
+Trong đợt thăm dò riêng `workload`, mỗi kích thước có một cặp nguội. Cả hai bản đều đạt 35/36 chuỗi viết tiếp nếu chỉ có tự lưu. Khi ứng dụng khác đọc PNG, v0.3.1 trượt cả 36 chuỗi và `7b8de3f` đạt cả 36. Kết quả tương tự khi chạy thêm xuất PDF và sao lưu. Ở tải kết hợp, P99 xấu nhất của ứng viên là 16,726 ms. Đã đối chiếu đầy đủ 72 ảnh nhận từ ứng viên.
+
+### Yêu cầu vẽ cuối trên Wayland
+
+[Ca hồi quy](../../app/tests/canvas/ink_tests.cpp) giữ lại yêu cầu cập nhật đầu tiên của cửa sổ khi vẽ nét ngắn. Trước khi sửa, cả ba lượt đều hết thời gian chờ khung hình. [Khi nhận mẫu bút](../../app/src/canvas/input/gesture.cpp), Folio bắt đầu tính giờ từ lúc có mực chưa đồng bộ. Sau khoảng 20 ms, nếu cửa sổ vẫn hiển thị và Qt chưa lấy dữ liệu, [canvas](../../app/src/canvas/canvas.cpp) gửi lại một yêu cầu cập nhật. Cả ba lượt sau sửa đều thấy khung hình và viết tiếp được. Cách xử lý này không rút ngắn thời gian đợi khi luồng giao diện đang bị chặn hoặc khi driver đã bắt đầu đổi bộ đệm.
+
+Đồng thời, mục Paste trong Insert chỉ theo dõi trạng thái bút khi menu mở. Khi tự lưu, Folio đếm dung lượng của nét thường đã kiểm tra và chưa đổi trước khi dựng mô tả đối tượng. [Kiểm thử lưu từng phần](../../app/tests/document/document_tests.cpp) xác nhận từ chối nét thiếu mẫu và không ghi lại các hàng nguyên vẹn.
 
 ## Lượt bị gián đoạn
 

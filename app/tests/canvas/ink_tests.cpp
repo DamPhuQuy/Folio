@@ -538,6 +538,31 @@ private slots:
         }
     }
 
+    void delayedTabletFrame()
+    {
+        if (!QGuiApplication::platformName().startsWith("wayland"))
+            QSKIP("Wayland frame scheduling");
+        Surface s;
+        QVERIFY(showForCapture(s.window));
+        struct Delay : QObject {
+            int requests = 0;
+            bool eventFilter(QObject *, QEvent *event) override
+            {
+                return event->type() == QEvent::UpdateRequest && ++requests == 1;
+            }
+        } delay;
+        s.window.installEventFilter(&delay);
+        QSignalSpy frame(&s.window, &QQuickWindow::frameSwapped);
+        s.stroke({10, 40}, {80, 40});
+        QTRY_VERIFY_WITH_TIMEOUT(!frame.isEmpty(), 300);
+        QVERIFY(delay.requests >= 2);
+        QCOMPARE(s.canvas.sheet().strokes.size(), 1);
+        frame.clear();
+        s.stroke({10, 60}, {80, 60});
+        QTRY_VERIFY_WITH_TIMEOUT(!frame.isEmpty(), 300);
+        QCOMPARE(s.canvas.sheet().strokes.size(), 2);
+    }
+
     void denseInkRemainsVisibleAndEditable()
     {
         Surface s;

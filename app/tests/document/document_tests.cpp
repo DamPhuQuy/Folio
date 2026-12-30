@@ -337,6 +337,9 @@ private slots:
         QVERIFY(actual != loaded.background.convertToFormat(QImage::Format_RGB32));
         QCOMPARE(actual, rendered(page));
         const auto revision = file.revision;
+        auto incomplete = page;
+        incomplete.strokes[24].samples.clear();
+        QVERIFY(!save(file, 0, incomplete, error, &changed));
         page.strokes[1032].samples.first().radius = -1;
         QVERIFY(!save(file, 0, page, error, &changed));
         page.strokes[1032].samples.first().radius = 2;

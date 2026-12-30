@@ -45,6 +45,11 @@ Canvas::Canvas(QQuickItem *parent) : QQuickItem(parent), baseLayer(new BaseLayer
     settleTimer.setSingleShot(true);
     settleTimer.setTimerType(Qt::PreciseTimer);
     connect(&settleTimer, &QTimer::timeout, this, [this] { settleTip(previous); });
+    pendingFrame.setSingleShot(true);
+    connect(&pendingFrame, &QTimer::timeout, this, [this] {
+        if (!dirty.isEmpty() && host && host->isExposed() && isVisible())
+            QCoreApplication::postEvent(host, new QEvent(QEvent::UpdateRequest));
+    });
 
     // Handle tablet events before Qt Quick converts an unhandled pen to a mouse.
     host = window();

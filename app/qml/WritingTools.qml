@@ -317,7 +317,12 @@ GridLayout {
                 width: 220
                 FolioMenu.Entry { text: "Text   (T)"; onTriggered: tools.ink.tool = InkCanvas.Text }
                 FolioMenu.Entry { text: "Picture…"; onTriggered: tools.pictureRequested() }
-                FolioMenu.Entry { objectName: "insertPaste"; text: "Paste"; enabled: !tools.ink.readOnly && !tools.ink.writing; onTriggered: tools.pasteRequested() }
+                FolioMenu.Entry {
+                    objectName: "insertPaste"
+                    text: "Paste"
+                    enabled: insertMenu.visible && !tools.ink.readOnly && !tools.ink.writing
+                    onTriggered: tools.pasteRequested()
+                }
                 MenuSeparator {}
                 FolioMenu.Entry { text: "Line   (L)"; onTriggered: tools.ink.tool = InkCanvas.Line }
                 FolioMenu.Entry { text: "Arrow"; onTriggered: tools.ink.tool = InkCanvas.Arrow }
