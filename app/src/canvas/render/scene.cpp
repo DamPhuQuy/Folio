@@ -377,8 +377,14 @@ void Canvas::cacheInk()
 
 QSGNode *Canvas::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
 {
-    // The timer may still fire after another edit has dirtied the page.
-    tipPending = false;
+    if (std::exchange(tipPending, false)) {
+        tipFrame = Submitting;
+        auto *surface = window();
+        connect(surface, &QQuickWindow::afterFrameEnd, this, [this, surface] {
+            if (host == surface && std::exchange(tipFrame, Idle) == Requested)
+                surface->requestUpdate();
+        }, Qt::ConnectionType(Qt::QueuedConnection | Qt::SingleShotConnection));
+    }
     return syncPage(old, false);
 }
 

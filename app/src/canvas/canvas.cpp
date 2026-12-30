@@ -63,8 +63,12 @@ void Canvas::itemChange(ItemChange change, const ItemChangeData &data)
     if (change == ItemSceneChange) {
         cancel();
         resetButtons();
-        if (host)
+        if (host) {
             host->removeEventFilter(this);
+            if (tipFrame == Requested)
+                host->requestUpdate();
+        }
+        tipFrame = Idle;
         host = data.window;
         if (host)
             host->installEventFilter(this);

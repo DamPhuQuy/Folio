@@ -155,6 +155,41 @@ Trên `7c77bc3`, cả 66 chuỗi Natural với 400 mẫu đều đạt. Mức t�
 
 Trong 420 lần đổi tab mỗi bản, v0.3.1 có ba lần quá 100 ms và `7c77bc3` có một lần. Ở lần 127,913 ms của ứng viên, lệnh chuyển tài liệu chiếm 122,370 ms. Trong mười tiến trình chẩn đoán 4K, cả mười đều ghi vị trí trang ở lần chuyển tab đầu sau khi cuộn qua 20 trang. Riêng bước lưu vị trí mất tới 70,306 ms. Folio hiện giữ vị trí từng sổ trong bộ nhớ khi đổi tab nhanh và ghi các vị trí cùng đợt cập nhật sổ gần đây. Khi đóng tab hoặc kết thúc phiên, Folio ghi ngay. Nếu ứng dụng bị dừng đột ngột khi đang chờ, lần mở sau có thể dùng vị trí cũ. Nội dung sổ vẫn được lưu trước khi rời tab.
 
+### Ghi cấu hình giữa các nét
+
+Trên `c40baab`, cả 42 chuỗi trên trang dày, 420 lượt đổi tab và 66 chuỗi Natural đều đạt. Mức tăng CPU lớn nhất trong bài 400 mẫu là 4,105% với bút thư pháp ở 1180 × 800. Bài `--burst` vẫn trượt. Cả 68 tiến trình đọc lại đủ 5.042 nét. Từng bản có 714 nét mới mỗi kích thước, gồm cả lượt nguội.
+
+| Cửa sổ | CPU so với v0.3.1, 16 cặp nóng | Trượt ở v0.3.1 | Trượt ở `c40baab` | P99 xấu nhất ở `c40baab` (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| 1180 × 800 | +6,9493% | 2 | 2 | 518,061 |
+| 3840 × 2160 | +4,7648% | 1 | 8 | 252,960 |
+
+Trong hai lần trượt ở nét thứ ba, Folio nhận đủ mẫu và chờ 35,890 hoặc 39,879 ms đến yêu cầu cập nhật. Hai lần trượt dài nhất ở mỗi cỡ cửa sổ lại nằm ở bước đổi bộ đệm, lần lượt 516,573 và 252,422 ms. Khi lần đổi bộ đệm ở 1180 × 800 kéo dài, bộ đếm thời gian đồ họa của tiến trình đứng yên qua hai lần đọc cách nhau 200 ms, trong khi tiến trình dùng gần trọn một lõi CPU. Không gán những lần trượt này cho thao tác ghi cấu hình.
+
+[32 lượt chẩn đoán](measurements/m7/tool-save.tsv) dùng năm nét đầu của bài `--burst` ở 1180 × 800. Ghi thời điểm đổi sang Pen, nhấc bút, lưu `lastTools` và gửi khung. Xen kẽ lịch của RC5 (`base`) với lịch bắt đầu lại 180 ms mỗi lần nhấc khi còn hẹn ghi (`after`). Ở tám cặp đầu, lịch cũ ghi trùng lúc chờ khung của nét trong bốn lượt, cả hai lịch đều đạt độ trễ. Ở tám cặp sau, chèn thêm 38 ms vào riêng bước lưu cấu hình trên cả hai bản đo. Lịch cũ trượt cả ba lần ghi trùng lần chạm thứ hai, P99 xấu nhất 68,861 ms. Lịch mới ghi sau khung cuối ở cả 16 lượt, P99 xấu nhất 19,267 ms. Giữ riêng các lượt chèn trễ khỏi số liệu nghiệm thu.
+
+[Ca kiểm thử](../../app/tests/settings/settings_tests.cpp) tái hiện việc ghi khi mới nhấc bút được 120 ms. [Lịch mới](../../app/src/settings/settings.cpp) chỉ đặt lại hẹn giờ khi có yêu cầu ghi còn chờ. Lỗi ghi vẫn cần Retry. Đóng bình thường vẫn ghi ngay. Nếu ứng dụng dừng đột ngột trong đợt viết, lựa chọn bút mới có thể chưa được ghi. Tự lưu nội dung sổ dùng lịch riêng.
+
+### Cấp thêm bộ đệm khi gửi khung
+
+Mười lần chạy bản chẩn đoán ở 4K ghi thời gian các lệnh DRM của chính tiến trình. Ở nét mất 62,209 ms, lệnh `AMDGPU_GEM_CREATE` trong bước chuẩn bị khung chiếm 45,858 ms. Ở nét mất 98,944 ms, lệnh đó trong bước đổi bộ đệm chiếm 97,727 ms, gồm 94,636 ms CPU trong nhân Linux. Lần thử nạp đầu dò đầu tiên kết thúc bằng SIGSEGV trước khi bắt đầu đo. Đã liên kết đầu dò với libdrm và kiểm tra địa chỉ hàm trước khi gọi. Bộ đo nghiệm thu và AppImage đều chạy trực tiếp, không nạp đầu dò.
+
+Đo tiếp năm lượt mỗi kích thước. Tại 4K, cả 17 lần cấp thêm vùng nhớ 33.751.040 byte đều xảy ra sau hai lần đồng bộ cách nhau dưới 1 ms. Ngăn xếp cho thấy Mesa tạo ảnh phục vụ EGL. Ví dụ, một mẫu mới đến giữa lúc Qt lấy dữ liệu và lúc gửi khung. Qt nhận yêu cầu vẽ kế tiếp sau 224 µs, rồi đồng bộ lần nữa chỉ 20 µs sau khi khung trước kết thúc.
+
+Đã thử hai cách trên cùng lịch lưu cấu hình mới. Mỗi cách có sáu cặp đảo thứ tự ở từng kích thước. Mỗi lượt dùng 42 nét như `--burst`.
+
+1. Hoãn đánh dấu canvas cần vẽ (`coalesce`). Trong 9 lần đồng bộ, bộ đo đã thấy mẫu mới nhưng nút đồ họa của canvas chưa lấy mẫu đó. Đã bỏ cách này.
+2. Giữ nguyên việc đánh dấu canvas, [gộp yêu cầu cập nhật cửa sổ](../../app/src/canvas/input/input.cpp) trong lúc đang gửi khung mực trên Wayland (`pace`). [Khi Qt báo kết thúc khung](../../app/src/canvas/render/scene.cpp), yêu cầu cập nhật lại nếu đang có lệnh chờ. Đã đối chiếu mẫu của từng lần đồng bộ với lúc canvas cập nhật. Cả 12 lượt bật cách này đều khớp và mở lại đúng 5.042 nét.
+
+| Cửa sổ | Gộp yêu cầu | Cấp thêm bộ đệm màn hình | Khung mực bị Wayland bỏ | Số nét trượt / 252 | P99 xấu nhất (ms) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1180 × 800 | Tắt | 28 | 178 | 0 | 21,463 |
+| 1180 × 800 | Bật | 6 | 0 | 0 | 21,994 |
+| 3840 × 2160 | Tắt | 37 | 149 | 1 | 47,662 |
+| 3840 × 2160 | Bật | 6 | 0 | 0 | 23,610 |
+
+[Dữ liệu khung](measurements/m7/frames.tsv) ghi `original` cho lượt tắt và `wait` cho lượt bật. `unmatched_syncs` chỉ đo ở lượt bật. [Lệnh chậm từ 1 ms](measurements/m7/alloc.tsv) ghi `-1` khi chưa thu kích thước. [Mã băm](measurements/m7/probes.tsv) đối chiếu 68 bộ nhật ký gốc. Các số đo có đầu dò dùng để chẩn đoán. Đánh giá CPU và độ trễ phát hành dựa trên bản Release riêng.
+
 ## Lượt bị gián đoạn
 
 Hai lượt tải ở 1180 × 800 dừng tại 244,412 giây (188 vòng hoàn chỉnh) và 624,431 giây (485 vòng). Lượt đầu thiếu mẫu DRM. Lượt sau dừng do SIGTERM và có một lần trượt ở vòng 129. P99 là 52,485 ms, khoảng cập nhật 55,342 ms và bước chuẩn bị khung mất 40,756 ms. Chưa xác định được nguyên nhân của lần trượt. Kiểm tra tính toàn vẹn SQLite và khóa ngoại đạt trên toàn bộ 20 tệp còn lại. Cả hai lượt đều thiếu bước đối chiếu nội dung sau khi đóng và mở lại, nên chưa đủ cho V37.

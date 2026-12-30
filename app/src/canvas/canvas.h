@@ -244,6 +244,7 @@ private:
     quint64 previousTime = 0;
     QTimer settleTimer, pendingFrame;
     bool tipPending = false;
+    enum TipFrame { Idle, Submitting, Requested } tipFrame = Idle;
     int nextId = 0;
     int editingText = 0;
     PageEdit pending;

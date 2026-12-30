@@ -85,7 +85,8 @@ void Settings::setWriting(bool writing)
     contact = writing;
     emit writingChanged();
     if (!contact) {
-        if (std::exchange(deferredWrite, false))
+        // A pending tool save can otherwise block the final frame or the next press.
+        if (std::exchange(deferredWrite, false) || flush.isActive())
             flush.start(180);
         if (std::exchange(deferredRead, false))
             QMetaObject::invokeMethod(this, &Settings::reload, Qt::QueuedConnection);

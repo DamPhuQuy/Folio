@@ -182,6 +182,24 @@ private slots:
         QTRY_COMPARE(other.value("penWidth").toDouble(), 2.3);
     }
 
+    void toolSaveWaitsForQuietAfterLift()
+    {
+        QTemporaryDir tmp;
+        Settings active(tmp.path(), false);
+        const auto file = tmp.filePath("settings.json");
+        const auto before = bytes(file);
+        const QVariantMap tools{{"defaultTool", 1}};
+        QVERIFY(active.setValue("lastTools", tools));
+        active.setWriting(true);
+        QTest::qWait(100);
+        active.setWriting(false);
+        QTest::qWait(120);
+        QCOMPARE(bytes(file), before);
+        QTRY_VERIFY(bytes(file) != before);
+        Settings reopened(tmp.path(), false);
+        QCOMPARE(reopened.value("lastTools").toMap(), tools);
+    }
+
     void failedWriteNeedsRetry()
     {
         QTemporaryDir tmp;

@@ -542,6 +542,28 @@ private slots:
         }
     }
 
+    void tabletUpdatesDuringSubmission()
+    {
+        if (!QGuiApplication::platformName().startsWith("wayland"))
+            QSKIP("Wayland frame scheduling");
+        Surface s;
+        QVERIFY(showForCapture(s.window));
+        QSignalSpy updates(&s.window, &QQuickWindow::afterAnimating);
+        QEvent sync(QEvent::UpdateRequest);
+        s.tablet(QEvent::TabletPress, {10, 40}, .5);
+        QCoreApplication::sendEvent(&s.window, &sync);
+        QCOMPARE(updates.size(), 1);
+        // Deliver the next input before the GUI thread handles the completed frame.
+        s.tablet(QEvent::TabletMove, {80, 40}, .7);
+        s.tablet(QEvent::TabletRelease, {80, 40}, 0);
+        QCoreApplication::sendEvent(&s.window, &sync);
+        QCOMPARE(updates.size(), 1);
+        QTRY_VERIFY_WITH_TIMEOUT(updates.size() > 1, 300);
+        QCOMPARE(s.canvas.sheet().strokes.last().samples.last().point, QPointF(80, 40));
+        s.stroke({10, 60}, {80, 60});
+        QCOMPARE(s.canvas.sheet().strokes.size(), 2);
+    }
+
     void delayedTabletFrame()
     {
         if (!QGuiApplication::platformName().startsWith("wayland"))

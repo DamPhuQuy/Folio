@@ -8,7 +8,7 @@
 | Bộ gõ, giao diện và trợ năng | Đã thử Telex bằng Fcitx5 và Lotus, các tỷ lệ hiển thị và điều hướng AT-SPI. Chưa nghe trình đọc màn hình | Chưa chạy |
 | Bút thật và nút vật lý | GAOMON gửi tín hiệu cả hai nút. Đã phát lại chuỗi sau khi sửa. Còn một số ca cần thử trực tiếp [ở M4](#m4--hai-nút-hông) | Chưa chạy |
 | OpenGL trên GPU vật lý và tải kéo dài | Đã chạy thử trên Radeon 780M. Xem [phương pháp đối chứng và lượt bị gián đoạn](PERFORMANCE.md) | Chưa chạy |
-| Gói cài đặt và quyết định phát hành | Chưa chạy | Chưa chạy |
+| Gói cài đặt và quyết định phát hành | [AppImage RC5 đã qua thử nghiệm cục bộ](#m8--appimage-linux-x86-64). Chưa phát hành | Chưa dựng ZIP |
 
 ## M0 · Đối chứng Linux
 
@@ -206,6 +206,24 @@ Cả sáu tệp thử qua `integrity_check` và `foreign_key_check`. Đã đối
 Đã kiểm tra riêng điều hướng bàn phím trong cửa sổ thật qua AT-SPI, gồm thứ tự Tab, tên, trạng thái và tiêu điểm. Bổ sung tên ô cỡ chữ, sửa đường Tab trong khung chữ. Ca xuất PDF ở kích thước nhỏ nay kiểm tra cả kích thước thực của cửa sổ sau khi trình quản lý cửa sổ xếp ô. **Chưa xác minh** lời đọc thực tế bằng trình đọc màn hình.
 
 Khi so nút Done giữa General và Writing ở 750 × 480 trên OpenGL, 5/10 cặp ảnh giống hệt. Năm cặp còn lại khác đúng một điểm ảnh ở cạnh chữ trong 2.664 điểm ảnh, tối đa một mức trên thang 0–255. [Bài thử](../../app/tests/qml/ui_tests.cpp) vẫn kiểm tra đúng kích thước và độ trong suốt của từng điểm ảnh. Chỉ trên OpenGL mới cho phép mỗi kênh RGB sai lệch một mức. Bản dựng phần mềm vẫn so toàn bộ ảnh chính xác.
+
+## M8 · AppImage Linux x86-64
+
+**V38 · Ứng viên cục bộ.** Dựng từ `c40baab0925cc9c10df45e397afd870b39eab986`, cây `app` là `176d6f0819b766ed7259760ac02fb2e0cccf8936`. Tách nguồn bằng `git archive` trên máy. Bản thử dùng số phiên bản 0.4.0 của ứng dụng. Tên RC5 chỉ lần dựng trong hồ sơ kiểm tra.
+
+| Kiểm tra | Kết quả |
+| --- | --- |
+| Máy Linux, Qt 6.12.1, GCC 16.2.1, Release | `ink_qmllint` đạt, CTest ngoài màn hình 21/21. OpenGL trên Radeon 780M đạt 26 ca nét, 27 đầu vào, 19 chỉnh sửa, 33 giao diện, 9 xuất và 3 cho clipboard. Số QtTest tính cả khởi tạo và kết thúc. |
+| Cài vào thư mục trống | Đúng phiên bản, nhận MIME `application/x-folio`, qua `--smoke-test` bằng phần mềm. Dùng GIO và mục `Exec=folio %f` mở bản sao cũ có tên tiếng Việt và dấu cách. Sau khi đóng, tệp giống bản nguồn từng byte. |
+| Dựng AppImage | Ubuntu 24.04 x86-64, Qt 6.12.1, GCC 14.2, Release. Lượt đầu dừng bằng SIGTERM tại bước 58/304. Lượt sau hoàn tất 304/304 bước và đạt CTest 21/21. |
+| Kiểm tra gói bằng phần mềm | `--version` trả `Folio 0.4.0`. Qua `--smoke-test` trên Ubuntu 24.04 tách khỏi môi trường dựng và khi chạy AppImage trên máy. Đã kiểm tra thư viện Qt kèm gói, trình cắm JPEG, Wayland, offscreen, MIME, giấy phép và danh mục phần mềm Qt. |
+| Thử trong phiên đồ họa riêng | Dùng OpenGL trên GPU thật với con trỏ mô phỏng. Ảnh vùng trang thứ nhất khi chạy AppImage trực tiếp qua `APPIMAGE_EXTRACT_AND_RUN=1` khớp từng điểm ảnh với bản giải nén. |
+
+Gói `Folio-0.4.0-x86_64.AppImage` có 53.017.080 byte. SHA-256 là `1d083c77802a9855f39930558e4f195730cc3cee5d919e4535ecacab7dd47ac9`. Đã đối chiếu lại với tệp `.sha256` sau kiểm thử. Gói chưa ký.
+
+**Cách dựng.** Dùng các lớp Ubuntu và Qt sẵn có trong Docker cục bộ, gồm cả gói phát triển GIF cũ. Folio không liên kết thêm libgif. Dùng bản lưu của linuxdeploy, plugin Qt, runtime và giấy phép ICU. Kiểm tra cả bốn SHA-256 theo [Dockerfile](../../packaging/linux/Dockerfile). Các bước biên dịch, thử, đóng gói và chạy gói đều tắt mạng, giới hạn hai công việc biên dịch đồng thời. CMake cảnh báo về GuiPrivate dùng để đo trình chiếu Wayland trong `ink-benchmark`. Gói ứng dụng mang đúng bản Qt đã dùng để dựng.
+
+**Đọc chéo.** Dùng hai bản sao riêng, một của v0.3.1 với 9 đối tượng và một của v0.4.0 với 11 đối tượng. Mỗi bản có hai trang. Viết một nét ngang, lưu và đóng. Mở lại, chọn riêng nét mới, xoay 90°, lưu, đóng, mở bằng AppImage v0.3.1 rồi mở lại trong RC5. Sau cả bốn bước trên mỗi bản, kiểm tra SQLite, khóa ngoại, số đối tượng và schema 1 đều đạt. 20 đối tượng gốc giữ nguyên dữ liệu, ba mẫu mỗi nét mới giữ lực và bán kính sau khi xoay. Vùng trang 296 × 420 px khi mở lại trong RC5 trùng với lúc vừa sửa.
 
 ## Ma trận V01–V40
 

@@ -83,6 +83,11 @@ void Canvas::handleButton(Qt::MouseButton key, bool pressed, bool tipDown)
 bool Canvas::eventFilter(QObject *, QEvent *event)
 {
     const auto type = event->type();
+    // A second submission before Wayland has the first can allocate another full window buffer.
+    if (type == QEvent::UpdateRequest && tipFrame != Idle) {
+        tipFrame = Requested;
+        return true;
+    }
     if (type == QEvent::Resize) {
         emit pixelDensityChanged();
         if (baseLayer->lastInkId)
