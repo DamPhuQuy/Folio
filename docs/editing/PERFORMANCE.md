@@ -2,6 +2,30 @@
 
 Các phép đo [V33–V37](VERIFICATION.md#ma-trận-v01v40) dùng ngưỡng đã chốt trong [Q38–Q41](SPEC.md). Xem [các lệnh chạy](../NATIVE.md#editing-benchmarks) trước khi thử trên một phiên đồ họa riêng. Các ca clipboard thay nội dung đang sao chép.
 
+## Kết quả RC11 · 31/12/2026
+
+**RC11 `62a2f90` đạt 4.828/4.828 phép kiểm tra trong 290 lượt hoàn chỉnh.** Toàn bộ đợt `rc11` gồm 472 tiến trình, 541.920 mẫu và 20 kịch bản. Mỗi phép kiểm tra là một chuỗi thao tác có nhiều mẫu hoặc một hành động được tính thời gian. [Lượt dở dang](#các-lượt-chưa-hoàn-tất-khi-đo-rc11) và [thử tải 30 phút](#v37--30-phút-trên-10-tab) được ghi riêng.
+
+| Phạm vi | Lượt chạy | Mẫu | Số phép đạt | Số phép trượt |
+| --- | ---: | ---: | ---: | ---: |
+| 11 kịch bản chung trên v0.3.1 | 182 | 252.360 | 3.429 | 523 |
+| 11 kịch bản chung trên RC11 | 182 | 252.360 | 3.952 | 0 |
+| 9 kịch bản chỉnh sửa riêng của RC11 | 108 | 37.200 | 876 | 0 |
+
+Trong 523 lần trượt ở v0.3.1 có 504 chuỗi khi ứng dụng khác đọc clipboard, 14 lần chạm sang trang bên, hai nét ngắn và ba lần chuyển tab. Cả hai bản đều có kết quả Wayland cho mọi mẫu. Trong 95.812 khung Qt gửi có mẫu mới trên RC11, Wayland trình chiếu 94.308 khung và bỏ qua 1.504 khung trung gian.
+
+| Chỉ số RC11 trong các lượt chuẩn | Cao nhất | Ngưỡng |
+| --- | ---: | ---: |
+| Khởi động tới khi viết được, 34 lượt nguội | 391,145 ms | 1.000 ms |
+| Khởi động tới khi viết được, 194 lượt nóng | 418,555 ms | 1.000 ms |
+| Chạm đầu khi viết | 26,339 ms | 33,3 ms |
+| P99 của từng chuỗi viết | 24,215 ms | 33,3 ms |
+| Khoảng giữa các cập nhật khi viết | 28,284 ms | 50 ms |
+| Bộ đệm trang và ảnh thu nhỏ | 209.964.736 byte | 268.435.456 byte |
+| Undo và Redo | 262.720.256 byte | 268.435.456 byte |
+
+Thời gian viết trong bảng tính đến lúc Qt gửi khung. Nếu tính đến lúc Wayland báo trình chiếu, P99 cao nhất của một chuỗi viết trên RC11 là 35,887 ms. Hai mốc này đều chưa đo được độ trễ từ tiếp xúc bút thật đến lúc điểm ảnh trên màn hình phát sáng.
+
 ## Phương pháp
 
 - Máy Ryzen 7 8840HS, Radeon 780M, Linux 7.3.11-2-omarchy, Mesa 26.3.1, OpenGL 4.6, MSAA 4×. Chế độ nguồn balanced, bộ điều tốc powersave. Xác minh tên trình dựng của Qt và thời gian `drm-engine-gfx` tăng trên thiết bị PCI `0000:03:00.0` của chính tiến trình.
@@ -55,16 +79,18 @@ Sau mỗi lần cắt, lưu lại và xác nhận trang nguồn trống. Đọc 
 
 Mỗi hàng có 252 chuỗi cho mỗi bản, gồm hai kích thước cửa sổ, một lượt nguội và sáu lượt nóng mỗi kích thước. Mỗi lượt viết 18 chuỗi bằng Calligraphy, Pen và Highlighter, nghỉ 1, 2 hoặc 5 giây. Cả sáu ca đều bật tự lưu. Các cột thời gian lấy giá trị xấu nhất của từng chuỗi, đơn vị ms. Ngưỡng 33,3 ms áp dụng cho lần chạm đầu và P99 ở Qt. Cột Wayland ghi riêng để thấy thời gian tới lúc trình chiếu.
 
-| Tác vụ thêm | Trượt v0.3.1 | Trượt RC10 | Chạm đầu RC10 | P99 Qt v0.3.1 | P99 Qt RC10 | Khoảng cập nhật RC10 | P99 Wayland RC10 |
+| Tác vụ thêm | Trượt v0.3.1 | Trượt RC11 | Chạm đầu RC11 | P99 Qt v0.3.1 | P99 Qt RC11 | Khoảng cập nhật RC11 | P99 Wayland RC11 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Không | 0 | 0 | 6,575 | 17,969 | 19,355 | 18,780 | 33,653 |
-| Xuất PDF | 0 | 0 | 4,801 | 17,293 | 18,262 | 19,645 | 32,833 |
-| Sao lưu | 0 | 0 | 6,178 | 17,607 | 18,793 | 17,787 | 33,157 |
-| Xuất PDF và sao lưu | 0 | 0 | 4,930 | 17,011 | 17,960 | 20,268 | 32,880 |
-| Đọc clipboard | 252 | 0 | 5,182 | 155,195 | 19,462 | 19,851 | 33,511 |
-| Đọc clipboard, xuất PDF và sao lưu | 252 | 0 | 4,959 | 210,104 | 18,129 | 19,811 | 32,933 |
+| Không | 0 | 0 | 6,402 | 17,881 | 18,690 | 18,256 | 33,059 |
+| Xuất PDF | 0 | 0 | 5,720 | 17,220 | 18,190 | 20,838 | 32,866 |
+| Sao lưu | 0 | 0 | 4,386 | 16,918 | 18,066 | 20,202 | 32,985 |
+| Xuất PDF và sao lưu | 0 | 0 | 5,029 | 16,951 | 17,947 | 18,458 | 32,842 |
+| Đọc clipboard | 252 | 0 | 5,521 | 166,126 | 18,393 | 19,007 | 33,153 |
+| Đọc clipboard, xuất PDF và sao lưu | 252 | 0 | 6,113 | 179,566 | 18,116 | 18,176 | 32,887 |
 
-**RC10 đạt 1.512/1.512 chuỗi.** Khi có ứng dụng khác đọc clipboard, cả hai bản đều gửi đúng 504/504 ảnh PNG. Trên v0.3.1, lần chạm đầu chậm nhất mất 208,722 ms. Trong bốn ca còn lại, P99 xấu nhất của RC10 cao hơn đối chứng từ 0,949 đến 1,386 ms. Hai bản đều đạt ngưỡng. Khối lượng nền có khác biệt. RC10 xử lý 2.878.601 trang PDF và 292.952 lượt sao lưu, v0.3.1 xử lý 2.807.704 trang và 307.143 lượt sao lưu. Một lượt đối chứng bị gián đoạn được [ghi riêng](#lượt-bị-gián-đoạn).
+**RC11 đạt 1.512/1.512 chuỗi trong các lượt hoàn chỉnh.** Trong hai ca có ứng dụng khác đọc clipboard, cả hai bản đều gửi đúng 504/504 ảnh PNG. v0.3.1 trượt cả 504 chuỗi, lần chạm đầu chậm nhất mất 178,482 ms. Trên RC11, chạm đầu chậm nhất ở hai ca đó mất 6,113 ms.
+
+Trong bốn ca không đọc clipboard, cả hai bản đều đạt. P99 cao nhất của RC11 cao hơn đối chứng từ 0,809 đến 1,148 ms tùy ca. Khối lượng nền khác nhau. RC11 xử lý 2.757.088 trang PDF và 291.926 lượt sao lưu, v0.3.1 xử lý 2.686.913 trang PDF và 296.668 lượt sao lưu. Xem riêng [những lượt xuất PDF chưa hoàn chỉnh](#các-lượt-chưa-hoàn-tất-khi-đo-rc11).
 
 **Trang dày.** Với `--stress`, mỗi bản đạt cả 42 chuỗi. Chạm đầu chậm nhất ở RC11 là 23,681 ms. Với `--dense` trên trang 5.000 nét, RC11 đạt 224/224 chuỗi, v0.3.1 đạt 210/224. Cả 14 lần trượt đều xảy ra khi chạm sang trang bên sau 65 ms. Ở v0.3.1, cả 28 lần chạm sang trang bên sau 65 ms đều còn thay đổi chưa ghi. Ở RC11, cả 28 lần đều đã lưu xong. Tính cả 1, 2 và 5 giây nghỉ, chạm sang trang kế chậm nhất ở RC11 là 22,094 ms ở 1180 × 800 và 19,595 ms ở 4K.
 
@@ -308,13 +334,20 @@ Việc thêm viền trống cho ảnh mà vẫn giữ nguyên vùng vẽ cũ là
 
 ## Lượt bị gián đoạn
 
-Trong đợt RC11, lượt nóng số 3 của **ứng viên** ở 1180 × 800 với `--export --backup` dừng khi tệp nguồn thay đổi giữa lúc lấy danh sách và chụp dữ liệu để xuất. Bộ xuất đề nghị mở lại Export. Đã xử lý 66.000 trang PDF và sao lưu 6.951 lần. Cả 17 chuỗi ở Qt đều đạt, lần chạm đầu chậm nhất 4,830 ms, P99 cao nhất 17,689 ms và khoảng cập nhật dài nhất 17,167 ms. Thiếu một chuỗi và tổng hợp Wayland. Đã giữ riêng lượt này rồi chạy bù từ đầu cặp. SHA-256 của nhật ký là `eff5fd24aef9eeb8f5e3c8cd895aa57ad5e4d9c354492844ec0f215a8654f221`, của bộ đếm là `8c21a07ed61e7b91e01fc43022239b56e3521b510721fc2f38375e684ab007a2`.
+### Các lượt chưa hoàn tất khi đo RC11
 
-Lượt nóng số 6 của RC11 cùng kịch bản và kích thước cũng gặp xung đột phiên bản sau 3.000 trang PDF và 434 lần sao lưu. Chuỗi duy nhất đã đo đạt, chạm đầu 3,795 ms, P99 17,526 ms và khoảng cập nhật dài nhất 16,467 ms. Thiếu 17 chuỗi và kết quả Wayland. Giữ kết quả đối chứng, chạy bù phần ứng viên. SHA-256 của nhật ký là `c44267c864e67cdf01a43d89e896704e6b52606efe3125008c1010d27ae46272`, của bộ đếm là `2a05b983ff530a92665cdd20c338192049b5155cd5e99a1f9e9be54008a990bd`.
+[Bảng lượt chạy dở](measurements/m7/stopped.tsv) giữ riêng số chuỗi đã đo tại Qt, số lần trượt, phần còn thiếu và SHA-256 của từng nhật ký và bộ đếm DRM. Không gộp số liệu dở dang vào bảng lượt hoàn chỉnh.
 
-Trong các lượt dở dang do xung đột phiên bản, dòng `Failed to resume writing` kèm chuỗi rỗng đến từ [điều kiện kiểm tra tác vụ nền](../../app/benchmarks/ink_benchmark.cpp). Khi `jobs.ok` đã sai do lỗi xuất, bộ đo dừng trước khi gọi `resumeStroke`. Vì vậy chỉ đánh giá các chuỗi thực sự đã gửi. Các lượt dở dang được ghi riêng khỏi bảng lượt hoàn chỉnh.
+**Tạm dừng theo yêu cầu.** Ngày 31/12/2026, sau 365 tiến trình hoàn chỉnh, đã dừng lượt nóng số 2 của RC11 ở 1180 × 800 với `--export` bằng SIGTERM. Ba chuỗi đầu đạt ở Qt, P99 cao nhất 17,628 ms. Thiếu 15 chuỗi và phần tổng hợp Wayland.
 
-Trong đợt RC11, lượt nóng số 5 của **v0.3.1** ở 1180 × 800 với `--clipboard --export --backup` dừng khi phiên bản tài liệu thay đổi trong lúc xuất PDF. Đã nhận bốn ảnh PNG, mỗi ảnh 139.190 byte, xử lý 21.000 trang PDF và sao lưu 2.167 lần. Cả bốn chuỗi đều trượt ở Qt. Chạm đầu và P99 cao nhất đều là 157,989 ms, mẫu chậm nhất 162,375 ms. Thiếu 14 chuỗi và kết quả Wayland. Đã lưu riêng lượt dở dang rồi chạy bù đúng phần đối chứng. SHA-256 của nhật ký là `3e0a8bd0ff32f79f22c51a4634c6d915910f7a45f698daa940f5d00b1ae759a8`, của bộ đếm là `0e9096979f265e65698ecf3918fa7f1c9fbe0d5f7d437bfc886ea26b3dd20cc3`.
+Khi tiếp tục, đã kiểm tra lại cây mã ứng dụng, SHA-256 của hai tệp thực thi bộ đo và 365 nhật ký, phiên bản Qt, Mesa, nhân Linux, nguồn AC và chế độ nguồn. Giữ bộ đệm trên đĩa, khởi tạo lại phiên Sway. Hai nửa cặp số 2 chạy ở hai phiên khác nhau. Đã giữ lượt đối chứng hoàn chỉnh và chạy lại từ đầu lượt ứng viên. Nhãn nóng chỉ trạng thái bộ đệm Qt và Mesa trên đĩa.
+
+**Tệp thay đổi khi xuất PDF.** Bộ xuất dừng khi tự lưu làm thay đổi phiên bản nguồn giữa lúc lấy danh sách và chụp dữ liệu. Dòng `Failed to resume writing` kèm chuỗi rỗng đến từ [điều kiện kiểm tra tác vụ nền](../../app/benchmarks/ink_benchmark.cpp). Khi `jobs.ok` đã sai do lỗi xuất, bộ đo dừng trước khi gọi `resumeStroke`. Đã giữ các chuỗi đã gửi và chạy bù phần còn thiếu, không thay thế lượt hoàn chỉnh.
+
+- Ở 1180 × 800, RC11 dừng hai lần khi vừa xuất vừa sao lưu. Lượt nóng số 3 dừng sau 17 chuỗi viết, 66.000 trang PDF và 6.951 lần sao lưu. Lượt số 6 dừng sau một chuỗi, 3.000 trang và 434 lần sao lưu. Khi chỉ xuất PDF, lượt số 3 dừng sau một chuỗi và 3.000 trang. Cả 19 chuỗi đã gửi đều đạt ở Qt. Chưa có phản hồi Wayland tổng hợp cho các lượt này.
+- Ở cùng kích thước với `--clipboard --export --backup`, lượt nóng số 5 của v0.3.1 dừng sau bốn ảnh PNG, mỗi ảnh 139.190 byte, 21.000 trang PDF và 2.167 lần sao lưu. Cả bốn chuỗi đều trượt ở Qt. Chạm đầu và P99 cao nhất đều là 157,989 ms, mẫu chậm nhất 162,375 ms. Thiếu 14 chuỗi và kết quả Wayland.
+
+### Các đợt trước RC11
 
 Trong đợt RC10, lượt nóng số 1 của **v0.3.1** ở 4K với `--clipboard --export --backup` dừng khi bộ xuất phát hiện phiên bản tài liệu trên đĩa đã đổi. Trước khi dừng, đã nhận đúng một ảnh PNG 139.190 byte, xử lý 4.000 trang PDF và sao lưu 559 lần. Chuỗi đầu tiên trượt ở Qt với chạm đầu và khoảng cập nhật 157,988 ms, P99 159,310 ms, mẫu chậm nhất 164,310 ms. Thiếu 17 chuỗi tiếp theo và kết quả Wayland. Đã giữ lượt này riêng, giữ nguyên lượt RC10 đã hoàn tất và chạy lại phần đối chứng còn thiếu rồi tiếp tục các cặp số 2 đến 6. Mã SHA-256 của log là `01fcf0c4f6b3f97feee072a473926397a426aac533886446db074d6e91dd5f68`, của bộ đếm là `c9bc66e53a2f057d166b191ba55d4381579a87b805195bf56451b8f032d11731`.
 
@@ -335,6 +368,45 @@ Hai lượt tải ở 1180 × 800 dừng tại 244,412 giây (188 vòng hoàn ch
 Hai lượt này chạy tác vụ PDF trên nhóm luồng chung. [Ứng dụng](../../app/src/sheet/output/exporter.cpp) dùng một luồng riêng có ưu tiên thấp. [Bài thử](../../app/benchmarks/soak.h) đã chuyển sang cùng cách chạy tác vụ như ứng dụng.
 
 ## V37 · 30 phút trên 10 tab
+
+### RC11 trên nguồn AC
+
+**Cả 2.845 vòng đều đạt khi giữ nguyên nguồn điện.** Sau khi có lần trượt lúc đổi nguồn bên dưới, đã chạy lại từ đầu cả hai kích thước trên cùng mã ứng dụng và bộ đo. Đợt `rc11ac` dùng Radeon 780M, OpenGL 4.6, đầu ra Sway riêng 60 Hz. [1.790 lần đọc trạng thái nguồn](measurements/m7/power-samples.tsv) trong hai tiến trình đều ghi nhận AC, balanced và powersave. Khoảng cách lớn nhất giữa hai lần đọc là 3,311 giây.
+
+Mỗi vòng viết 64 mẫu, sửa chữ, tẩy các nét cũ nếu có, chuyển vùng chọn giữa hai sổ, xoay, đổi cỡ, Undo và Redo, chờ tự lưu và xác nhận xuất một tệp PDF. Sau mỗi lượt, đóng cả 10 sổ rồi mở lại từng sổ để so đối tượng, chữ, khung, tọa độ, lực nhấn và bán kính. Cả hai lượt đều khớp. Xem [các mốc 5 phút](measurements/m7/soak.tsv) và [kết quả từng bút](measurements/m7/summary.tsv) theo mã `rc11ac`.
+
+| Chỉ số | 1180 × 800 | 3840 × 2160 |
+| --- | ---: | ---: |
+| Thời gian vòng lặp (giây) | 1.801,105 | 1.800,066 |
+| Vòng, lần dán, tự lưu và PDF, mỗi loại | 1.433 | 1.412 |
+| Cut / Copy | 716 / 717 | 706 / 706 |
+| Thao tác tẩy | 2.144 | 2.112 |
+| Mẫu viết / khung có mẫu mới | 91.712 / 29.694 | 90.368 / 29.254 |
+| Chạm đầu chậm nhất (ms) | 18,954 | 17,263 |
+| P99 cao nhất trong từng chuỗi tại Qt (ms) | 24,527 | 24,135 |
+| Khoảng cập nhật dài nhất (ms) | 24,612 | 24,515 |
+| P99 trên toàn bộ mẫu tại Qt (ms) | 17,642 | 17,631 |
+| P99 trên toàn bộ mẫu tại Wayland (ms) | 32,595 | 32,591 |
+| CPU tích lũy trong vòng lặp (giây) | 312,538 | 321,383 |
+| GPU hoạt động trong tiến trình theo DRM (giây) | 40,497 | 268,806 |
+| VRAM / GTT lớn nhất khi lấy mẫu (MiB) | 25,23 / 115,79 | 48,25 / 314,23 |
+| RSS trước tải / đỉnh / sau đóng sổ (MiB) | 187,387 / 594,6 / 572,973 | 187,680 / 592,9 / 571,371 |
+
+Wayland ghi nhận cả 58.948 khung có mẫu viết mới. Ở mỗi kích thước, bộ đếm trang và ảnh thu nhỏ đạt đỉnh 64.702.184 byte. Lịch sử thu gọn lần đầu ở vòng 1.361, đỉnh 268.434.094 byte. Cả hai bộ đếm về 0 sau khi đóng sổ. RSS còn cao và giữ nguyên trong bốn lần đọc sau đó, cách nhau hai giây. [Lượt đo heap riêng](#kiểm-tra-ram-còn-lại) trên bản trước giúp giải thích hiện tượng này. Sáu giây quan sát ở RC11 chưa đủ để loại trừ rò rỉ nhỏ.
+
+**Giới hạn phép đo.** Bốn vòng kéo dài hơn hai giây, lâu nhất 5,424 giây ở 1180 × 800 và 3,897 giây ở 4K. P99 khi viết ở hai vòng này lần lượt là 18,049 và 17,390 ms. Mỗi vòng tính cả các thao tác khác và thời gian chờ lưu, xuất. Nhật ký chưa tách được bước nào chiếm phần thời gian tăng thêm. Bài thử đối chiếu dữ liệu và thời gian gửi khung, chưa kiểm tra bằng mắt từng khung hình trong một giờ.
+
+### RC11 khi đổi nguồn điện
+
+Ở 1180 × 800, lượt `rc11soak` bắt đầu khi dùng nguồn AC ở chế độ balanced và kết thúc khi dùng pin ở chế độ quiet. **Có một lần trượt ngưỡng trong 1.412 chuỗi.** Đã giữ nguyên kết quả này trong [bảng lượt trượt](measurements/m7/misses.tsv), tách khỏi các lượt giữ nguyên nguồn. Tất cả 90.368 mẫu có thời gian trình chiếu, 10 sổ đều mở lại đúng và bộ đếm bộ nhớ đệm cùng lịch sử đều về 0.
+
+Ở vòng 1.015, khi viết Calligraphy, P99 là 41,271 ms và khoảng cập nhật dài nhất là 41,924 ms. Mẫu thứ 12 mất 17,647 ms đến bước đồng bộ, 1,006 ms để đồng bộ, 4,410 ms chuẩn bị khung và 17,467 ms đổi bộ đệm. P99 gộp cả lượt chỉ là 17,908 ms nên sẽ bỏ sót lần trượt này nếu chỉ nhìn số gộp.
+
+[Lịch sử nguồn của UPower](measurements/m7/power-transition.tsv) ghi nhận bắt đầu xả pin lúc 19:58:46, khoảng 1.271 giây sau khi khởi chạy. Vòng 1.015 diễn ra từ giây 1.271,087 tới 1.272,281 tính từ lúc đã mở 10 sổ. Hai mốc gần nhau. Độ phân giải một giây của UPower và chênh lệch điểm bắt đầu chưa cho phép xác định quan hệ nhân quả.
+
+Lượt 4K bắt đầu khi dùng pin, rồi máy được cắm sạc lúc 20:10:03. Đã dừng bằng SIGTERM để đo lại từ đầu với nguồn ổn định. 118 chuỗi đã ghi tại Qt đều đạt, P99 cao nhất 20,099 ms. Lượt dở thiếu bước đối chiếu tệp và tổng hợp Wayland. SHA-256 của nhật ký là `d463a04cbf4c8c3de2d3ebdb8e31fbec961b198fe8b680cc0701f0825b489a01`, của bộ đếm là `caa5ed2f4838b3632c42e9c72d5808ce6b0ab146cc1e9cda1dc08a42f03b7bd7`.
+
+### Lượt trước RC11
 
 **Đạt trên Linux ở 1180 × 800.** Lượt `continuous3` ngày 30/12/2026 dùng mã ứng viên cục bộ `f94deba`. Trong 1.800,114 giây, bài thử hoàn thành 1.401 vòng, gồm 700 lần Cut, 701 lần Copy, 1.401 lần dán sang sổ khác và 2.096 thao tác tẩy. Mỗi vòng có xoay, đổi cỡ, sửa chữ, Undo, Redo, tự lưu và xuất một PDF. Đóng rồi mở lại cả 10 tệp, đối chiếu được đầy đủ đối tượng, chữ, khung, tọa độ, lực nhấn và bán kính. Xem [diễn biến mỗi 5 phút](measurements/m7/soak.tsv).
 

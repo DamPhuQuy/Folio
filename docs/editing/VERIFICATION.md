@@ -1,13 +1,13 @@
 # Folio v0.4.0 · Ma trận nghiệm thu chỉnh sửa
 
-**Ứng viên v0.4.0 đang được kiểm tra cục bộ trên Linux.** v0.3.1 vẫn là bản ổn định. Mã Q thuộc [đặc tả](SPEC.md), mã M thuộc [kế hoạch triển khai](PLAN.md). Nhật ký ghi kết quả từng giai đoạn. [Ma trận bên dưới](#ma-trận-v01v40) nêu điều kiện nghiệm thu cho từng nền tảng.
+**RC11 đã qua các lượt chuẩn và hai lượt thử tải trên nguồn AC ở Linux. Chưa phát hành v0.4.0.** Một lần trượt ngưỡng khi đổi nguồn và các ca chưa xác minh được ghi ở [V39](#v39--lỗi-và-giới-hạn-còn-lại). v0.3.1 vẫn là bản ổn định. Mã Q thuộc [đặc tả](SPEC.md), mã M thuộc [kế hoạch triển khai](PLAN.md). [Ma trận bên dưới](#ma-trận-v01v40) nêu điều kiện nghiệm thu cho từng nền tảng.
 
 | Phạm vi | Linux x86-64 | Windows x64 |
 | --- | --- | --- |
 | Chức năng, tệp và phục hồi | Đã thử [sao chép và cắt](#m1--sao-chép-cắt-và-phục-hồi), [dán](#m2--dán-nhóm-giữa-trang-và-tab), [xoay, đọc chéo với v0.3.1 và phục hồi sau gián đoạn](#m3m6--chỉnh-sửa-và-tích-hợp-trên-linux) | Chưa chạy |
 | Bộ gõ, giao diện và trợ năng | Đã thử Telex bằng Fcitx5 và Lotus, các tỷ lệ hiển thị và điều hướng AT-SPI. Chưa nghe trình đọc màn hình | Chưa chạy |
 | Bút thật và nút vật lý | GAOMON gửi tín hiệu cả hai nút. Đã phát lại chuỗi sau khi sửa. Còn một số ca cần thử trực tiếp [ở M4](#m4--hai-nút-hông) | Chưa chạy |
-| OpenGL trên GPU vật lý và tải kéo dài | Đã chạy thử trên Radeon 780M. Xem [phương pháp đối chứng và lượt bị gián đoạn](PERFORMANCE.md) | Chưa chạy |
+| OpenGL trên GPU vật lý và tải kéo dài | RC11 đạt 4.828/4.828 phép kiểm tra trong các lượt chuẩn trên Radeon 780M. Xem [số liệu và lượt bị gián đoạn](PERFORMANCE.md) | Chưa chạy |
 | Gói cài đặt và quyết định phát hành | [AppImage RC11 đã qua thử nghiệm cục bộ](#m8--appimage-linux-x86-64). Chưa phát hành | Chưa dựng ZIP |
 
 ## M0 · Đối chứng Linux
@@ -217,6 +217,18 @@ Khi so nút Done giữa General và Writing ở 750 × 480 trên OpenGL, 5/10 c�
 
 Đã sửa [lệnh thử lại](../../app/src/sheet/output/exporter.cpp) để giữ phiên bản nguồn đã xác nhận, chỉ mở lại đầu vào chưa đọc được. Khi không thể chụp bản đã chọn, [bộ xuất](../../app/src/sharing/output/batch.cpp) hướng dẫn mở lại Export để xác nhận bản mới. Bài thử hiện giữ nguyên ảnh đỏ sau cả hai lần, báo chưa ghi tệp nào, rồi xuất ảnh xanh sau khi lập lại danh sách và xác nhận. Đã kiểm tra thêm tệp hỏng được sửa, PDF gộp, hủy và xác nhận trong lúc tự lưu.
 
+## M7 · Kết quả đo trên Radeon 780M
+
+**V33–V36.** Dùng bản Release `62a2f90` và đối chứng v0.3.1, cùng Qt 6.12.1, Mesa 26.3.1 và OpenGL 4.6. Có 472 tiến trình hoàn chỉnh với 541.920 mẫu ở 1180 × 800 và 3840 × 2160. [Báo cáo hiệu năng](PERFORMANCE.md) tách 11 kịch bản chung, chín kịch bản chỉ có ở bản mới, [những lượt dở dang](PERFORMANCE.md#các-lượt-chưa-hoàn-tất-khi-đo-rc11) và các lần thử trước RC11.
+
+- RC11 đạt 3.952 phép kiểm tra chung và 876 phép kiểm tra riêng. Mở lại sổ sau khi dán và đối chiếu 103.200.000 mẫu, tính cả các lần lặp. Đã từ chối đúng 24 lần dán vượt giới hạn.
+- Chạm đầu chậm nhất 26,339 ms, P99 viết cao nhất 24,215 ms, khoảng cập nhật dài nhất 28,284 ms tại Qt. Mọi mẫu đều có phản hồi trình chiếu Wayland. Đây là sự kiện bút mô phỏng ở 200 Hz trên GPU vật lý.
+- Trung vị thay đổi tổng thời gian CPU khi viết với Natural giảm 5,987% ở 1180 × 800 và 9,417% ở 4K. Cả hai ngân sách bộ nhớ độc lập đều trong giới hạn 256 MiB ở các lượt chuẩn.
+
+**V37.** Hai [lượt 30 phút trên nguồn AC](PERFORMANCE.md#rc11-trên-nguồn-ac) đạt 1.433/1.433 vòng ở 1180 × 800 và 1.412/1.412 vòng ở 4K. Đã kiểm tra 182.080 mẫu và đối chiếu đủ 10 sổ sau mỗi lượt. P99 cao nhất trong một chuỗi viết là 24,527 ms. Sau khi đóng các sổ, bộ đếm bộ nhớ đệm và lịch sử đều về 0. RSS còn ở mức 571–573 MiB. Bốn vòng vượt hai giây khi tính cả chỉnh sửa, lưu và xuất. Thời gian viết của bốn vòng đều đạt.
+
+Giữ riêng [lượt chuyển từ AC sang pin](PERFORMANCE.md#rc11-khi-đổi-nguồn-điện) có một chuỗi trượt. Lượt 4K chuyển ngược từ pin sang AC được dừng ở 118 vòng. Tất cả số liệu dùng mã RC11 và cùng tệp thực thi bộ đo.
+
 ## M8 · AppImage Linux x86-64
 
 **V38 · Ứng viên cục bộ.** Dựng từ `62a2f909101fe81e7d67bfdee931d49de333b41a`, cây `app` là `ade7c43920108ff9d75d1e46e0612144d468f7be`. Tách nguồn bằng `git archive` trên máy. Bản thử dùng số phiên bản 0.4.0 của ứng dụng. Tên RC11 chỉ lần dựng trong hồ sơ kiểm tra.
@@ -236,6 +248,24 @@ Gói `Folio-0.4.0-x86_64.AppImage` có 53.004.792 byte. SHA-256 là `4df365fabe6
 **Đọc chéo.** Dùng hai bản sao riêng, một của v0.3.1 với 9 đối tượng và một của v0.4.0 với 11 đối tượng. Mỗi bản có hai trang. Viết một nét ngang, lưu và đóng. Mở lại, chọn riêng nét mới, xoay 90°, lưu, đóng, mở bằng AppImage v0.3.1 rồi mở lại trong RC11. Sau cả bốn bước trên mỗi bản, kiểm tra SQLite, khóa ngoại, số đối tượng và schema 1 đều đạt. 20 đối tượng gốc giữ nguyên dữ liệu, ba mẫu mỗi nét mới giữ lực và bán kính sau khi xoay. Vùng trang 296 × 420 px khi mở lại trong RC11 trùng với lúc vừa sửa.
 
 So với v0.3.1, trang cũ trùng từng điểm ảnh. Trang có khung chữ v0.4.0 khác 2.652 điểm ảnh trong vùng chữ, tối đa 3 mức trên thang 0–255 mỗi kênh. Đã thấy đúng sai khác này ở RC5. Dữ liệu gốc và vị trí xuống dòng giữ nguyên.
+
+### V39 · Lỗi và giới hạn còn lại
+
+| Mức | Kết quả và quyết định |
+| --- | --- |
+| P0 · Xuất sai phiên bản | Đã sửa từ RC9. [Kiểm thử Retry failed](#kiểm-tra-bổ-sung-sau-thử-tải) xác nhận không ghi đè đích bằng dữ liệu chưa được duyệt. Giữ kiểm tra phiên bản nguồn ở mọi lần thử lại. |
+| P1 · Tô sáng tại 4K | Hai chuỗi sau Paste trượt ngưỡng ở RC10. [Đo lại ở RC11](PERFORMANCE.md#v34--chỉnh-sửa-và-viết-tiếp-sau-khi-dán) đạt cả 108 chuỗi và 644 khung ảnh đối chiếu trùng nhau. |
+| P1 · Chuyển nguồn điện | Một trong 1.412 chuỗi trượt với P99 41,271 ms gần thời điểm chuyển sang pin. Giữ mở vì chưa xác định nguyên nhân. Hai lượt đạt trên AC chỉ xác nhận điều kiện nguồn ổn định. |
+| P2 · Tệp đổi khi xuất | Có thể phải lập lại danh sách xuất nếu tự lưu cập nhật tệp trong lúc chụp dữ liệu. Giữ quyết định dừng an toàn và lời nhắc mở lại Export để xác nhận bản mới. Xem [các lượt bị gián đoạn](PERFORMANCE.md#lượt-bị-gián-đoạn). |
+| P2 · Tài liệu đang bị khóa | Đã sửa thông báo sai định dạng từ RC10. Khi một tiến trình khác giữ khóa, thử lại sau khi nhả khóa. Nếu không ghi được tệp gốc, kiểm tra bản phục hồi trước khi đóng sổ. |
+| P3 · Sai khác khi hiển thị | Hoãn xử lý sai khác nhỏ ở cạnh chữ trên nút Done và trong khung chữ khi đọc chéo. Đã kiểm tra nội dung lưu và vị trí xuống dòng. |
+| P3 · Trình đơn Linux | `desktop-file-validate` lưu ý ứng dụng có thể hiện ở cả Office và Education. Giữ phân loại hiện tại. Đã thử mở tệp qua mục ứng dụng. |
+
+**Chưa xác minh.** Còn thử trực tiếp toàn bộ tổ hợp [nút hông sau sửa](#m4--hai-nút-hông), nghe trình đọc màn hình thật, thử trên Windows x64 và kiểm tra ZIP Windows. Thử lỗi ổ đĩa và bộ nhớ dùng dữ liệu mô phỏng trên bản sao. Máy Linux hiện tại chưa có môi trường chạy Windows hoặc trình đọc màn hình phù hợp.
+
+### V40 · Quyết định phát hành
+
+**Chưa phát hành v0.4.0.** Giữ v0.3.1 là bản ổn định. Gói AppImage thử gắn với commit cục bộ `62a2f90`. Toàn bộ công việc giữ trên máy. Chưa tạo tag, chạy GitHub Actions hay công bố gói. Cần hoàn tất phần còn thiếu của V38–V39 và có quyết định phát hành trước khi tạo tag. Việc tải lại và so SHA-256 của hai gói công bố vẫn chờ bước đó.
 
 ## Ma trận V01–V40
 

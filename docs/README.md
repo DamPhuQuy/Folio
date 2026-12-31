@@ -25,6 +25,9 @@ cover rotation, stylus buttons, on-page text, Vietnamese input and the
 round trip through the stable Linux application.
 The [OpenGL measurements](editing/PERFORMANCE.md) explain how to compare
 the two versions and distinguish Qt submission from Wayland presentation.
+The [Linux AppImage checks](editing/VERIFICATION.md#m8--appimage-linux-x86-64)
+cover the local package, compatibility with v0.3.1 and the checks still
+needed before release.
 
 - [Khảo sát tính năng còn thiếu ở v0.3.1](FEATURE_GAPS.md)
 - [Đặc tả chỉnh sửa ghi chú · Q01–Q43](editing/SPEC.md)
