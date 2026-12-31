@@ -1,14 +1,14 @@
 # Folio v0.4.0 · Ma trận nghiệm thu chỉnh sửa
 
-**RC11 đã qua các lượt chuẩn và hai lượt thử tải trên nguồn AC ở Linux. Chưa phát hành v0.4.0.** Một lần trượt ngưỡng khi đổi nguồn và các ca chưa xác minh được ghi ở [V39](#v39--lỗi-và-giới-hạn-còn-lại). v0.3.1 vẫn là bản ổn định. Mã Q thuộc [đặc tả](SPEC.md), mã M thuộc [kế hoạch triển khai](PLAN.md). [Ma trận bên dưới](#ma-trận-v01v40) nêu điều kiện nghiệm thu cho từng nền tảng.
+**RC11 đạt cả hai lượt thử tải 30 phút trên nguồn AC và 138/138 vòng khi thử lại với ba lần rút rồi cắm sạc.** Xem [V39](#v39--lỗi-và-giới-hạn-còn-lại) về lần trượt trước đó và các ca chưa xác minh, [V40](#v40--quyết-định-phát-hành) về phạm vi phát hành. Mã Q thuộc [đặc tả](SPEC.md), mã M thuộc [kế hoạch triển khai](PLAN.md). [Ma trận bên dưới](#ma-trận-v01v40) nêu điều kiện nghiệm thu cho từng nền tảng.
 
 | Phạm vi | Linux x86-64 | Windows x64 |
 | --- | --- | --- |
-| Chức năng, tệp và phục hồi | Đã thử [sao chép và cắt](#m1--sao-chép-cắt-và-phục-hồi), [dán](#m2--dán-nhóm-giữa-trang-và-tab), [xoay, đọc chéo với v0.3.1 và phục hồi sau gián đoạn](#m3m6--chỉnh-sửa-và-tích-hợp-trên-linux) | Chưa chạy |
-| Bộ gõ, giao diện và trợ năng | Đã thử Telex bằng Fcitx5 và Lotus, các tỷ lệ hiển thị và điều hướng AT-SPI. Chưa nghe trình đọc màn hình | Chưa chạy |
+| Chức năng, tệp và phục hồi | Đã thử [sao chép và cắt](#m1--sao-chép-cắt-và-phục-hồi), [dán](#m2--dán-nhóm-giữa-trang-và-tab), [xoay, đọc chéo với v0.3.1 và phục hồi sau gián đoạn](#m3m6--chỉnh-sửa-và-tích-hợp-trên-linux) | Qua CTest trên Windows Server 2025. Chưa trao đổi tệp giữa hai hệ điều hành |
+| Bộ gõ, giao diện và trợ năng | Đã thử Telex bằng Fcitx5 và Lotus, các tỷ lệ hiển thị và điều hướng AT-SPI. Chưa nghe trình đọc màn hình | Qua kiểm thử giao diện ngoài màn hình. Chưa thử bộ gõ thực và trình đọc màn hình |
 | Bút thật và nút vật lý | GAOMON gửi tín hiệu cả hai nút. Đã phát lại chuỗi sau khi sửa. Còn một số ca cần thử trực tiếp [ở M4](#m4--hai-nút-hông) | Chưa chạy |
 | OpenGL trên GPU vật lý và tải kéo dài | RC11 đạt 4.828/4.828 phép kiểm tra trong các lượt chuẩn trên Radeon 780M. Xem [số liệu và lượt bị gián đoạn](PERFORMANCE.md) | Chưa chạy |
-| Gói cài đặt và quyết định phát hành | [AppImage RC11 đã qua thử nghiệm cục bộ](#m8--appimage-linux-x86-64). Chưa phát hành | Chưa dựng ZIP |
+| Gói cài đặt | [AppImage cục bộ và bản dựng trên GitHub](#m8--appimage-linux-x86-64) đã chạy trên Radeon 780M | [ZIP đã giải nén và chạy thử](#v38--gói-linux-và-windows-trên-github-actions) |
 
 ## M0 · Đối chứng Linux
 
@@ -249,23 +249,32 @@ Gói `Folio-0.4.0-x86_64.AppImage` có 53.004.792 byte. SHA-256 là `4df365fabe6
 
 So với v0.3.1, trang cũ trùng từng điểm ảnh. Trang có khung chữ v0.4.0 khác 2.652 điểm ảnh trong vùng chữ, tối đa 3 mức trên thang 0–255 mỗi kênh. Đã thấy đúng sai khác này ở RC5. Dữ liệu gốc và vị trí xuống dòng giữ nguyên.
 
+### V38 · Gói Linux và Windows trên GitHub Actions
+
+[Lượt kiểm tra trên `main` tại `d9e2e67`](https://github.com/DamPhuQuy/Folio/actions/runs/52981025847) dùng cùng mã ứng dụng và mã đóng gói với RC11. Mỗi môi trường đều đạt 21/21 bộ CTest.
+
+- **Linux x86-64.** Hai bản GCC 14 và GCC 16 đều đạt. AppImage qua `--smoke-test` trong Ubuntu 24.04. Sau khi tải gói về và kiểm tra SHA-256, đã chạy trực tiếp trên Radeon 780M, mở bản sao sổ có tên tiếng Việt rồi đóng. Tệp giữ nguyên từng byte và ảnh vùng trang trùng với RC11.
+- **Windows x64.** Trên Windows Server 2025, [bước đóng gói](../../packaging/windows.sh) giải nén ZIP, kiểm tra thư viện MSVC rồi chạy `folio.exe --smoke-test` khi thư mục Qt SDK đã được loại khỏi `PATH`. Đã nạp QML, kiểm tra biểu tượng và hỗ trợ JPEG, tạo, lưu và đọc lại trang đầu trong sổ tạm. Phép thử gói dùng kết xuất phần mềm. Đã tải lại ZIP, đối chiếu SHA-256, kiểm tra CRC của 135 tệp và xác nhận `folio.exe` là bản x64.
+
 ### V39 · Lỗi và giới hạn còn lại
 
 | Mức | Kết quả và quyết định |
 | --- | --- |
 | P0 · Xuất sai phiên bản | Đã sửa từ RC9. [Kiểm thử Retry failed](#kiểm-tra-bổ-sung-sau-thử-tải) xác nhận không ghi đè đích bằng dữ liệu chưa được duyệt. Giữ kiểm tra phiên bản nguồn ở mọi lần thử lại. |
 | P1 · Tô sáng tại 4K | Hai chuỗi sau Paste trượt ngưỡng ở RC10. [Đo lại ở RC11](PERFORMANCE.md#v34--chỉnh-sửa-và-viết-tiếp-sau-khi-dán) đạt cả 108 chuỗi và 644 khung ảnh đối chiếu trùng nhau. |
-| P1 · Chuyển nguồn điện | Một trong 1.412 chuỗi trượt với P99 41,271 ms gần thời điểm chuyển sang pin. Giữ mở vì chưa xác định nguyên nhân. Hai lượt đạt trên AC chỉ xác nhận điều kiện nguồn ổn định. |
+| P1 · Chuyển nguồn điện | Một trong 1.412 chuỗi trượt với P99 41,271 ms gần thời điểm chuyển sang pin. [Thử lại](PERFORMANCE.md#rc11-khi-đổi-nguồn-điện) trên cùng bản dựng với ba lần rút và ba lần cắm sạc, P99 cao nhất tại Qt là 27,760 ms. Chưa tái hiện lần trượt và chưa xác định nguyên nhân. |
 | P2 · Tệp đổi khi xuất | Có thể phải lập lại danh sách xuất nếu tự lưu cập nhật tệp trong lúc chụp dữ liệu. Giữ quyết định dừng an toàn và lời nhắc mở lại Export để xác nhận bản mới. Xem [các lượt bị gián đoạn](PERFORMANCE.md#lượt-bị-gián-đoạn). |
 | P2 · Tài liệu đang bị khóa | Đã sửa thông báo sai định dạng từ RC10. Khi một tiến trình khác giữ khóa, thử lại sau khi nhả khóa. Nếu không ghi được tệp gốc, kiểm tra bản phục hồi trước khi đóng sổ. |
 | P3 · Sai khác khi hiển thị | Hoãn xử lý sai khác nhỏ ở cạnh chữ trên nút Done và trong khung chữ khi đọc chéo. Đã kiểm tra nội dung lưu và vị trí xuống dòng. |
 | P3 · Trình đơn Linux | `desktop-file-validate` lưu ý ứng dụng có thể hiện ở cả Office và Education. Giữ phân loại hiện tại. Đã thử mở tệp qua mục ứng dụng. |
 
-**Chưa xác minh.** Còn thử trực tiếp toàn bộ tổ hợp [nút hông sau sửa](#m4--hai-nút-hông), nghe trình đọc màn hình thật, thử trên Windows x64 và kiểm tra ZIP Windows. Thử lỗi ổ đĩa và bộ nhớ dùng dữ liệu mô phỏng trên bản sao. Máy Linux hiện tại chưa có môi trường chạy Windows hoặc trình đọc màn hình phù hợp.
+**Chưa xác minh.** Còn thử trực tiếp toàn bộ tổ hợp [nút hông sau sửa](#m4--hai-nút-hông) và nghe trình đọc màn hình thật. Trên Windows còn thử bút, GPU vật lý, bộ gõ Việt, sửa sổ cũ trong bản ZIP và trao đổi sổ với Linux. Thử lỗi ổ đĩa và bộ nhớ dùng dữ liệu mô phỏng trên bản sao.
 
 ### V40 · Quyết định phát hành
 
-**Chưa phát hành v0.4.0.** Giữ v0.3.1 là bản ổn định. Gói AppImage thử gắn với commit cục bộ `62a2f90`. Toàn bộ công việc giữ trên máy. Chưa tạo tag, chạy GitHub Actions hay công bố gói. Cần hoàn tất phần còn thiếu của V38–V39 và có quyết định phát hành trước khi tạo tag. Việc tải lại và so SHA-256 của hai gói công bố vẫn chờ bước đó.
+**Chốt phát hành [Folio v0.4.0](https://github.com/DamPhuQuy/Folio/releases/tag/v0.4.0).** Ứng dụng và mã đóng gói giữ nguyên từ `62a2f90`. Áp dụng ngưỡng P1 cho các lượt đối chứng giữ nguyên chế độ nguồn theo Q38. Không có lần trượt trong 4.828 phép kiểm tra chuẩn và 2.845 vòng trên AC. Giữ lần trượt khi đổi nguồn ở V39 để theo dõi riêng vì điều kiện nguồn đã thay đổi. Ba lần thử lại chưa đủ để kết luận đã khắc phục.
+
+[Quy trình phát hành](../AUTOMATION.md#publishing-a-release) dựng lại gói từ thẻ `v0.4.0`. Dùng tệp `.sha256` đi kèm từng gói trên trang phát hành để kiểm tra bản tải về. Mã băm của bản dựng cục bộ ở V38 chỉ dùng cho lần thử đó.
 
 ## Ma trận V01–V40
 

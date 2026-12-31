@@ -406,6 +406,10 @@ Wayland ghi nhận cả 58.948 khung có mẫu viết mới. Ở mỗi kích th�
 
 Lượt 4K bắt đầu khi dùng pin, rồi máy được cắm sạc lúc 20:10:03. Đã dừng bằng SIGTERM để đo lại từ đầu với nguồn ổn định. 118 chuỗi đã ghi tại Qt đều đạt, P99 cao nhất 20,099 ms. Lượt dở thiếu bước đối chiếu tệp và tổng hợp Wayland. SHA-256 của nhật ký là `d463a04cbf4c8c3de2d3ebdb8e31fbec961b198fe8b680cc0701f0825b489a01`, của bộ đếm là `caa5ed2f4838b3632c42e9c72d5808ce6b0ab146cc1e9cda1dc08a42f03b7bd7`.
 
+**Thử đổi nguồn có chủ đích.** Trong 180,204 giây ở 1180 × 800 trên cùng GPU và bản dựng, máy được rút rồi cắm lại sạc ba lần. Đợt `rc11switch` đạt 138/138 chuỗi viết, mỗi bút 46 chuỗi. Ở mốc Qt, chạm đầu chậm nhất mất 20,988 ms, P99 cao nhất của một chuỗi là 27,760 ms và khoảng cập nhật dài nhất là 26,070 ms. Wayland ghi nhận đủ 2.808 khung chứa 8.832 mẫu. P99 cao nhất của một chuỗi ở mốc này là 41,372 ms. Đã kiểm tra 138 lần tự lưu, 138 bản PDF và mở lại đúng cả 10 sổ.
+
+[Các lần đổi nguồn và từng chuỗi viết](measurements/m7/power-switch.tsv) dùng chung đồng hồ đơn điệu, tính từ khi khởi chạy bài thử. Dòng `power` ghi thay đổi trạng thái sạc hoặc cấu hình nguồn khi đọc sysfs khoảng 40 ms một lần. Dòng `ink` ghi lúc đọc được kết quả cho chuỗi vừa xong và trạng thái nguồn gần nhất. Thời điểm này không cho biết bút có chạm giấy đúng lúc đổi nguồn hay không. Lần trượt 41,271 ms chưa lặp lại và chưa rõ nguyên nhân. Giữ riêng cả hai lượt đổi nguồn với kết quả trên AC.
+
 ### Lượt trước RC11
 
 **Đạt trên Linux ở 1180 × 800.** Lượt `continuous3` ngày 30/12/2026 dùng mã ứng viên cục bộ `f94deba`. Trong 1.800,114 giây, bài thử hoàn thành 1.401 vòng, gồm 700 lần Cut, 701 lần Copy, 1.401 lần dán sang sổ khác và 2.096 thao tác tẩy. Mỗi vòng có xoay, đổi cỡ, sửa chữ, Undo, Redo, tự lưu và xuất một PDF. Đóng rồi mở lại cả 10 tệp, đối chiếu được đầy đủ đối tượng, chữ, khung, tọa độ, lực nhấn và bán kính. Xem [diễn biến mỗi 5 phút](measurements/m7/soak.tsv).

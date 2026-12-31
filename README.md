@@ -4,8 +4,8 @@
 
 Folio is a handwriting app for Linux and Windows. Write with a
 stylus or mouse, add text and pictures, and organize notes into folders
-on your computer. You can move a line of handwriting, erase part of a
-stroke or [resize several items together](docs/NATIVE.md#insert-and-edit).
+on your computer. You can copy handwriting between notes, erase part of a
+stroke or [rotate and resize a selection](docs/NATIVE.md#insert-and-edit).
 
 ## Download Folio
 
@@ -23,9 +23,9 @@ The Windows build is unsigned. Windows may warn you on first launch.
 On Linux, run these commands in the download folder, using your version.
 
 ```sh
-sha256sum -c Folio-0.3.1-x86_64.AppImage.sha256
-chmod +x Folio-0.3.1-x86_64.AppImage
-./Folio-0.3.1-x86_64.AppImage
+sha256sum -c Folio-0.4.0-x86_64.AppImage.sha256
+chmod +x Folio-0.4.0-x86_64.AppImage
+./Folio-0.4.0-x86_64.AppImage
 ```
 
 Folio uses your desktop's OpenGL libraries. If Ubuntu

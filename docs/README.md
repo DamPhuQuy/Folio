@@ -13,7 +13,7 @@
 
 ## Editing handwritten notes · v0.4.0
 
-These Vietnamese documents describe the agreed scope of the next release.
+These Vietnamese documents cover the changes in Folio v0.4.0.
 The [Linux baseline](editing/VERIFICATION.md#m0--đối-chứng-linux) records
 the initial measurements and outstanding issues before feature work.
 The [M1 checks](editing/VERIFICATION.md#m1--sao-chép-cắt-và-phục-hồi) cover
@@ -22,12 +22,13 @@ The [M2 checks](editing/VERIFICATION.md#m2--dán-nhóm-giữa-trang-và-tab) cov
 editable paste, recovery during destination writes and OpenGL measurements.
 The [M3–M6 checks](editing/VERIFICATION.md#m3m6--chỉnh-sửa-và-tích-hợp-trên-linux)
 cover rotation, stylus buttons, on-page text, Vietnamese input and the
-round trip through the stable Linux application.
+round trip through Folio v0.3.1 on Linux.
 The [OpenGL measurements](editing/PERFORMANCE.md) explain how to compare
 the two versions and distinguish Qt submission from Wayland presentation.
-The [Linux AppImage checks](editing/VERIFICATION.md#m8--appimage-linux-x86-64)
-cover the local package, compatibility with v0.3.1 and the checks still
-needed before release.
+The [package checks](editing/VERIFICATION.md#m8--appimage-linux-x86-64)
+cover the Linux AppImage, compatibility with v0.3.1 and the Windows ZIP.
+See the [remaining limitations](editing/VERIFICATION.md#v39--lỗi-và-giới-hạn-còn-lại)
+for hardware and input methods that still need testing.
 
 - [Khảo sát tính năng còn thiếu ở v0.3.1](FEATURE_GAPS.md)
 - [Đặc tả chỉnh sửa ghi chú · Q01–Q43](editing/SPEC.md)

@@ -1,6 +1,6 @@
 # Folio v0.4.0 · Kế hoạch triển khai chỉnh sửa ghi chú
 
-**RC11 cục bộ trên Linux, ngày 31/12/2026.** Đã triển khai M0–M6 từ v0.3.1 (`219e9f3`), hoàn tất [đối chứng M7](PERFORMANCE.md) và thử [AppImage ở M8](VERIFICATION.md#m8--appimage-linux-x86-64) trên mã `62a2f90`. Chưa chốt phát hành. Còn một lần trượt gần thời điểm đổi nguồn, kiểm tra bút thật và trình đọc màn hình, cùng toàn bộ phần Windows. Xem [giới hạn và quyết định](VERIFICATION.md#v39--lỗi-và-giới-hạn-còn-lại) và [ngưỡng nghiệm thu](SPEC.md). v0.3.1 vẫn là bản ổn định.
+**Folio v0.4.0 · 31/12/2026.** Đã triển khai M0–M6 từ v0.3.1 (`219e9f3`). [Đối chứng M7](PERFORMANCE.md) dùng mã RC11 (`62a2f90`) trên Radeon 780M. M8 ghi lại [kiểm thử gói](VERIFICATION.md#m8--appimage-linux-x86-64), [giới hạn còn lại](VERIFICATION.md#v39--lỗi-và-giới-hạn-còn-lại) và [quyết định phát hành](VERIFICATION.md#v40--quyết-định-phát-hành). Xem [đặc tả](SPEC.md) để đối chiếu ngưỡng nghiệm thu.
 
 Đầu tiên, khoanh một sơ đồ có chữ, sao chép sang sổ khác, tẩy riêng một nét rồi mở lại cả hai sổ. Sơ đồ nguồn phải nguyên vẹn. Dùng tình huống này để kiểm tra từ dữ liệu đến giao diện trước khi mở rộng sang xoay, nút bút và nhập chữ.
 
