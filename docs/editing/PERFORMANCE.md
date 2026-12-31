@@ -21,23 +21,23 @@ Mỗi dòng trong [nhật ký lượt chạy](measurements/m7/runs.tsv) ứng v�
 
 ## V34 · Chỉnh sửa và viết tiếp sau khi dán
 
-**RC8 `42f157b` đạt 108/108 lượt**, gồm 9 kịch bản, mỗi kịch bản chạy 1 lần nguội và 5 lần nóng ở từng kích thước. Lượt trước trên `a1e415b` cũng đạt 108/108. Không có đối chứng cho thao tác dán và xoay nhóm trên v0.3.1. Mỗi nét có 200 mẫu. Phóng trang vừa vùng làm việc, tỷ lệ 0,637137 ở 1180 × 800 và 1,85414 ở 3840 × 2160.
+**RC11 `62a2f90` đạt 108/108 lượt**, gồm 9 kịch bản, mỗi kịch bản chạy 1 lần nguội và 5 lần nóng ở từng kích thước. Cả `a1e415b` và RC8 `42f157b` đã đạt 108/108. RC10 trượt hai lần khi tô sáng ở 4K, xem [phân tích nguyên nhân](#tô-sáng-sau-khi-dán-ở-rc10). Không có đối chứng cho thao tác dán và xoay nhóm trên v0.3.1. Mỗi nét có 200 mẫu. Phóng trang vừa vùng làm việc, tỷ lệ 0,637137 ở 1180 × 800 và 1,85414 ở 3840 × 2160.
 
 Bảng ghi giá trị xấu nhất trong sáu lượt chuẩn cho mỗi ô, đơn vị ms. Hai cột nhả bút tính tới khung hoàn chỉnh sau khi bỏ bản xem trước. Thời gian Copy gồm tạo bản sửa được trong Folio và cung cấp PNG trên clipboard. Bài thử đọc PNG từ ứng dụng khác khi đang viết được báo riêng ở V35.
 
 | Số nét | Cửa sổ | Chọn | Copy | Paste | Kéo P99 | Xoay P99 | Nhả sau kéo | Nhả sau xoay |
 | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1.000 | 1180 × 800 | 6,743 | 34,035 | 29,936 | 17,306 | 17,385 | 36,013 | 36,197 |
-| 1.000 | 3840 × 2160 | 7,211 | 37,849 | 25,772 | 17,189 | 17,343 | 36,662 | 38,289 |
-| 5.000 | 1180 × 800 | 7,649 | 100,637 | 122,935 | 17,572 | 18,474 | 133,480 | 161,843 |
-| 5.000 | 3840 × 2160 | 8,810 | 91,141 | 106,123 | 17,722 | 17,974 | 240,027 | 174,230 |
-| 10.000 | 1180 × 800 | 6,754 | 218,082 | 198,543 | 17,636 | 18,549 | 404,728 | 255,433 |
-| 10.000 | 3840 × 2160 | 6,413 | 222,883 | 213,339 | 17,764 | 19,091 | 450,963 | 411,848 |
+| 1.000 | 1180 × 800 | 6,881 | 35,701 | 27,361 | 17,563 | 17,527 | 37,331 | 35,584 |
+| 1.000 | 3840 × 2160 | 7,815 | 36,772 | 30,711 | 17,396 | 17,455 | 39,085 | 34,864 |
+| 5.000 | 1180 × 800 | 7,257 | 96,968 | 108,845 | 17,706 | 17,495 | 125,211 | 155,002 |
+| 5.000 | 3840 × 2160 | 8,676 | 102,326 | 123,087 | 17,357 | 17,413 | 140,091 | 148,751 |
+| 10.000 | 1180 × 800 | 6,832 | 178,690 | 208,385 | 17,853 | 18,143 | 237,818 | 249,662 |
+| 10.000 | 3840 × 2160 | 7,277 | 165,994 | 207,971 | 17,604 | 19,064 | 247,397 | 257,094 |
 
-- Thêm một chấm cố định vào trang đích rồi dán 5.000 nét. P99 kéo và xoay cao nhất là 18,294 và 18,442 ms. Khi dịch các nét chồng và đổi lực nhấn, hai số đo là 17,943 và 17,530 ms.
-- Dán 1.000 nét cùng ảnh 2.800 × 1.800 và chữ tiếng Việt. P99 kéo cao nhất là 18,343 ms, nhả sau kéo 42,733 ms. Đã xác nhận khóa xoay cả nhóm.
-- Trong 36 lượt viết ngay sau khi dán, cả ba bút đều đạt, tổng cộng 108 chuỗi. Chạm đầu chậm nhất 30,654 ms, P99 cao nhất 25,654 ms, khoảng cập nhật dài nhất 30,654 ms.
-- Đã đọc lại và kiểm tra 103.200.000 mẫu sau khi dán, tính cả các lần lặp. Có 24 lần thử thêm 10.000 nét vào chính trang nguồn vượt ngân sách. Tất cả bị từ chối trong tối đa 38,363 ms, số đối tượng, lịch sử và trạng thái sửa giữ nguyên. Các lần từ chối tách khỏi thời gian dán thành công.
+- Thêm một chấm cố định vào trang đích rồi dán 5.000 nét. P99 kéo và xoay cao nhất là 18,059 và 17,850 ms. Khi dịch các nét chồng và đổi lực nhấn, hai số đo là 18,100 và 17,366 ms.
+- Dán 1.000 nét cùng ảnh 2.800 × 1.800 và chữ tiếng Việt. P99 kéo cao nhất là 17,739 ms, nhả sau kéo 46,948 ms. Đã xác nhận khóa xoay cả nhóm.
+- Trong 36 lượt viết ngay sau khi dán, cả ba bút đều đạt, tổng cộng 108 chuỗi. Chạm đầu chậm nhất 26,339 ms, P99 cao nhất 24,215 ms, khoảng cập nhật dài nhất 28,284 ms. Riêng Highlighter ở 4K, P99 tệ nhất sau 5.000 nét là 19,782 ms và lần chạm đầu chậm nhất sau 10.000 nét là 25,685 ms.
+- Đã đọc lại và kiểm tra 103.200.000 mẫu sau khi dán, tính cả các lần lặp. Có 24 lần thử thêm 10.000 nét vào chính trang nguồn vượt ngân sách. Tất cả bị từ chối trong tối đa 38,200 ms, số đối tượng, lịch sử và trạng thái sửa giữ nguyên. Các lần từ chối tách khỏi thời gian dán thành công.
 
 ### Thời gian Cut và kiểm tra bản phục hồi
 
@@ -66,9 +66,9 @@ Mỗi hàng có 252 chuỗi cho mỗi bản, gồm hai kích thước cửa sổ
 
 **RC10 đạt 1.512/1.512 chuỗi.** Khi có ứng dụng khác đọc clipboard, cả hai bản đều gửi đúng 504/504 ảnh PNG. Trên v0.3.1, lần chạm đầu chậm nhất mất 208,722 ms. Trong bốn ca còn lại, P99 xấu nhất của RC10 cao hơn đối chứng từ 0,949 đến 1,386 ms. Hai bản đều đạt ngưỡng. Khối lượng nền có khác biệt. RC10 xử lý 2.878.601 trang PDF và 292.952 lượt sao lưu, v0.3.1 xử lý 2.807.704 trang và 307.143 lượt sao lưu. Một lượt đối chứng bị gián đoạn được [ghi riêng](#lượt-bị-gián-đoạn).
 
-**Trang dày.** Với `--stress`, mỗi bản đạt cả 42 chuỗi. Chạm đầu chậm nhất ở RC10 là 23,351 ms. Với `--dense` trên trang 5.000 nét, RC10 đạt 224/224 chuỗi, v0.3.1 đạt 209/224. Cả 15 lần trượt đều xảy ra khi chạm sang trang bên sau 65 ms. Ở v0.3.1, cả 28 lần chạm sang trang bên sau 65 ms đều còn thay đổi chưa ghi. Ở RC10, cả 28 lần đều đã lưu xong. Tính cả 1, 2 và 5 giây nghỉ, chạm sang trang kế chậm nhất ở RC10 là 15,233 ms ở 1180 × 800 và 15,731 ms ở 4K.
+**Trang dày.** Với `--stress`, mỗi bản đạt cả 42 chuỗi. Chạm đầu chậm nhất ở RC11 là 23,681 ms. Với `--dense` trên trang 5.000 nét, RC11 đạt 224/224 chuỗi, v0.3.1 đạt 210/224. Cả 14 lần trượt đều xảy ra khi chạm sang trang bên sau 65 ms. Ở v0.3.1, cả 28 lần chạm sang trang bên sau 65 ms đều còn thay đổi chưa ghi. Ở RC11, cả 28 lần đều đã lưu xong. Tính cả 1, 2 và 5 giây nghỉ, chạm sang trang kế chậm nhất ở RC11 là 22,094 ms ở 1180 × 800 và 19,595 ms ở 4K.
 
-**Nét ngắn.** Cả hai bản đạt 1.428/1.428 nét, mỗi loạt 42 nét. Sau mỗi loạt, bộ đo lưu, đóng và đọc lại đúng 5.042 nét. RC10 ghi ba lần mỗi loạt, v0.3.1 ghi hai lần. P99 xấu nhất ở RC10 là 19,090 ms, ở v0.3.1 là 29,114 ms.
+**Nét ngắn.** RC11 đạt 1.428/1.428 nét, mỗi loạt 42 nét. v0.3.1 trượt hai lần, mỗi kích thước một lần. Sau mỗi loạt, bộ đo lưu, đóng và đọc lại đúng 5.042 nét. RC11 ghi ba lần mỗi loạt, v0.3.1 ghi hai lần. P99 xấu nhất ở RC11 là 19,727 ms, ở v0.3.1 là 52,909 ms.
 
 ## V36 · CPU và bộ nhớ
 
@@ -76,10 +76,10 @@ Mỗi hàng có 252 chuỗi cho mỗi bản, gồm hai kích thước cửa sổ
 
 | Cửa sổ | Calligraphy | Pen | Highlighter | Tổng ba bút | 42 nét ngắn |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 1180 × 800 | −5,899% | −6,853% | −6,799% | −5,600% | +2,1511% |
-| 3840 × 2160 | −4,376% | −4,315% | −11,601% | −8,298% | −0,0754% |
+| 1180 × 800 | −6,066% | −4,645% | −6,947% | −5,987% | −0,8814% |
+| 3840 × 2160 | −9,483% | −6,059% | −13,785% | −9,417% | −0,8722% |
 
-**Mười tab, mỗi sổ 1.000 trang.** Ở RC10, 140 lần mở sổ mất tối đa 106,783 ms và 420 lần chuyển tab mất tối đa 19,371 ms. Ở v0.3.1, một lần đổi tab vượt 100 ms, mất 146,530 ms. Cả hai bản dùng tối đa 209.964.736 byte cho trang và ảnh thu nhỏ. Xem thêm [bộ nhớ khi ghi liên tục và sau khi đóng sổ](#v37--30-phút-trên-10-tab).
+**Mười tab, mỗi sổ 1.000 trang.** Ở RC11, 140 lần mở sổ mất tối đa 120,535 ms và 420 lần chuyển tab mất tối đa 18,932 ms. Ở v0.3.1, ba lần đổi tab vượt 100 ms, chậm nhất 233,885 ms. Cả hai bản dùng tối đa 209.964.736 byte cho trang và ảnh thu nhỏ. Xem thêm [bộ nhớ khi ghi liên tục và sau khi đóng sổ](#v37--30-phút-trên-10-tab).
 
 ## Những thay đổi đã đo riêng khi phát triển
 
@@ -307,6 +307,14 @@ Việc thêm viền trống cho ảnh mà vẫn giữ nguyên vùng vẽ cũ là
 Đã đối chiếu [danh sách khung hình](measurements/m7/highlight.tsv) của bản sửa (`final11`) với RC10 (`exact10`) trên Radeon 780M. Mỗi mức 100%, 125%, 150% và 200% gồm bảy nét đổi hướng, cỡ và lực nhấn, mỗi nét có 20 khung tiếp xúc, một khung nhấc bút, Undo và Redo. Cả 644 khung RGBA trùng từng byte.
 
 ## Lượt bị gián đoạn
+
+Trong đợt RC11, lượt nóng số 3 của **ứng viên** ở 1180 × 800 với `--export --backup` dừng khi tệp nguồn thay đổi giữa lúc lấy danh sách và chụp dữ liệu để xuất. Bộ xuất đề nghị mở lại Export. Đã xử lý 66.000 trang PDF và sao lưu 6.951 lần. Cả 17 chuỗi ở Qt đều đạt, lần chạm đầu chậm nhất 4,830 ms, P99 cao nhất 17,689 ms và khoảng cập nhật dài nhất 17,167 ms. Thiếu một chuỗi và tổng hợp Wayland. Đã giữ riêng lượt này rồi chạy bù từ đầu cặp. SHA-256 của nhật ký là `eff5fd24aef9eeb8f5e3c8cd895aa57ad5e4d9c354492844ec0f215a8654f221`, của bộ đếm là `8c21a07ed61e7b91e01fc43022239b56e3521b510721fc2f38375e684ab007a2`.
+
+Lượt nóng số 6 của RC11 cùng kịch bản và kích thước cũng gặp xung đột phiên bản sau 3.000 trang PDF và 434 lần sao lưu. Chuỗi duy nhất đã đo đạt, chạm đầu 3,795 ms, P99 17,526 ms và khoảng cập nhật dài nhất 16,467 ms. Thiếu 17 chuỗi và kết quả Wayland. Giữ kết quả đối chứng, chạy bù phần ứng viên. SHA-256 của nhật ký là `c44267c864e67cdf01a43d89e896704e6b52606efe3125008c1010d27ae46272`, của bộ đếm là `2a05b983ff530a92665cdd20c338192049b5155cd5e99a1f9e9be54008a990bd`.
+
+Trong các lượt dở dang do xung đột phiên bản, dòng `Failed to resume writing` kèm chuỗi rỗng đến từ [điều kiện kiểm tra tác vụ nền](../../app/benchmarks/ink_benchmark.cpp). Khi `jobs.ok` đã sai do lỗi xuất, bộ đo dừng trước khi gọi `resumeStroke`. Vì vậy chỉ đánh giá các chuỗi thực sự đã gửi. Các lượt dở dang được ghi riêng khỏi bảng lượt hoàn chỉnh.
+
+Trong đợt RC11, lượt nóng số 5 của **v0.3.1** ở 1180 × 800 với `--clipboard --export --backup` dừng khi phiên bản tài liệu thay đổi trong lúc xuất PDF. Đã nhận bốn ảnh PNG, mỗi ảnh 139.190 byte, xử lý 21.000 trang PDF và sao lưu 2.167 lần. Cả bốn chuỗi đều trượt ở Qt. Chạm đầu và P99 cao nhất đều là 157,989 ms, mẫu chậm nhất 162,375 ms. Thiếu 14 chuỗi và kết quả Wayland. Đã lưu riêng lượt dở dang rồi chạy bù đúng phần đối chứng. SHA-256 của nhật ký là `3e0a8bd0ff32f79f22c51a4634c6d915910f7a45f698daa940f5d00b1ae759a8`, của bộ đếm là `0e9096979f265e65698ecf3918fa7f1c9fbe0d5f7d437bfc886ea26b3dd20cc3`.
 
 Trong đợt RC10, lượt nóng số 1 của **v0.3.1** ở 4K với `--clipboard --export --backup` dừng khi bộ xuất phát hiện phiên bản tài liệu trên đĩa đã đổi. Trước khi dừng, đã nhận đúng một ảnh PNG 139.190 byte, xử lý 4.000 trang PDF và sao lưu 559 lần. Chuỗi đầu tiên trượt ở Qt với chạm đầu và khoảng cập nhật 157,988 ms, P99 159,310 ms, mẫu chậm nhất 164,310 ms. Thiếu 17 chuỗi tiếp theo và kết quả Wayland. Đã giữ lượt này riêng, giữ nguyên lượt RC10 đã hoàn tất và chạy lại phần đối chứng còn thiếu rồi tiếp tục các cặp số 2 đến 6. Mã SHA-256 của log là `01fcf0c4f6b3f97feee072a473926397a426aac533886446db074d6e91dd5f68`, của bộ đếm là `c9bc66e53a2f057d166b191ba55d4381579a87b805195bf56451b8f032d11731`.
 
