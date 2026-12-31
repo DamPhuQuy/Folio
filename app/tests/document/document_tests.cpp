@@ -402,7 +402,10 @@ private slots:
         sqlite3 *writer = nullptr;
         QCOMPARE(sqlite3_open_v2(file.path.toUtf8(), &writer, SQLITE_OPEN_READWRITE, nullptr), SQLITE_OK);
         std::unique_ptr<sqlite3, decltype(&sqlite3_close)> guard(writer, &sqlite3_close);
-        QCOMPARE(sqlite3_exec(writer, "BEGIN IMMEDIATE; DELETE FROM pages", nullptr, nullptr, nullptr), SQLITE_OK);
+        QCOMPARE(sqlite3_exec(writer, "BEGIN EXCLUSIVE", nullptr, nullptr, nullptr), SQLITE_OK);
+        QVERIFY(!Document::open(stale, file.path, error));
+        QVERIFY2(error.contains("locked"), qPrintable(error));
+        QCOMPARE(sqlite3_exec(writer, "ROLLBACK; BEGIN IMMEDIATE; DELETE FROM pages", nullptr, nullptr, nullptr), SQLITE_OK);
         QVERIFY2(Document::copy(file, dest, error), qPrintable(error));
         guard.reset();
         QVERIFY(!Document::copy(file, dest, error));
@@ -489,6 +492,7 @@ private slots:
         QVERIFY(!load(file, 1, check, error));
         QVERIFY(execute(path, "PRAGMA application_id=0;"));
         QVERIFY(!Document::open(file, path, error));
+        QCOMPARE(error, "This file is not a Folio document.");
         QVERIFY(!salvage(file, path, error));
     }
 

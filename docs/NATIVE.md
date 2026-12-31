@@ -66,6 +66,8 @@ read the new files. They will only show the edits in the original library.
   page while your unsaved document stays open. It cannot reconstruct other pages on
   a disconnected drive. Use **Save page…** to keep that one page in a
   new document. Reload keeps a saved recovery draft.
+- If Folio reports that the document is locked, allow the other operation
+  to finish and retry. A lock can temporarily prevent even a read or an export.
 - After a crash, open the original with Folio in the same folder as its
   journal. Close normally before copying just the `.folio` file elsewhere.
 

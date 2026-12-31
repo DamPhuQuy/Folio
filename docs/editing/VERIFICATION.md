@@ -209,6 +209,8 @@ Khi so nút Done giữa General và Writing ở 750 × 480 trên OpenGL, 5/10 c�
 
 ### Kiểm tra bổ sung sau thử tải
 
+**Khóa đọc SQLite.** Mở tệp hợp lệ khi kết nối khác đang giữ khóa độc quyền. Sau 3.014 ms, RC9 báo sai định dạng. Khi nhả khóa, tệp mở lại được và giữ nguyên UUID, phiên bản và SHA-256. [Lớp lưu trữ](../../app/src/document/database.h) nay giữ lỗi đọc đầu tiên và hướng dẫn thử lại nếu tài liệu bị khóa. [Kiểm thử](../../app/tests/document/document_tests.cpp) kiểm tra cả khóa thật, khả năng chụp dữ liệu đã lưu trong khi còn thay đổi chưa ghi và trường hợp mã định dạng thực sự sai.
+
 **Khóa ghi SQLite.** Trong hồ sơ thử riêng, tạo sổ hai trang, giữ `BEGIN IMMEDIATE` ở kết nối thứ hai rồi sửa chữ Việt và lưu. Folio báo tệp gốc chưa được ghi và hướng dẫn lưu trang riêng. Sau khi nhả khóa, đọc lại thấy trang gốc chưa đổi và bản phục hồi chứa chính xác nội dung mới. Lưu lại thành công, còn đủ hai trang và trang thứ hai không đổi.
 
 **Thử lại khi xuất.** Trong bài xuất PDF đồng thời với tự lưu, bộ xuất nhận biết tệp nguồn đã đổi và dừng trước khi xuất nhầm phiên bản. [Ca hồi quy](../../app/tests/sharing/exporter_tests.cpp) dùng một tệp ngoài tab đang mở, đổi nền từ đỏ sang xanh giữa lúc xem trước và lúc chụp dữ liệu. RC8 từ chối đúng ở lần đầu nhưng lệnh **Retry failed** đọc lại phiên bản mới và thay ảnh đích bằng ảnh xanh. Đây là lỗi P0 do có thể chia sẻ nội dung chưa được xác nhận.

@@ -14,7 +14,9 @@ struct Database {
 
     bool fail(const QString &message)
     {
-        error = message;
+        // A failed read can also fail validation. Keep the original reason.
+        if (error.isEmpty())
+            error = message;
         return false;
     }
 
@@ -22,6 +24,8 @@ struct Database {
     {
         if (status == SQLITE_OK)
             return true;
+        if (status == SQLITE_BUSY || status == SQLITE_LOCKED)
+            return fail("The document is locked. Wait a moment and try again.");
         return fail("Cannot access the document. " + QString::fromUtf8(sqlite3_errmsg(db)));
     }
 
@@ -74,11 +78,7 @@ public:
     {
         if (!start(values...))
             return false;
-        if (next())
-            return true;
-        if (database.error.isEmpty())
-            database.fail("Missing document data.");
-        return false;
+        return next() || database.fail("Missing document data.");
     }
 
     qint64 number(int i) const
