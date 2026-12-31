@@ -1,0 +1,15 @@
+series	width	scenario	version	cache	n	metric	submissions	presented	discarded	missing
+rc4	1180	stress	new	cold	0	dense-short	139	124	15	3
+rc4	1180	stress	new	warm	1	dense-short	131	124	7	2
+rc4	1180	stress	new	warm	2	dense-short	137	124	13	3
+rc4	1180	stress	new	warm	3	dense-short	135	124	11	4
+rc4	1180	stress	new	warm	4	dense-short	137	124	13	4
+rc4	1180	stress	new	warm	5	dense-short	140	124	16	3
+rc4	1180	stress	new	warm	6	dense-short	141	124	17	4
+rc4	3840	stress	new	cold	0	dense-short	134	124	10	3
+rc4	3840	stress	new	warm	1	dense-short	139	125	14	1
+rc4	3840	stress	new	warm	2	dense-short	143	124	19	3
+rc4	3840	stress	new	warm	3	dense-short	140	124	16	3
+rc4	3840	stress	new	warm	4	dense-short	136	124	12	2
+rc4	3840	stress	new	warm	5	dense-short	135	124	11	2
+rc4	3840	stress	new	warm	6	dense-short	140	124	16	3

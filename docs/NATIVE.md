@@ -575,14 +575,14 @@ moving a selection, undo and changes in scale.
 On Linux the canvas uses 4× MSAA without depth or stencil attachments.
 The current scene uses axis-aligned rectangular clips. Recheck this setting
 before introducing rotated clips or 3D content. On Wayland, the first
-stylus stroke after the cache has synchronized posts one update request
-so Qt can draw the contact while the compositor presents the preceding
-frame. This applies to single textures and tiles. Contacts in a batch
-that is still building the cache leave that request available for the
-next stroke. If Qt has yet to synchronize a pen sample after 20 ms, a
-one-shot timer requests another update for a visible canvas. Synchronizing
-the tip or replacing the page clears the pending state so a later erase
-cannot trigger a retry for that stroke.
+contact after a cache update follows the compositor's frame schedule.
+Forcing an immediate second frame can allocate another full window
+buffer. Folio groups requests that arrive while Qt is still submitting
+the ink frame and requests one update when the frame ends. If Qt has
+yet to synchronize a pen sample after 20 ms, a one-shot timer requests
+another update for a visible canvas. Synchronizing the tip or replacing
+the page clears the pending state so a later erase cannot trigger a retry
+for that stroke. See the [OpenGL timing results](editing/PERFORMANCE.md).
 
 On a headless 60 Hz Wayland output with the Radeon 780M (OpenGL,
 1916 × 1054 window, Qt 6.12.1 Release), the old renderer passed the
@@ -754,8 +754,10 @@ missed the target with 1,000 strokes.
 ## Known limits
 
 Continuous scrolling shows neighboring pages as previews. Touch a page
-to edit it. Clipboard sharing copies a rendered page image. Imported styles and
-textures may look different, especially on pages with a protected background.
+to edit it. Other applications receive a rendered PNG of the selection
+or the whole page. Only the same Folio session can paste the original
+editable objects. Imported styles and textures may look different,
+especially on pages with a protected background.
 
 Physical tablet feel requires a separate check on the target device. The timing
 results above describe Linux only.

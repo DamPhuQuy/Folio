@@ -6,6 +6,7 @@
 #include <QQmlProperty>
 #include <QQuickItemGrabResult>
 #include <QSGGeometryNode>
+#include <QSGImageNode>
 #include <QtTest>
 #include <algorithm>
 #include <atomic>
@@ -793,6 +794,29 @@ private slots:
         QTRY_COMPARE(rebuilt.load(), 10);
         QCOMPARE(live.load(), 10);
         QCOMPARE(lifted.load(), 10);
+    }
+
+    void liveHighlightGrowsInStepsWithinThePage()
+    {
+        QList<QRectF> rects;
+        std::atomic_bool done = false;
+        Surface s;
+        QVERIFY(showForCapture(s.window));
+        connect(&s.window, &QQuickWindow::beforeSynchronizing, &s.window, [&] {
+            Stroke stroke;
+            stroke.color.setAlpha(61);
+            StrokeNode node;
+            for (int x : {40, 100, 198, 240}) {
+                stroke.appendExact(QPointF(x, 40), 6);
+                node.sync(stroke, &s.window, {0, 0, 250, 90}, true);
+                rects.append(static_cast<QSGImageNode *>(node.firstChild()->firstChild())->rect());
+            }
+            done = true;
+        }, Qt::ConnectionType(Qt::DirectConnection | Qt::SingleShotConnection));
+        QVERIFY(!s.window.grabWindow().isNull());
+        QTRY_VERIFY(done.load());
+        const QRectF left(0, 0, 128, 90), full(0, 0, 250, 90);
+        QCOMPARE(rects, QList<QRectF>({left, left, full, full}));
     }
 
     void shrinkingHighlightClearsThePreviousTile()

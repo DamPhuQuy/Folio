@@ -83,7 +83,7 @@ Chạy `--stress` ở cả hai độ phân giải. Với `--settings` chọn đ�
 
 [Bốn ca ngắt tiến trình](../../app/tests/sheet/documents_tests.cpp) dùng sổ đã lưu và bản nháp. Từng loại được thử khi vừa áp dụng Cut và khi đã tự lưu kèm sửa đổi mới. Tiến trình mới phục hồi trang thành sổ riêng, lấy lại cả nét chưa kịp lưu trước Cut. Sổ nguồn vẫn giữ bản đã lưu gần nhất. Khi chặn ghi mốc, Cut giữ nguyên trang và dung lượng Undo.
 
-Mốc nằm trong `History/Cuts`, tách khỏi bản sao lưu định kỳ. Mốc có thể chứa nội dung bị che và dữ liệu cũ. [Bài thử lưu trữ](../../app/tests/workspace/workspace_tests.cpp) kiểm tra giới hạn dung lượng, quyền thư mục trên Linux, việc giữ lịch sử sổ và dọn mốc cũ. Ghi và đọc lại mốc diễn ra đồng bộ. Cần đo thời gian Cut trên trang lớn ở V34.
+Mốc nằm trong `History/Cuts`, tách khỏi bản sao lưu định kỳ. Mốc có thể chứa nội dung bị che và dữ liệu cũ. [Bài thử lưu trữ](../../app/tests/workspace/workspace_tests.cpp) kiểm tra giới hạn dung lượng, quyền thư mục trên Linux, việc giữ lịch sử sổ và dọn mốc cũ. Ghi và đọc lại mốc diễn ra đồng bộ. Đã đo [thời gian Cut trên trang lớn](PERFORMANCE.md#thời-gian-cut-và-kiểm-tra-bản-phục-hồi).
 
 ### V33 · Kiểm tra lại lần chạm đầu
 

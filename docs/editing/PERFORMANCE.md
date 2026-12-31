@@ -13,6 +13,12 @@ Các phép đo [V33–V37](VERIFICATION.md#ma-trận-v01v40) dùng ngưỡng đ�
 - Đảo thứ tự hai phiên bản giữa các cặp. Dùng cùng bộ Natural mặc định và 400 mẫu mỗi bút. Tính [trung vị phần trăm thay đổi CPU theo cặp](../settings/PERFORMANCE.md#quy-trình-so-sánh-đề-xuất) cho từng bút. Tách các lượt có xuất PDF và sao lưu vì khối lượng công việc nền có thể khác nhau.
 - Trong hồ sơ trống có cảnh báo `QFSFileEngine::open: No file name specified`. Đã tái hiện khi chỉ khởi tạo `QGuiApplication`. Ngăn xếp dừng ở `ConfigManager::loadFromPath` của trình cắm giao diện `qt6engine` trên máy. Giữ nguyên môi trường này cho cả hai bản.
 
+### V33 · Đọc số liệu
+
+Mỗi dòng trong [nhật ký lượt chạy](measurements/m7/runs.tsv) ứng với một tiến trình hoàn chỉnh. Ghép theo đợt (`series`), kích thước, kịch bản, bản, trạng thái bộ đệm và số thứ tự. [Danh mục bản dựng](measurements/m7/builds.tsv) liên kết đợt với mã cây Git của thư mục `app` và SHA-256 của bộ đo. Đối chứng v0.3.1 mang tên `stable`. `new` là ứng viên ở từng đợt.
+
+[Bảng tổng hợp](measurements/m7/summary.tsv) tách từng bút và hành động. `p99` lấy trên các mẫu đã gộp, `worst_p99` là giá trị cao nhất trong các P99 tính riêng từng chuỗi. Đối chiếu [các lần trượt](measurements/m7/misses.tsv) và [phản hồi Wayland thiếu](measurements/m7/incomplete.tsv) trước khi đọc trung vị. Nhật ký gốc lưu cục bộ ở `out/editing-next/gpu` cùng mã kiểm tra trong bảng lượt chạy. Các phép đo có gắn thêm công cụ chẩn đoán được ghi riêng bên dưới.
+
 ## V34 · Chỉnh sửa và viết tiếp sau khi dán
 
 **RC8 `42f157b` đạt 108/108 lượt**, gồm 9 kịch bản, mỗi kịch bản chạy 1 lần nguội và 5 lần nóng ở từng kích thước. Lượt trước trên `a1e415b` cũng đạt 108/108. Không có đối chứng cho thao tác dán và xoay nhóm trên v0.3.1. Mỗi nét có 200 mẫu. Phóng trang vừa vùng làm việc, tỷ lệ 0,637137 ở 1180 × 800 và 1,85414 ở 3840 × 2160.
@@ -32,6 +38,48 @@ Bảng ghi giá trị xấu nhất trong sáu lượt chuẩn cho mỗi ô, đơ
 - Dán 1.000 nét cùng ảnh 2.800 × 1.800 và chữ tiếng Việt. P99 kéo cao nhất là 18,343 ms, nhả sau kéo 42,733 ms. Đã xác nhận khóa xoay cả nhóm.
 - Trong 36 lượt viết ngay sau khi dán, cả ba bút đều đạt, tổng cộng 108 chuỗi. Chạm đầu chậm nhất 30,654 ms, P99 cao nhất 25,654 ms, khoảng cập nhật dài nhất 30,654 ms.
 - Đã đọc lại và kiểm tra 103.200.000 mẫu sau khi dán, tính cả các lần lặp. Có 24 lần thử thêm 10.000 nét vào chính trang nguồn vượt ngân sách. Tất cả bị từ chối trong tối đa 38,363 ms, số đối tượng, lịch sử và trạng thái sửa giữ nguyên. Các lần từ chối tách khỏi thời gian dán thành công.
+
+### Thời gian Cut và kiểm tra bản phục hồi
+
+Phép đo bổ sung dùng thư viện ứng dụng RC10 `1d3b57a`. Thay phần sau khi chọn Box trong bộ đo bằng lệnh Cut, tính tới lúc Qt gửi khung đã xóa nhóm. Cut tạo PNG, ghi và đọc lại bản phục hồi rồi mới thay đổi nguồn. [Mỗi ô có sáu lượt](measurements/m7/cut.tsv), gồm một lượt nguội. Bảng ghi trung vị và chậm nhất bằng ms. Với sáu lượt, P95 và P99 đều bằng giá trị cao nhất. Q39 không quy định ngưỡng riêng cho Cut.
+
+| Số nét | 1180 × 800 | 3840 × 2160 | Dung lượng bản phục hồi |
+| ---: | ---: | ---: | ---: |
+| 1.000 | 108,124 / 124,671 | 112,572 / 137,323 | 8.245.248 byte |
+| 5.000 | 267,888 / 302,692 | 288,117 / 307,798 | 41.103.360 byte |
+| 10.000 | 488,636 / 560,476 | 498,575 / 532,076 | 82.173.952 byte |
+
+Sau mỗi lần cắt, lưu lại và xác nhận trang nguồn trống. Đọc mốc trong `History/Cuts` rồi Undo một lần, lưu và đọc lại nguồn. Cả 36 lượt đều khớp dữ liệu gốc trên clipboard nội bộ, trong mốc trước Cut và trong sổ sau Undo. Đã đối chiếu tổng cộng 38.400.000 mẫu gốc. Khi cắt cả trang 10.000 nét, người dùng có thể phải đợi hơn nửa giây.
+
+## V35 · Viết sau nghỉ và khi đang làm việc khác
+
+Mỗi hàng có 252 chuỗi cho mỗi bản, gồm hai kích thước cửa sổ, một lượt nguội và sáu lượt nóng mỗi kích thước. Mỗi lượt viết 18 chuỗi bằng Calligraphy, Pen và Highlighter, nghỉ 1, 2 hoặc 5 giây. Cả sáu ca đều bật tự lưu. Các cột thời gian lấy giá trị xấu nhất của từng chuỗi, đơn vị ms. Ngưỡng 33,3 ms áp dụng cho lần chạm đầu và P99 ở Qt. Cột Wayland ghi riêng để thấy thời gian tới lúc trình chiếu.
+
+| Tác vụ thêm | Trượt v0.3.1 | Trượt RC10 | Chạm đầu RC10 | P99 Qt v0.3.1 | P99 Qt RC10 | Khoảng cập nhật RC10 | P99 Wayland RC10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Không | 0 | 0 | 6,575 | 17,969 | 19,355 | 18,780 | 33,653 |
+| Xuất PDF | 0 | 0 | 4,801 | 17,293 | 18,262 | 19,645 | 32,833 |
+| Sao lưu | 0 | 0 | 6,178 | 17,607 | 18,793 | 17,787 | 33,157 |
+| Xuất PDF và sao lưu | 0 | 0 | 4,930 | 17,011 | 17,960 | 20,268 | 32,880 |
+| Đọc clipboard | 252 | 0 | 5,182 | 155,195 | 19,462 | 19,851 | 33,511 |
+| Đọc clipboard, xuất PDF và sao lưu | 252 | 0 | 4,959 | 210,104 | 18,129 | 19,811 | 32,933 |
+
+**RC10 đạt 1.512/1.512 chuỗi.** Khi có ứng dụng khác đọc clipboard, cả hai bản đều gửi đúng 504/504 ảnh PNG. Trên v0.3.1, lần chạm đầu chậm nhất mất 208,722 ms. Trong bốn ca còn lại, P99 xấu nhất của RC10 cao hơn đối chứng từ 0,949 đến 1,386 ms. Hai bản đều đạt ngưỡng. Khối lượng nền có khác biệt. RC10 xử lý 2.878.601 trang PDF và 292.952 lượt sao lưu, v0.3.1 xử lý 2.807.704 trang và 307.143 lượt sao lưu. Một lượt đối chứng bị gián đoạn được [ghi riêng](#lượt-bị-gián-đoạn).
+
+**Trang dày.** Với `--stress`, mỗi bản đạt cả 42 chuỗi. Chạm đầu chậm nhất ở RC10 là 23,351 ms. Với `--dense` trên trang 5.000 nét, RC10 đạt 224/224 chuỗi, v0.3.1 đạt 209/224. Cả 15 lần trượt đều xảy ra khi chạm sang trang bên sau 65 ms. Ở v0.3.1, cả 28 lần chạm sang trang bên sau 65 ms đều còn thay đổi chưa ghi. Ở RC10, cả 28 lần đều đã lưu xong. Tính cả 1, 2 và 5 giây nghỉ, chạm sang trang kế chậm nhất ở RC10 là 15,233 ms ở 1180 × 800 và 15,731 ms ở 4K.
+
+**Nét ngắn.** Cả hai bản đạt 1.428/1.428 nét, mỗi loạt 42 nét. Sau mỗi loạt, bộ đo lưu, đóng và đọc lại đúng 5.042 nét. RC10 ghi ba lần mỗi loạt, v0.3.1 ghi hai lần. P99 xấu nhất ở RC10 là 19,090 ms, ở v0.3.1 là 29,114 ms.
+
+## V36 · CPU và bộ nhớ
+
+Đo Natural với 11 cặp ở mỗi kích thước cửa sổ. Mỗi bản đạt 66/66 chuỗi khi tính cả lượt nguội. Bảng ghi trung vị thay đổi CPU của [10 cặp nóng](measurements/m7/cpu.tsv). Cột cuối dùng [16 cặp nóng](measurements/m7/burst.tsv) riêng của `--burst`, gồm cả thời gian xử lý trong các khoảng nghỉ 65 ms và tự lưu trước khung cuối. Mức tăng cho phép là 5%.
+
+| Cửa sổ | Calligraphy | Pen | Highlighter | Tổng ba bút | 42 nét ngắn |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1180 × 800 | −5,899% | −6,853% | −6,799% | −5,600% | +2,1511% |
+| 3840 × 2160 | −4,376% | −4,315% | −11,601% | −8,298% | −0,0754% |
+
+**Mười tab, mỗi sổ 1.000 trang.** Ở RC10, 140 lần mở sổ mất tối đa 106,783 ms và 420 lần chuyển tab mất tối đa 19,371 ms. Ở v0.3.1, một lần đổi tab vượt 100 ms, mất 146,530 ms. Cả hai bản dùng tối đa 209.964.736 byte cho trang và ảnh thu nhỏ. Xem thêm [bộ nhớ khi ghi liên tục và sau khi đóng sổ](#v37--30-phút-trên-10-tab).
 
 ## Những thay đổi đã đo riêng khi phát triển
 
@@ -238,7 +286,29 @@ Tiếp theo, đo trọn bài `--dense`, sáu cặp đảo thứ tự mỗi kích
 
 [Lớp giấy](../../app/src/canvas/render/scene.cpp) so bảng màu và từng hàng điểm ảnh của giấy dùng màu lập chỉ mục. Chỉ giữ texture khi độ phân giải hiển thị, hệ số thu và trạng thái đổi màu đều khớp. [Kiểm tra OpenGL](../../app/tests/canvas/ink_tests.cpp) đổi giấy, mực, bảng màu, độ phóng đại và cách hiển thị giấy thích ứng.
 
+### Tô sáng sau khi dán ở RC10
+
+Ngày 31/12/2026, RC10 `1d3b57a` hoàn tất 20 kịch bản ở hai kích thước. Có 290 tiến trình ứng viên và 182 đối chứng, tổng cộng 541.920 mẫu. RC10 đạt 4.826/4.828 phép kiểm tra. Trong 95.688 khung có mẫu mới, Wayland trình chiếu 94.232 khung và bỏ 1.456 khung trung gian. Có mốc trình chiếu cho đủ 289.560 mẫu. Cả 228 lần đo khởi động đều dưới một giây, cao nhất 338,092 ms khi nguội và 311,385 ms khi nóng.
+
+Chọn, Copy, Paste, kéo, xoay và nhả bút đều đạt. Đã mở lại và đối chiếu 103.200.000 mẫu sau khi dán. Khi viết tiếp ngay, hai trong 108 chuỗi trượt, đều là Highlighter ở 4K. Sau 5.000 nét, P99 là 40,903 ms. Trong khoảng cập nhật 44,017 ms, chuẩn bị khung chiếm 28,345 ms. Sau 10.000 nét, chạm đầu mất 33,780 ms, trong đó đợi yêu cầu cập nhật 21,912 ms. Giữ cả hai lần trượt theo Q40.
+
+Trong 10 lượt chẩn đoán thêm, một lần dán lại 10.000 nét mất 508,860 ms, gồm 300,786 ms chuẩn bị khung. Ở một lượt khác, P99 của nét tô sáng là 43,862 ms. Trong 33,969 ms chuẩn bị khung chậm, lệnh cấp 2 MiB mất 33,508 ms, gồm 32,228 ms CPU trong nhân Linux. Ngăn xếp đi qua `QSGPlainTexture::commitTextureOperations`. Đây là lần tái hiện có đo cấp phát, chưa thể xác định chính xác lệnh gây chậm ở hai lượt chuẩn.
+
+Đã thử ghép ảnh các ô tô sáng vào một texture chung của Qt (`TextureCanUseAtlas`). Trong sáu cặp ở 4K với 10.000 nét, bản bật trượt 5/6 lần tô sáng. Bản tắt đạt cả sáu. Riêng một lần cấp 67.371.008 byte của bản bật mất 44,376 ms. Đã bỏ phương án này.
+
+### Cấp bộ nhớ cho ô tô sáng khi đang viết
+
+Đã chạy thêm [102 tiến trình chẩn đoán](measurements/m7/aft.tsv) ở 4K, gồm cả các thử nghiệm nêu trên. [Mã SHA-256](measurements/m7/aft-hash.tsv) ghi riêng nhật ký, thời điểm các bước vẽ và cấp phát AMDGPU. Mỗi tiến trình có ba lần dán, mỗi lần viết tiếp bằng một bút. Có 13/306 chuỗi viết và bảy hành động khác trượt ngưỡng, kể cả một lần khởi động mất 2.349,907 ms. Các cột bắt đầu bằng `run_` lặp lại số liệu của cùng một tiến trình ở cả ba dòng.
+
+Việc thêm viền trống cho ảnh mà vẫn giữ nguyên vùng vẽ cũ làm thay đổi 141/161 khung ở mỗi mức 125%, 150% và 200%. Đã bỏ cách này. Cách giữ lại mở rộng đồng thời ảnh và vùng hiển thị theo bước 128 px trong ô 256 px, cắt ở mép trang và chỉ lấy mẫu lại phần nét thay đổi. Thao tác phát lại nét đã lưu và bộ hẹn giờ Wayland giữ nguyên.
+
+Ở đợt `grow`, sau khi dán 10.000 nét, tổng cấp phát trong bốn lần tô sáng giảm từ 45 lần với 90 MiB (`orig`) xuống 17 lần với 34 MiB (`blankgrid128`). Trung vị tổng thời gian đồng bộ mỗi nét giảm từ 11,158 xuống 9,369 ms. Đổi lại, tổng dung lượng ảnh cập nhật mỗi nét theo trung vị tăng từ 1,86 lên 6,12 MiB. Đây là kích thước ảnh, không đo băng thông thực trên bus.
+
+Đã đối chiếu [danh sách khung hình](measurements/m7/highlight.tsv) của bản sửa (`final11`) với RC10 (`exact10`) trên Radeon 780M. Mỗi mức 100%, 125%, 150% và 200% gồm bảy nét đổi hướng, cỡ và lực nhấn, mỗi nét có 20 khung tiếp xúc, một khung nhấc bút, Undo và Redo. Cả 644 khung RGBA trùng từng byte.
+
 ## Lượt bị gián đoạn
+
+Trong đợt RC10, lượt nóng số 1 của **v0.3.1** ở 4K với `--clipboard --export --backup` dừng khi bộ xuất phát hiện phiên bản tài liệu trên đĩa đã đổi. Trước khi dừng, đã nhận đúng một ảnh PNG 139.190 byte, xử lý 4.000 trang PDF và sao lưu 559 lần. Chuỗi đầu tiên trượt ở Qt với chạm đầu và khoảng cập nhật 157,988 ms, P99 159,310 ms, mẫu chậm nhất 164,310 ms. Thiếu 17 chuỗi tiếp theo và kết quả Wayland. Đã giữ lượt này riêng, giữ nguyên lượt RC10 đã hoàn tất và chạy lại phần đối chứng còn thiếu rồi tiếp tục các cặp số 2 đến 6. Mã SHA-256 của log là `01fcf0c4f6b3f97feee072a473926397a426aac533886446db074d6e91dd5f68`, của bộ đếm là `c9bc66e53a2f057d166b191ba55d4381579a87b805195bf56451b8f032d11731`.
 
 Trong đợt RC9 (`2d138aa`), khi vừa xuất PDF vừa sao lưu ở 1180 × 800, lượt nóng số 1 của ứng viên báo sai định dạng tệp nguồn ở bước xuất. Đã xử lý 36.000 trang PDF và 2.309 lượt sao lưu. Cả 9 chuỗi trước khi dừng đều đạt, với chạm đầu cao nhất 4,725 ms, P99 17,352 ms và khoảng cập nhật 16,755 ms. Thiếu 9 chuỗi còn lại và phản hồi Wayland. Trong 3,030 giây cuối có số liệu, tổng thời gian Linux ghi nhận ít nhất một tác vụ chờ I/O tăng 2,607 giây. Mã SHA-256 của log là `47e65f6f8889300fe8bf0afb8106d8ad1ece99713f5a2a8846f1e6f68770af92`, của bộ đếm là `3d94ff6289abd27d81cc5e1a2ee2873d5e5b8d3d9af34f9e927cd084cc03bd55`.
 

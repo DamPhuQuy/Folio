@@ -127,12 +127,21 @@ public:
         settled = end;
         const auto bounds = previousTip | added.controlPointRect() | tip.controlPointRect();
         previousTip = tip.controlPointRect();
-        const auto area = bounds.adjusted(-1, -1, 1, 1).intersected(page).toAlignedRect();
+        const auto region = bounds.adjusted(-1, -1, 1, 1).intersected(page);
+        const auto area = region.toAlignedRect();
         // Replay a short stored highlight once. Keep large and live strokes in small patches.
         const int side = rebuild && qint64(area.width()) * area.height() <= 128 * 1024 ? 1024 : 256;
+        auto storage = area;
+        if (writing) {
+            // Grow in half-tile steps so the driver can reuse texture sizes as the tip moves.
+            const int step = side / 2;
+            const auto blocks = QRectF(region.topLeft() / step, region.size() / step).toAlignedRect();
+            storage = QRect(blocks.topLeft() * step, blocks.size() * step).intersected(page.toAlignedRect());
+        }
         for (int y = area.top() / side * side; y <= area.bottom(); y += side) {
             for (int x = area.left() / side * side; x <= area.right(); x += side) {
-                const auto patch = area.intersected(QRect(x, y, side, side));
+                const QRect tile(x, y, side, side);
+                const auto patch = area.intersected(tile);
                 const QPoint key(x, y);
                 const auto it = tiles.find(key);
                 const bool permanent = (it != tiles.end() && it->hasInk) || added.intersects(patch);
@@ -147,13 +156,17 @@ public:
                 Tile scratch;
                 auto &[node, hasInk, stable, pixels] = rebuild ? scratch : tiles[key];
                 hasInk = permanent;
-                auto rect = patch;
+                auto rect = storage.intersected(tile);
                 if (!node) {
                     node = window->createImageNode();
                     node->setOwnsTexture(true);
                     node->setFiltering(QSGTexture::Linear);
                     stable = QImage(rect.size() * 2, QImage::Format_ARGB32_Premultiplied);
                     stable.fill(Qt::transparent);
+                    if (patch != rect) {
+                        pixels = QImage(rect.size(), stable.format());
+                        pixels.fill(Qt::transparent);
+                    }
                 } else {
                     const auto old = node->rect().toRect();
                     rect |= old;

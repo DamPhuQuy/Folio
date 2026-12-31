@@ -108,8 +108,10 @@ requests a single update after `afterFrameEnd`. A 20 ms timer retries an
 outstanding tip update when the compositor callback is late.
 
 The [highlighter](../app/src/canvas/render/stroke_node.cpp) keeps the settled stroke
-and a display image for each active tile. Only the region touched by the
-previous tip, the new tip and the newly settled segment needs resampling.
+and a display image for each active tile. While writing, these images grow
+in 128-pixel steps within each 256-pixel tile, clipped at the page edge.
+Only the region touched by the previous tip, the new tip and the newly
+settled segment needs resampling.
 Qt uploads a replacement texture only when the tile changes. Pen lift releases
 the working images.
 
