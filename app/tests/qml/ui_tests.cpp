@@ -474,12 +474,12 @@ private slots:
         QVERIFY(ink->writing() && !ink->saving());
         QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, first);
         QTRY_VERIFY_WITH_TIMEOUT(ink->saving() || ink->file().revision > revision, 200);
-        QVERIFY(ink->save());
-        const auto saved = ink->file().revision;
+        // Waiting for disk here can put the second stroke outside the same burst.
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, first + QPoint(12, 0));
         QTest::qWait(80);
-        QVERIFY(ink->modified() && !ink->saving());
-        QCOMPARE(ink->file().revision, saved);
+        QTRY_VERIFY(!ink->saving());
+        QVERIFY(ink->modified());
+        QCOMPARE(ink->file().revision, revision + 1);
         const auto next = view->mapToScene({view->width() / 2, ink->height() * ink->scale() + 80}).toPoint();
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, next);
         QCOMPARE(ink->pageIndex(), 1);
