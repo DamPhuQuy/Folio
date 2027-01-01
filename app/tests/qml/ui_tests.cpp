@@ -143,7 +143,7 @@ private slots:
         QTRY_COMPARE(ink->tabIndex(), 1);
         QVERIFY(ink->isCanvas() && ink->sheet().strokes.isEmpty());
         QCOMPARE(ink->mapToItem(view, {0, 0}), QPointF());
-        QTest::keySequence(window, QKeySequence::Close);
+        QTest::keyClick(window, Qt::Key_W, Qt::ControlModifier);
         QTRY_COMPARE(ink->tabIndex(), 0);
         QCOMPARE(ink->scale(), 1.25);
         QVERIFY(QLineF(ink->mapFromScene(pointer), world).length() < 1);
