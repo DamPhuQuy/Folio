@@ -288,6 +288,23 @@ private slots:
         QVERIFY(!QFileInfo::exists(tmp.filePath("bad.folio")));
     }
 
+    void namedDocumentsDefaultToCanvas()
+    {
+        QTemporaryDir tmp;
+        Workspace workspace;
+        workspace.setDefaultPaper({{"size", "a5"}});
+        const auto canvas = workspace.create(tmp.path(), "Ideas", false);
+        const auto paper = workspace.create(tmp.path(), "Pages", false, true);
+        QString error;
+        Document::File file;
+        Page page;
+        QVERIFY(Document::open(file, canvas, error) && Document::load(file, 0, page, error));
+        QVERIFY(page.isCanvas());
+        QVERIFY(Document::open(file, paper, error) && Document::load(file, 0, page, error));
+        QVERIFY(!page.isCanvas());
+        QCOMPARE(page.paper["size"].toString(), "a5");
+    }
+
     void externalMoveBeforeOpeningSidebar()
     {
         QTemporaryDir tmp;

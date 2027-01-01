@@ -28,7 +28,7 @@ private slots:
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, tmp.path());
     }
 
-    void draftAtMinimumSize()
+    void paperDraftAtMinimumSize()
     {
         QQmlEngine engine;
         QQmlComponent scene(&engine);
@@ -46,7 +46,11 @@ private slots:
                 visible: true
                 WritingSheet { id: sheet }
                 ExportDialog { id: dialog; ink: sheet; objectName: "dialog" }
-                Component.onCompleted: dialog.choose()
+                Component.onCompleted: {
+                    sheet.newDocument(true)
+                    sheet.closeTab(0)
+                    dialog.choose()
+                }
             }
         )", {});
         QVERIFY2(scene.isReady(), qPrintable(scene.errorString()));
@@ -67,6 +71,7 @@ private slots:
         auto *range = window->findChild<QQuickItem *>("exportRange");
         auto *issue = window->findChild<QQuickItem *>("exportIssue");
         QVERIFY(scope && range && issue);
+        QVERIFY(scope->isVisible());
         QVERIFY(scope->setProperty("currentIndex", 2));
         QVERIFY(range->setProperty("text", "1,4"));
         QVERIFY(QMetaObject::invokeMethod(range, "textEdited"));

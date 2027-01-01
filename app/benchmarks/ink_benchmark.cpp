@@ -551,6 +551,9 @@ struct Benchmark : QObject {
             qCritical("Cannot find the main writing sheet");
             return false;
         }
+        // The benchmark maps input to a Letter sheet and compares it with earlier paper runs.
+        if (!ui->newDocument(true) || !ui->closeTab(0))
+            return false;
         const auto args = QCoreApplication::arguments();
         if (!Measurements::usesClipboard())
             window->setFlag(Qt::WindowTransparentForInput);
@@ -703,11 +706,11 @@ struct Benchmark : QObject {
                     continue;
                 WritingSheet canvas(window.contentItem());
                 canvas.setTransformOrigin(QQuickItem::TopLeft);
-                canvas.setScale(window.width() / canvas.implicitWidth());
                 if (!temp.isValid() || !canvas.createLibrary(QUrl::fromLocalFile(temp.path()), "Benchmark")) {
                     qCritical() << "Cannot create a temporary library" << canvas.error();
                     return false;
                 }
+                canvas.setScale(window.width() / canvas.implicitWidth());
                 if (seed && !write(nullptr, seed, scenario == Dense ? 200 : 20, 25, 50, true))
                     return false;
                 if (scenario == Dense) {
@@ -778,6 +781,8 @@ struct Benchmark : QObject {
         {
             WritingSheet canvas(window.contentItem());
             canvas.setTransformOrigin(QQuickItem::TopLeft);
+            if (!canvas.newDocument(true))
+                return false;
             const auto started = Clock::now();
             const auto issue = canvas.setPaper({{"size", "a0"}, {"orientation", "portrait"},
                                                 {"template", "ruled"}}, {});

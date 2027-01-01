@@ -15,6 +15,7 @@ struct File {
     QByteArray identity;
     QJsonObject metadata;
     bool salvageOnly = false;
+    bool canvas = false;
 };
 
 QByteArray identity(const QString &path);

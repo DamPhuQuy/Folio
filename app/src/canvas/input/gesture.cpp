@@ -16,6 +16,7 @@ void Canvas::setInput(Input source)
         return;
     active = source;
     if (source == None) {
+        panning = false;
         erasing = false;
         if (stencil)
             stencil->release();
@@ -27,7 +28,8 @@ void Canvas::setInput(Input source)
 
 void Canvas::begin(Input source, QPointF point, qreal pressure, quint64 timestamp, bool eraserTip)
 {
-    if (buttonTool == Pan && !eraserTip) {
+    if (panning || spaceHeld || (buttonTool == Pan && !eraserTip)) {
+        panning = true;
         previous = point;
         anchor = mapToScene(point);
         setInput(source);
@@ -121,12 +123,14 @@ void Canvas::eraseTo(QPointF point)
     apply(step, false);
 }
 
-void Canvas::markTipDirty()
+void Canvas::markTipDirty(bool motion)
 {
     // A delayed Wayland callback can leave the final samples waiting after tip-up.
-    if (active == Tablet && !tipPending && QGuiApplication::platformName().startsWith("wayland")) {
-        tipPending = true;
+    if (active == Tablet && pendingTip == NoTip && QGuiApplication::platformName().startsWith("wayland")) {
+        pendingTip = motion ? MovingTip : FreshTip;
         pendingFrame.start(20);
+    } else if (!motion && pendingTip == MovingTip) {
+        pendingTip = FreshTip;
     }
     dirty.insert(nextId);
 }
@@ -135,7 +139,7 @@ void Canvas::move(QPointF point, qreal pressure, quint64 timestamp)
 {
     if (erasing) {
         eraseTo(point);
-    } else if (buttonTool == Pan) {
+    } else if (panning) {
         const auto scenePoint = mapToScene(point);
         emit panRequested(scenePoint - std::exchange(anchor, scenePoint));
     } else if (tool() == Laser) {
@@ -173,7 +177,7 @@ void Canvas::move(QPointF point, qreal pressure, quint64 timestamp)
         // Use a nominal 200 Hz interval for events without distinct timestamps.
         const auto elapsed = timestamp > previousTime ? timestamp - previousTime : 5;
         if (stroke.follow(previous, point, widthMm(), elapsed, selected == Calligraphy, pressure, profile))
-            markTipDirty();
+            markTipDirty(stroke.samples.size() > 1);
         previousPressure = pressure;
         if (stroke.samples.constLast().point != point)
             settleTimer.start(profile.settleMs);
@@ -198,7 +202,7 @@ void Canvas::settleTip(QPointF point)
 
 void Canvas::finish(QPointF point, qreal pressure, quint64 timestamp)
 {
-    if (buttonTool == Pan && !erasing) {
+    if (panning) {
         if (point != previous)
             move(point, pressure, timestamp);
         setInput(None);
@@ -252,10 +256,9 @@ void Canvas::finish(QPointF point, qreal pressure, quint64 timestamp)
         drawShape(point);
         auto &shape = current.strokes[nextId];
         if (tap) {
-            const auto r = shape.maxRadius;
-            const auto bounds = shape.bounds.adjusted(-r, -r, r, r);
-            const QPointF shift(std::max(-bounds.left(), std::min(0., width() - bounds.right())),
-                                std::max(-bounds.top(), std::min(0., height() - bounds.bottom())));
+            const auto bounds = shape.footprint(), area = boundingRect();
+            const QPointF shift(std::max(area.left() - bounds.left(), std::min(0., area.right() - bounds.right())),
+                                std::max(area.top() - bounds.top(), std::min(0., area.bottom() - bounds.bottom())));
             shape.bounds.translate(shift);
             for (auto &sample : shape.samples)
                 sample.point += shift;
@@ -300,7 +303,7 @@ void Canvas::cancel()
 {
     if (active == None)
         return;
-    if (buttonTool == Pan && !erasing) {
+    if (panning) {
         setInput(None);
         return;
     }

@@ -24,6 +24,12 @@ static bool validSize(qint64 w, qint64 h, qint64 reduction)
            quint64(w * h) <= maxPixels && (reduction == 1 || reduction == 2);
 }
 
+static bool validSurface(const Page &page, QSize size)
+{
+    return !page.isCanvas() || (size == QSize(1, 1) && page.reduction == 1 && !page.flattened &&
+        page.raster.isEmpty() && page.paper["template"] == "blank" && page.paper["borderLines"] == false);
+}
+
 static bool valid(const Sample &sample)
 {
     return std::abs(sample.point.x()) <= 1e6 && std::abs(sample.point.y()) <= 1e6 &&
@@ -131,6 +137,7 @@ bool writeContents(Database &db, qint64 id, const Page &page, const QSet<int> *c
 {
     const auto paper = QJsonDocument(page.paper).toJson(QJsonDocument::Compact);
     if (!validSize(page.background.width(), page.background.height(), page.reduction) ||
+        !validSurface(page, page.background.size()) ||
         page.strokes.size() > maxObjects || page.packedCount < 0 || page.packedCount > page.strokes.size() ||
         paper.size() > maxSettings ||
         page.metadata.size() + page.raster.size() > maxPage ||
@@ -178,7 +185,8 @@ bool writeContents(Database &db, qint64 id, const Page &page, const QSet<int> *c
         }
         const auto description = descriptionFor(s);
         if (s.isText() || s.isImage()) {
-            if (s.isText() == s.isImage() || s.picture.isNull() || !s.samples.isEmpty())
+            if (s.isText() == s.isImage() || s.picture.isNull() || !s.samples.isEmpty() ||
+                !canvasArea.contains(s.bounds.topLeft()))
                 return db.fail("Invalid image or text.");
             if (s.isImage())
                 assets.insert(key, s.object["data"].toString().toLatin1());
@@ -342,6 +350,8 @@ bool readContents(Database &db, qint64 id, Page &page)
     page.raster = assets.take(Raster);
 
     const QSize size(w, h);
+    if (!validSurface(page, size))
+        return db.fail("Invalid canvas background.");
     if (!page.raster.isEmpty()) {
         const auto raster = Png::decode(page.raster);
         if (raster.isNull())

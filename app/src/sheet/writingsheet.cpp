@@ -11,7 +11,7 @@ WritingSheet::WritingSheet(QQuickItem *parent) : Canvas(parent)
 {
     sessions.emplace_back(std::make_unique<Session>());
     defaultTools = toolState();
-    loadPage(blankPage());
+    loadPage(blankCanvas());
     setupAutosave();
     tabVisit.setSingleShot(true);
     tabVisit.setInterval(250);
@@ -64,7 +64,7 @@ bool WritingSheet::activate(Library::Book candidate, const QString &newTitle)
             return fail(reason);
         rows.append(firstNote);
     }
-    const bool keepSheet = standalone() && !newTitle.isEmpty();
+    const bool keepSheet = standalone() && !newTitle.isEmpty() && !isCanvas();
     Page page;
     int n = -1;
     int first = rows.first();
@@ -106,6 +106,8 @@ bool WritingSheet::createLibrary(const QUrl &parent, const QString &name)
     if (busy())
         return fail("Wait for the current operation to finish.");
     finishStroke();
+    if (isCanvas() && !sheet().strokes.isEmpty())
+        return fail("Save this canvas as a .folio file. Legacy libraries only support paper.");
     if (!save())
         return false;
     Library::Book next;

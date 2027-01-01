@@ -11,7 +11,7 @@ cmake --install out/app --config Release --prefix out/stage
 
 Run the installed program with `--smoke-test` and check for exit code zero.
 The check loads QML and the app icon, verifies JPEG read and write support,
-then saves a temporary SQLite document and reads its first page back.
+then saves a temporary SQLite document and checks that it reopens as a canvas.
 Use a fresh profile when testing file associations. Windows accepts paths through Open With.
 The Linux desktop entry accepts a local path via `%f`. The Linux install includes a shared MIME
 definition in `share/mime/packages`. An AppImage by itself leaves desktop

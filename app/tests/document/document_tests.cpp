@@ -91,6 +91,40 @@ private slots:
         QCOMPARE(sqlite3_auto_extension(reinterpret_cast<void (*)()>(observe)), SQLITE_OK);
     }
 
+    void canvasPreservesSignedCoordinatesAndCannotMixWithPaper()
+    {
+        QTemporaryDir dir;
+        QString error;
+        auto board = blankCanvas();
+        auto &stroke = board.strokes[8];
+        stroke.appendExact({-7400, -2600}, 2.25, 0.7);
+        stroke.appendExact({13200, 6400}, 3, 0.4);
+        QVERIFY(makeObject(board.strokes[16], {{"x", -6400}, {"y", -3400}, {"size", 50},
+                                                 {"color", "#123456"}, {"txt", "Ghi chú"}}));
+        File canvas, paper;
+        QVERIFY2(create(canvas, dir.filePath("board.folio"), board, error), qPrintable(error));
+        QVERIFY2(create(paper, dir.filePath("paper.folio"), fixture(), error), qPrintable(error));
+        QVERIFY(canvas.canvas && !paper.canvas);
+        QVERIFY(!save(canvas, 0, fixture(), error));
+        QVERIFY(!save(paper, 0, board, error));
+        QVERIFY(!insert(canvas, 1, fixture(), error));
+        QVERIFY(!insert(paper, 1, board, error));
+        QVERIFY(!insert(canvas, 1, board, error));
+        File reopened;
+        Page loaded;
+        QVERIFY2(Document::open(reopened, canvas.path, error), qPrintable(error));
+        QCOMPARE(reopened.revision, 1);
+        QVERIFY2(load(reopened, 0, loaded, error), qPrintable(error));
+        QVERIFY(loaded.isCanvas());
+        QCOMPARE(loaded.background.size(), QSize(1, 1));
+        QCOMPARE(loaded.contentBounds(), board.contentBounds());
+        QCOMPARE(loaded.strokes[8].samples.first().point, QPointF(-7400, -2600));
+        QCOMPARE(loaded.strokes[16].bounds, board.strokes[16].bounds);
+        QVERIFY(execute(canvas.path, "UPDATE pages SET width=400;"));
+        QVERIFY(Document::open(reopened, canvas.path, error));
+        QVERIFY(!load(reopened, 0, loaded, error));
+    }
+
     void portableV1()
     {
         // Every desktop reads the same bytes prepared on Linux. Only edit the temporary copy.

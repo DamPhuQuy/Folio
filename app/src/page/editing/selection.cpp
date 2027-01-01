@@ -12,10 +12,6 @@ using namespace PageLimits;
 static QString fitSelection(const Page &page, QMap<int, Stroke> scaled, std::optional<QPointF> center,
                             qreal &factor, QMap<int, Stroke> &result)
 {
-    const auto footprint = [](const Stroke &s) {
-        const auto r = s.maxRadius;
-        return s.bounds.adjusted(-r, -r, r, r);
-    };
     const auto limit = QStringLiteral("The selection exceeds the page's object limits.");
     ObjectBudget budget;
     for (auto it = page.strokes.cbegin(); it != page.strokes.cend(); ++it)
@@ -23,11 +19,12 @@ static QString fitSelection(const Page &page, QMap<int, Stroke> scaled, std::opt
             return limit;
     QRectF before, after;
     for (const auto &s : std::as_const(scaled))
-        before |= footprint(s);
+        before |= s.footprint();
     if (before.isEmpty())
         return "The selection is no longer available.";
     const QSizeF maxSize(1e6, 1e6);
-    const auto sheet = (page.background.isNull() ? maxSize : maxSize.boundedTo(page.documentSize())) * pageScale;
+    const auto size = (page.background.isNull() ? maxSize : maxSize.boundedTo(page.documentSize())) * pageScale;
+    const auto sheet = page.isCanvas() ? canvasArea : QRectF({}, size);
     const auto fit = std::min(sheet.width() / before.width(), sheet.height() / before.height());
     if (factor > 1 && fit < 1)
         return "This selection already extends beyond the page.";
@@ -57,15 +54,15 @@ static QString fitSelection(const Page &page, QMap<int, Stroke> scaled, std::opt
             if (2 * s.maxRadius / (pageScale * scale) > maxWidth || !budget.take(s))
                 return limit;
         }
-        after |= footprint(s);
+        after |= s.footprint();
     }
     // Font metrics can round to a different extent than the geometric scale.
-    const auto room = sheet - after.size();
+    const auto room = sheet.size() - after.size();
     if (room.width() < -1e-8 || room.height() < -1e-8)
         return "The resized selection will not fit on this page.";
     const auto origin = center.value_or(before.center()) - QPointF(after.width() / 2, after.height() / 2);
-    const auto shift = QPointF(std::clamp(origin.x(), 0., std::max(0., room.width())),
-                               std::clamp(origin.y(), 0., std::max(0., room.height()))) - after.topLeft();
+    const auto shift = QPointF(std::clamp(origin.x(), sheet.left(), sheet.left() + std::max(0., room.width())),
+                               std::clamp(origin.y(), sheet.top(), sheet.top() + std::max(0., room.height()))) - after.topLeft();
     for (auto &s : scaled) {
         s.bounds.translate(shift);
         for (auto &sample : s.samples) {
@@ -110,7 +107,7 @@ QString placeSelection(const Page &page, const QMap<int, Stroke> &group, int las
     return fitSelection(page, std::move(copies), center, factor, result);
 }
 
-QString turnSelection(const Page &page, const QSet<int> &selection, const QTransform &turn, QSizeF paper,
+QString turnSelection(const Page &page, const QSet<int> &selection, const QTransform &turn, QRectF paper,
                       QPointF &shift, QMap<int, Stroke> *result)
 {
     QMap<int, Stroke> turned;
@@ -141,11 +138,11 @@ QString turnSelection(const Page &page, const QSet<int> &selection, const QTrans
     }
     if (area.isEmpty() || (result && turned.size() != selection.size()))
         return "The selection is no longer available.";
-    const auto room = paper - area.size();
+    const auto room = paper.size() - area.size();
     if (room.width() < -1e-8 || room.height() < -1e-8)
         return "The selection won't fit at this angle. Try a different angle or shrink it first.";
-    shift = {std::max(-area.left(), std::min(0., paper.width() - area.right())),
-             std::max(-area.top(), std::min(0., paper.height() - area.bottom()))};
+    shift = {std::max(paper.left() - area.left(), std::min(0., paper.right() - area.right())),
+             std::max(paper.top() - area.top(), std::min(0., paper.bottom() - area.bottom()))};
     if (result) {
         for (auto &stroke : turned) {
             stroke.bounds.translate(shift);

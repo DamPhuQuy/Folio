@@ -1,8 +1,12 @@
 # Folio
 
-Folio lets people write on a page and edit the ink later.
+Folio lets people write on a canvas or on paper pages and edit the ink later.
 
 ## Language
+
+**Canvas** is the default note. It has a continuous writing area that pans in every direction. All its marks export together as one image or one PDF page.
+
+**Paper note** is a document with one or more fixed-size pages. Each page can have its own paper pattern.
 
 **Freehand stroke**:
 One continuous mark from touching the page to lifting the pen. A tap that leaves a dot counts as one stroke.

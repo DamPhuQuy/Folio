@@ -18,6 +18,9 @@ bool samePaperImage(const QImage &a, const QImage &b)
 
 QSize paperSize(const QJsonObject &paper)
 {
+    // A canvas stores a single background swatch. Its size never constrains the ink.
+    if (paper["size"] == "canvas")
+        return {1, 1};
     static const QMap<QString, QSize> sizes{{"letter", {2500, 3235}}, {"legal", {2500, 4118}},
                                             {"a0", {9738, 13768}}, {"a1", {6878, 9738}},
                                             {"tabloid", {3235, 5000}}, {"a2", {4863, 6878}},
@@ -169,4 +172,9 @@ Page blankPage(const QJsonObject &paper, const QImage &custom)
         page.metadata += Png::chunk("wcBg", "1");
     }
     return page;
+}
+
+Page blankCanvas()
+{
+    return blankPage({{"size", "canvas"}, {"template", "blank"}, {"bg", "#ffffff"}, {"borderLines", false}});
 }

@@ -110,6 +110,7 @@ private slots:
     {
         QTemporaryDir tmp;
         WritingSheet sheet;
+        sheet.loadPage(blankPage());
         sheet.setTool(Canvas::Text);
         const QJsonObject style{{"txt", "Tiếng Việt"}, {"size", 55}, {"italic", true}};
         QVERIFY(sheet.putText(0, {80, 60}, style).isEmpty());
@@ -154,6 +155,13 @@ private slots:
         WritingSheet sheet;
         const auto png = QUrl::fromLocalFile(tmp.filePath("page.png"));
         const auto pdf = QUrl::fromLocalFile(tmp.filePath("note.pdf"));
+        const auto board = QUrl::fromLocalFile(tmp.filePath("board.pdf"));
+        QVERIFY(sheet.putText(0, {-2500, 3700}, {{"txt", "Biểu đồ"}, {"size", 52}}).isEmpty());
+        QVERIFY(sheet.exportFile(board, "pdf"));
+        QTRY_VERIFY(!sheet.busy());
+        QVERIFY2(sheet.error().isEmpty(), qPrintable(sheet.error()));
+        QVERIFY(QFileInfo(board.toLocalFile()).size() > 0);
+        QVERIFY(sheet.newDocument(true));
         QVERIFY(!sheet.exportFile(pdf, "pdf"));
         QVERIFY(sheet.exportFile(png, "png"));
         QTRY_VERIFY(!sheet.busy());
@@ -620,6 +628,7 @@ private slots:
     {
         QTemporaryDir dir;
         WritingSheet sheet;
+        sheet.loadPage(blankPage());
         QJsonObject paper{{"template", "music"}, {"orientation", "landscape"}, {"size", "a5"},
                           {"borderLines", false}, {"bg", "#FF223344"}};
         QVERIFY(sheet.setPaper(paper, {}).isEmpty());

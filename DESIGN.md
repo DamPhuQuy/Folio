@@ -1,6 +1,6 @@
 ---
 name: Folio
-description: A desktop writing sheet with one row of tools and page controls in the right margin.
+description: A desktop writing canvas with floating tools and a separate layout for paper notes.
 colors:
   wine: "#9e304c"
   warning: "#a12b27"
@@ -92,18 +92,18 @@ components:
 
 **The proofreader’s mark**
 
-The white sheet takes up most of the window. A short wine underline marks the active tool. The writer can glance up to check the pen and return to the same spot on the page.
+New notes open on a plain canvas that fills the window. The writer can pan in any direction and zoom around the pointer. A short wine underline marks the active tool.
 
 The title opens document actions. The files button toggles the sidebar.
 The sidebar starts hidden. Its temporary view closes when a file opens.
 Pinning it reserves a resizable area. Show tabs only with two or more
-documents. Page and zoom controls sit in the right margin so the bottom of the window stays available for writing.
+documents. On a canvas, the pen row floats above the writing and zoom sits in the lower left. Leave the gaps between controls available for writing.
 
 **Key characteristics**
 
 - A single row of tools with a fixed place for each pen.
 - Rounded Nunito labels and thin, round-ended icons.
-- A flat rose-grey surround with a square-edged sheet.
+- Paper notes keep a flat rose-grey surround with a square-edged sheet.
 
 ## Colors
 
@@ -152,7 +152,8 @@ Draw icons on a 24 px square with 1.8 px strokes and round caps and joins. Use 1
 - **Menus** use 6 px of padding and show unavailable entries at 52% opacity.
 - **Documents** open from pinned folders, recent files or quick search. Show the current note in semibold. Highlight the row under the pointer in wine on blush. Truncate long titles on the right and keep the full title and status in the tooltip.
 - **Ink settings** pair a 24 px color sample with the width slider and a millimetre value. The picker offers two rows of six swatches with a wine ring for focus or selection. It blocks drawing while keeping the sheet at full brightness for color comparison.
-- **Page controls** center vertically in the right margin. A 30 px rule separates navigation from zoom. The count opens page actions and the percentage resets zoom.
+- **Canvas controls** group zoom out, reset, zoom in and fit all writing in one row. Focus hides this row and the toolbar.
+- **Paper notes** center page controls vertically in the right margin. A 30 px rule separates navigation from zoom. The count opens page actions and the percentage resets zoom.
 - **Dialogs** use a wrapped title, 20 px inset and right-aligned actions. The text editor changes its 1 px neutral border to 2 px wine on focus. Keep validation errors beside the field.
 
 ## Do's and Don'ts

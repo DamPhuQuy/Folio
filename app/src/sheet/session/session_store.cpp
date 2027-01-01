@@ -1,7 +1,6 @@
 #include "sheet/writingsheet.h"
 #include "sheet/pages/preview.h"
 #include "page/paper/paper.h"
-#include "page/format/png.h"
 
 #include <QDir>
 #include <QJsonArray>
@@ -28,24 +27,8 @@ void WritingSheet::setDefaults(const QJsonObject &paper, bool always, const QVar
     defaultPaper = paper;
     alwaysDefaultPaper = always;
     defaultTools = toolFields(tools, toolState());
-    if (!initialize)
-        return;
-    applyTools(defaultTools);
-    if (!defaultPaper.isEmpty() && defaultPaper != sheet().paper) {
-        // Reuse the initial Letter surface when the configured paper matches the built-in blank.
-        const QJsonObject standard{{"size", "letter"}, {"orientation", "portrait"}, {"template", "ruled"},
-                                   {"bg", "#ffffff"}, {"borderLines", true}};
-        Page page;
-        if (defaultPaper == standard && sheet().paper.isEmpty()) {
-            page.background = sheet().background;
-            page.paper = defaultPaper;
-            page.metadata = Png::paperChunks(defaultPaper);
-        } else {
-            page = blankPage(defaultPaper);
-        }
-        if (!page.background.isNull())
-            loadPage(std::move(page));
-    }
+    if (initialize)
+        applyTools(defaultTools);
 }
 
 void WritingSheet::applyDefaults(const QVariantMap &values)

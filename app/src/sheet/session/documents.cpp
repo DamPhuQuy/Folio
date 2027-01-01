@@ -193,11 +193,11 @@ bool WritingSheet::switchTo(int index, Page page, bool live)
     return true;
 }
 
-bool WritingSheet::newDocument()
+bool WritingSheet::newDocument(bool paper)
 {
     if (!standalone() || !finishSession())
         return false;
-    auto page = blankPage(defaultPaper);
+    auto page = paper ? blankPage(defaultPaper) : blankCanvas();
     if (page.background.isNull())
         return fail("Cannot create a blank sheet.");
     sessions.push_back(std::make_unique<Session>());
@@ -244,7 +244,11 @@ bool WritingSheet::openDocument(const QString &path)
     if (sessions.size() == 1 && filePath().isEmpty() && session().past.empty())
         sessions.clear();
     sessions.push_back(std::move(tab));
-    return switchTo(int(sessions.size()) - 1, std::move(page));
+    if (!switchTo(int(sessions.size()) - 1, std::move(page)))
+        return false;
+    if (pos.size() != 4 && isCanvas() && !sheet().strokes.isEmpty())
+        emit fitRequested();
+    return true;
 }
 
 bool WritingSheet::activateTab(int index)

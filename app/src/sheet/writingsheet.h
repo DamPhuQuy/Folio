@@ -17,7 +17,7 @@ class QMimeData;
 class WritingSheet : public Canvas {
     Q_OBJECT
     QML_NAMED_ELEMENT(WritingSheet)
-    Q_PROPERTY(QQuickItem *inputExclusion MEMBER inputExclusion)
+    Q_PROPERTY(QVariantList inputExclusions MEMBER inputExclusions)
     Q_PROPERTY(QQuickItem *selectionControls MEMBER selectionControls)
     Q_PROPERTY(bool neighborVisible MEMBER neighborVisible)
     Q_PROPERTY(bool placingPaste MEMBER placingPaste)
@@ -68,7 +68,7 @@ public:
     bool beginSession(const QString &path, const QString &startup, QObject *window);
     bool storeSession(QObject *window);
     Q_INVOKABLE bool locateTab(int index, const QUrl &url);
-    Q_INVOKABLE bool newDocument();
+    Q_INVOKABLE bool newDocument(bool paper = false);
     Q_INVOKABLE bool openUrl(const QUrl &url) { return openDocument(url.toLocalFile()); }
     Q_INVOKABLE bool openDocument(const QString &path);
     Q_INVOKABLE bool saveAs(const QUrl &destination, bool onlyPage = false);
@@ -140,6 +140,7 @@ signals:
     void draftsChanged();
     void captureRequested();
     void restoreView(qreal zoom, qreal x, qreal y);
+    void fitRequested();
     void pageRequested(int index);
     void outsidePress(QPointF point);
     void pastePressed(QPointF point);
@@ -209,7 +210,8 @@ private:
     QPointer<const QMimeData> cutClipboard;
     QString cutFolder, cutPage;
     qsizetype historyCost = 0;
-    QPointer<QQuickItem> inputExclusion, selectionControls;
+    QVariantList inputExclusions;
+    QPointer<QQuickItem> selectionControls;
     bool neighborVisible = false;
     QDeadlineTimer editBurst;
     bool placingPaste = false;

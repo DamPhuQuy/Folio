@@ -5,6 +5,7 @@
 #include "page/format/png.h"
 #include "sharing/archive/exchange.h"
 #include "sharing/output/export.h"
+#include "sharing/output/save_file.h"
 
 #include <QClipboard>
 #include <QDir>
@@ -239,7 +240,7 @@ bool WritingSheet::exportFile(const QUrl &destination, const QString &format)
     if ((format != "png" && format != "jpg" && format != "pdf") ||
         (suffix != format && !(format == "jpg" && suffix == "jpeg")))
         return fail("The filename extension must match the selected export format.");
-    if (format == "pdf") {
+    if (format == "pdf" && !isCanvas()) {
         if (row < 0)
             return fail("Save this sheet in a library before exporting a PDF.");
         if (!save())
@@ -249,7 +250,14 @@ bool WritingSheet::exportFile(const QUrl &destination, const QString &format)
         }));
     }
     finishStroke();
-    return startOutput(QtConcurrent::run([page = sheet(), path] {
+    return startOutput(QtConcurrent::run([page = sheet(), path, format] {
+        if (format == "pdf")
+            return Result{Output::saveNewFile(path, [&](QFile &file) {
+                return Output::pdf(file, 1, [&](int, Page &out) {
+                    out = page;
+                    return QString();
+                });
+            })};
         return Result{Output::image(page, path)};
     }));
 }

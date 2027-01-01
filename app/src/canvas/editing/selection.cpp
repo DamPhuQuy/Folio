@@ -51,7 +51,7 @@ void Canvas::previewRotation(qreal degrees, bool snap)
     drag = {};
     const auto turn = turnAround(box.center(), angle);
     fits = !angle || boundingRect().contains(turn.mapRect(box)) ||
-           turnSelection(current, selection, turn, size(), drag).isEmpty();
+           turnSelection(current, selection, turn, boundingRect(), drag).isEmpty();
     baseLayer->preview();
     update();
     emit selectionChanged();
@@ -69,7 +69,7 @@ QString Canvas::rotateSelection(qreal degrees)
         issue = "Choose a valid angle.";
     else if (const auto delta = std::remainder(degrees, 360.); !qFuzzyIsNull(delta)) {
         QPointF shift;
-        issue = turnSelection(current, selection, turnAround(box.center(), delta), size(), shift, &turned);
+        issue = turnSelection(current, selection, turnAround(box.center(), delta), boundingRect(), shift, &turned);
     }
     if (turned.isEmpty()) {
         cancelTransform();
@@ -155,8 +155,9 @@ void Canvas::dragSelection(QPointF point)
 {
     if (moving) {
         drag = point - anchor;
-        drag.setX(std::clamp(drag.x(), std::min(0., -box.left()), std::max(0., width() - box.right())));
-        drag.setY(std::clamp(drag.y(), std::min(0., -box.top()), std::max(0., height() - box.bottom())));
+        const auto area = boundingRect();
+        drag.setX(std::clamp(drag.x(), std::min(0., area.left() - box.left()), std::max(0., area.right() - box.right())));
+        drag.setY(std::clamp(drag.y(), std::min(0., area.top() - box.top()), std::max(0., area.bottom() - box.bottom())));
         baseLayer->preview();
         update();
     } else if (!lasso.isEmpty()) {

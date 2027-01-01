@@ -199,7 +199,8 @@ QString Exporter::preview(int index)
     }
     const auto [number, page] = pages.at(index);
     auto source = job.sources.at(number);
-    const auto caption = source.folder + source.name + QString(" • Page %1").arg(page + 1);
+    const auto caption = source.folder + source.name + (source.file.canvas || source.live.isCanvas()
+        ? QStringLiteral(" • Canvas") : QString(" • Page %1").arg(page + 1));
     // prepare() fixes the sources for the dialog. Renaming only changes the caption and targets.
     const PreviewKey key{number, page, job.paper.background, job.paper.pattern};
     if (key == requested)

@@ -2,34 +2,40 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 
-Column {
+Grid {
     id: bar
     required property WritingSheet ink
     required property bool leftSide
     required property real uiScale
     required property int iconSize
     required property real availableHeight
+    required property real minimumZoom
     readonly property bool showArrows: ink.pageCount > 1 && availableHeight >= 266
+    readonly property bool canvasMode: ink.canvasMode
+    readonly property real pageWidth: Math.max(56, Math.round((Window.width < 1000 ? 56 : 72) * uiScale))
     signal zoomRequested(real factor)
+    signal fitRequested()
     signal paperRequested()
     signal pagesRequested()
     signal failed(string reason)
 
-    width: Math.max(56, Math.round((Window.width < 1000 ? 56 : 72) * uiScale))
+    columns: canvasMode ? 4 : 1
+    padding: canvasMode ? 4 : 0
+    leftPadding: canvasMode ? 4 : 2
+    rightPadding: leftPadding
     spacing: 2
     Accessible.role: Accessible.ToolBar
-    Accessible.name: "Pages and zoom"
+    Accessible.name: canvasMode ? "Canvas zoom" : "Pages and zoom"
 
     function check(ok) {
         if (!ok) failed(ink.error)
     }
 
     component PageButton: ActionButton {
-        width: parent.width - 4
+        width: bar.canvasMode ? height : bar.pageWidth - 4
         height: Math.max(36, Math.min(Math.round(36 * bar.uiScale),
                     Math.floor((bar.availableHeight - 38) / (bar.showArrows ? 7 : 5))))
         iconSize: Math.min(height - 6, Math.round(bar.iconSize * Math.max(1, bar.uiScale)))
-        anchors.horizontalCenter: parent.horizontalCenter
         font.pixelSize: Math.round(13 * bar.uiScale)
         palette.buttonText: bar.palette.dark
         horizontalPadding: 2
@@ -44,6 +50,7 @@ Column {
     }
     PageButton {
         objectName: "pageActions"
+        visible: !bar.canvasMode
         enabled: bar.ink.enabled
         text: {
             const count = bar.ink.pageCount
@@ -87,37 +94,43 @@ Column {
     }
     PageButton {
         objectName: "addPage"
+        visible: !bar.canvasMode
         enabled: bar.ink.enabled && !bar.ink.readOnly
         text: "Add page"
         path: "M13 3H4V21H20V10L13 3V10H20 M8 15H15 M11.5 11.5V18.5"
         onClicked: bar.check(bar.ink.addPage())
     }
     Item {
-        visible: bar.availableHeight >= 294
-        width: parent.width
+        visible: !bar.canvasMode && bar.availableHeight >= 294
+        width: bar.pageWidth - 4
         height: 21
         Rectangle { width: 24; height: 1; color: bar.palette.mid; anchors.centerIn: parent }
     }
-    PageButton {
-        objectName: "zoomIn"
-        text: "Zoom in"
-        path: "M5 12H19 M12 5V19"
-        enabled: bar.ink.scale < 4
-        onClicked: bar.zoomRequested(1.25)
+    component ZoomButton: PageButton {
+        required property bool enlarge
+        objectName: enlarge ? "zoomIn" : "zoomOut"
+        text: enlarge ? "Zoom in" : "Zoom out"
+        path: enlarge ? "M5 12H19 M12 5V19" : "M5 12H19"
+        enabled: enlarge ? bar.ink.scale < 4 : bar.ink.scale > bar.minimumZoom
+        onClicked: bar.zoomRequested(enlarge ? 1.25 : 0.8)
     }
+    ZoomButton { enlarge: !bar.canvasMode }
     PageButton {
         objectName: "resetZoom"
-        text: Math.round(bar.ink.scale * 100) + "%"
+        width: bar.canvasMode ? Math.round(62 * bar.uiScale) : bar.pageWidth - 4
+        text: (bar.ink.scale * 100).toFixed(bar.ink.scale < 0.001 ? 2 : bar.ink.scale < 0.01 ? 1 : 0) + "%"
         hint: "Reset zoom"
         Accessible.name: hint
         onClicked: bar.zoomRequested(0)
     }
+    ZoomButton { enlarge: bar.canvasMode }
     PageButton {
-        objectName: "zoomOut"
-        text: "Zoom out"
-        path: "M5 12H19"
-        enabled: bar.ink.scale > 0.25
-        onClicked: bar.zoomRequested(0.8)
+        visible: bar.canvasMode
+        objectName: "fitCanvas"
+        text: "Fit all writing"
+        hint: "Fit all writing (Shift+1) · Pan with Space + drag or middle mouse"
+        path: "M4 9V4H9 M15 4H20V9 M20 15V20H15 M9 20H4V15 M9 9H15V15H9Z"
+        onClicked: bar.fitRequested()
     }
 
     FolioDialog {

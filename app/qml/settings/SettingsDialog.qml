@@ -262,7 +262,7 @@ FolioDialog {
                         visible: dialog.section === "Paper"
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
-                        text: "For new documents. Added pages normally inherit the current paper."
+                        text: "For new paper notes. Added pages normally inherit the current paper."
                     }
                     Repeater {
                         id: rows

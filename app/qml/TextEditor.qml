@@ -23,7 +23,7 @@ FocusScope {
     property string applyIssue
     readonly property int available: Math.min(16384, Math.floor((ink.width - at.x) / ink.documentUnit + 1e-6))
     readonly property real paperX: ink.x - pageView.contentX + at.x * ink.scale
-    readonly property real paperY: ink.y - pageView.contentY + Math.min(at.y * ink.scale,
+    readonly property real paperY: ink.y - pageView.contentY - pageView.controlsTop + Math.min(at.y * ink.scale,
                                     Math.max(0, ink.height * ink.scale - field.height))
     readonly property real cursorY: paperY + words.y + words.cursorRectangle.y * unit
     visible: false
@@ -35,7 +35,7 @@ FocusScope {
         target: editor.ink
         function onTextRequested(id, point, style) {
             editor.itemId = id
-            editor.at = Qt.point(Math.max(0, Math.min(point.x, editor.ink.width -
+            editor.at = editor.ink.canvasMode ? point : Qt.point(Math.max(0, Math.min(point.x, editor.ink.width -
                                 (id || style.frameWidth ? 0 : 100 * editor.ink.documentUnit))), point.y)
             editor.fixedWidth = style.frameWidth || 0
             editor.originalSize = style.size || 55
@@ -85,8 +85,7 @@ FocusScope {
         const y = cursorY
         const dx = Math.min(0, x - 8) + Math.max(0, x + 16 - width)
         const dy = Math.min(0, y - 6) + Math.max(0, y + rect.height * unit + 10 - height)
-        pageView.contentX = Math.max(0, Math.min(pageView.contentWidth - width, pageView.contentX + dx))
-        pageView.contentY = Math.max(0, Math.min(pageView.contentHeight - height, pageView.contentY + dy))
+        pageView.moveView(pageView.contentX + dx, pageView.contentY + dy)
     }
     Shortcut {
         sequence: "Escape"

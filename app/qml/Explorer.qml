@@ -115,7 +115,7 @@ Item {
                     Layout.fillWidth: true
                 }
                 ActionButton {
-                    text: "New draft"
+                    text: "New canvas"
                     path: "M5 12 H19 M12 5 V19"
                     onClicked: {
                         if (!root.pinned) root.dismiss()
@@ -455,6 +455,7 @@ Item {
         readonly property string folder: (renaming ? root.target.parentFolder : root.target.path) || ""
         function ask(action) {
             title = action
+            paperNote.checked = false
             name.text = renaming ? root.target.title : ""
             open()
         }
@@ -466,6 +467,11 @@ Item {
                 Accessible.name: placeholderText
                 Layout.fillWidth: true
                 onAccepted: if (!validation.text) nameDialog.accept()
+            }
+            CheckBox {
+                id: paperNote
+                visible: !nameDialog.directory && !nameDialog.renaming
+                text: "Use paper pages"
             }
             Label {
                 id: validation
@@ -481,7 +487,7 @@ Item {
             if (renaming) {
                 if (root.prepare(root.target.path)) root.workspace.rename(root.target.path, name.text)
             } else {
-                const path = root.workspace.create(folder, name.text, directory)
+                const path = root.workspace.create(folder, name.text, directory, paperNote.checked)
                 if (path && !directory) root.choose(path)
             }
         }

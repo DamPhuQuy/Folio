@@ -271,12 +271,13 @@ QString Workspace::nameError(const QString &folder, const QString &name, bool di
     return Files::nameError(file);
 }
 
-QString Workspace::create(const QString &folder, const QString &name, bool directory)
+QString Workspace::create(const QString &folder, const QString &name, bool directory, bool paper)
 {
     auto error = nameError(folder, name, directory);
     const auto path = QDir(folder).filePath(filename(name, directory));
     Document::File file;
-    if (!error.isEmpty() || !(directory ? QDir().mkdir(path) : Document::create(file, path, blankPage(defaultPaper), error))) {
+    if (!error.isEmpty() || !(directory ? QDir().mkdir(path) :
+            Document::create(file, path, paper ? blankPage(defaultPaper) : blankCanvas(), error))) {
         emit failed(error.isEmpty() ? "Cannot create " + path : error);
         return {};
     }

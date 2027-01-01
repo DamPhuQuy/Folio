@@ -95,7 +95,7 @@ void Canvas::updateCursor()
 {
     const bool tablet = active == Tablet || (!writing() && tabletHover);
     const bool inverted = buttonTool == EraseInk || (tablet && (writing() ? erasing : eraserHover));
-    if (buttonTool == Pan && !inverted) {
+    if (panning || spaceHeld || (buttonTool == Pan && !inverted)) {
         setCursor(writing() ? Qt::ClosedHandCursor : Qt::OpenHandCursor);
     } else if (tool() <= Highlighter || inverted) {
         const auto &cursor = inverted ? eraserCursor : tablet ? penCursor : mouseCursor;

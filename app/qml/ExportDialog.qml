@@ -125,6 +125,7 @@ Item {
                     }
                     RowLayout {
                         Layout.alignment: Qt.AlignHCenter
+                        visible: root.batch || !root.ink.canvasMode
                         ActionButton {
                             text: "Previous page"
                             path: "M15 6 L9 12 L15 18"
@@ -167,7 +168,7 @@ Item {
                             objectName: "exportScope"
                             readonly property bool custom: currentIndex === count - 1
                             Layout.fillWidth: true
-                            visible: !root.batch && !root.clean
+                            visible: !root.batch && !root.clean && !root.ink.canvasMode
                             Accessible.name: "Page scope"
                             onActivated: root.refresh()
                         }
@@ -203,9 +204,15 @@ Item {
                             }
                         }
                         RowLayout {
-                            visible: !root.clean
+                            visible: !root.clean && (root.batch || !root.ink.canvasMode)
                             CheckBox { id: background; text: "Paper background"; onClicked: root.refresh() }
                             CheckBox { id: pattern; text: "Lines and pattern"; onClicked: root.refresh() }
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            visible: !root.clean && !root.batch && root.ink.canvasMode
+                            wrapMode: Text.Wrap
+                            text: "Includes all writing on the canvas, even outside the current view."
                         }
                         Label {
                             Layout.fillWidth: true

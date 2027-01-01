@@ -41,9 +41,12 @@ ApplicationWindow {
     readonly property bool focusMode: displayedLayout === "Focus"
     onActiveFocusItemChanged: if (window.focusMode && window.header.activeFocus) handle.interact()
     readonly property bool minimal: displayedLayout !== "Standard"
-    readonly property real available: width / Math.max(1, look.scale)
+    readonly property bool canvasMode: view.sheet.canvasMode
+    readonly property real toolInset: canvasMode ? (width < 900 ? 6 : 12) : 0
+    readonly property real available: Math.min(canvasMode && minimal ? 600 : Infinity,
+                                               (width - 2 * toolInset) / Math.max(1, look.scale))
     readonly property bool compact: available < 1000 || look.dense || look.scale < 1
-    readonly property bool showPages: !focusMode
+    readonly property bool showPages: !focusMode && !canvasMode
     // The shared tooltip lives in the overlay alongside menus and dialogs.
     readonly property bool inputBlocked: textBox.visible || documents.blocked || Overlay.overlay.visibleChildren.some(
         item => item !== view.ToolTip.toolTip.contentItem.parent)
@@ -203,15 +206,57 @@ ApplicationWindow {
         }
     }
 
+    component ToolSurface: Rectangle {
+        color: look.toolbar
+        radius: window.canvasMode ? 12 : 0
+        border.width: window.canvasMode ? 1 : 0
+        border.color: look.border
+        Rectangle {
+            visible: window.canvasMode
+            z: -1
+            anchors.fill: parent
+            anchors.topMargin: 2
+            anchors.bottomMargin: -2
+            radius: parent.radius
+            color: Qt.alpha(look.text, 0.07)
+        }
+        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
+    }
     header: FocusScope {
+        id: headerBar
+        readonly property bool split: window.canvasMode && !window.minimal && window.available >= 1000
         enabled: !textBox.visible
         visible: !window.focusMode || handle.expanded
         onVisibleChanged: if (!visible && activeFocus) handle.forceActiveFocus(Qt.TabFocusReason)
         // Reuse the toolbar while only the ink changes.
         layer.enabled: visible && GraphicsInfo.api !== GraphicsInfo.Software && width * Screen.devicePixelRatio <= 4096
         layer.samples: 4
-        height: visible ? Math.round((look.dense ? 46 : 52) * look.scale) : 0
-        Rectangle { anchors.fill: parent; color: look.toolbar }
+        height: visible ? Math.round((look.dense ? 46 : 52) * look.scale) + 2 * window.toolInset : 0
+        ToolSurface {
+            id: toolbarSurface
+            objectName: "toolbarSurface"
+            TapHandler { onPressedChanged: handle.interact() }
+            anchors.verticalCenter: parent.verticalCenter
+            x: headerBar.split ? toolRow.x + (brushes.x - 8) * toolRow.scale : (parent.width - width) / 2
+            width: (headerBar.split ? brushes.width + 16 : window.available) * toolRow.scale
+            height: Math.max(0, parent.height - 2 * window.toolInset)
+        }
+        ToolSurface {
+            id: filesSurface
+            visible: headerBar.split
+            y: toolbarSurface.y
+            x: toolRow.x - 6 * toolRow.scale
+            width: (documents.controlsWidth + 12) * toolRow.scale
+            height: toolbarSurface.height
+        }
+        ToolSurface {
+            id: saveSurface
+            visible: headerBar.split
+            y: toolbarSurface.y
+            x: toolRow.x + (saveButton.x - 6) * toolRow.scale
+            width: (toolRow.width - saveButton.x + 12) * toolRow.scale
+            height: toolbarSurface.height
+        }
         palette.window: look.toolbar
         palette.windowText: look.textOn(look.toolbar)
         palette.buttonText: look.textOn(look.toolbar)
@@ -219,12 +264,13 @@ ApplicationWindow {
         palette.button: look.buttonOn(look.toolbar)
         palette.highlight: look.accentOn(look.toolbar)
         palette.highlightedText: look.textOn(look.accentOn(look.toolbar))
-        TapHandler { onPressedChanged: handle.interact() }
-        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: window.palette.mid }
+        Rectangle { visible: !window.canvasMode; anchors.bottom: parent.bottom; width: parent.width; height: 1; color: window.palette.mid }
         RowLayout {
-            x: window.compact ? 4 : 12
-            width: window.available - x - (window.compact ? 6 : 14)
-            height: parent.height / scale
+            id: toolRow
+            x: (parent.width - window.available * scale) / 2 + (window.compact ? 4 : 12) * scale
+            y: toolbarSurface.y
+            width: window.available - (window.compact ? 10 : 26)
+            height: toolbarSurface.height / scale
             scale: Math.max(1, look.scale)
             transformOrigin: Item.TopLeft
             spacing: window.compact ? 4 : 10
@@ -263,11 +309,16 @@ ApplicationWindow {
                 onFailed: reason => failure.show(reason)
             }
             WritingTools {
-                Layout.leftMargin: Math.max(0, (window.available - 1180) / 2)
+                id: brushes
+                readonly property real groupWidth: Math.min(636, toolRow.width - 2 * (documents.Layout.preferredWidth + 24))
+                Layout.leftMargin: headerBar.split ? (toolRow.width - groupWidth) / 2 - documents.Layout.preferredWidth - toolRow.spacing
+                                                   : Math.max(0, (window.available - 1180) / 2)
+                Layout.minimumWidth: headerBar.split ? groupWidth : -1
+                Layout.maximumWidth: headerBar.split ? groupWidth : Infinity
                 documentMenu: view.sheet.standalone && !documents.visible ? documents.actions : null
                 shortcutsEnabled: window.writingKeys && !view.placing
                 appearance: look
-                viewport: window.available
+                viewport: headerBar.split ? Math.min(1120, window.available) : window.available
                 minimal: window.minimal
                 onSettingsRequested: window.openSettings()
                 onSaveRequested: library.hasLibrary ? library.saveSheet() : documents.save()
@@ -280,7 +331,9 @@ ApplicationWindow {
                 onPictureRequested: pictureFile.open()
                 onPasteRequested: view.placing = true
             }
+            Item { visible: headerBar.split; Layout.fillWidth: true }
             ActionButton {
+                id: saveButton
                 objectName: "saveButton"
                 visible: !window.minimal && window.available >= 725
                 text: view.sheet.readOnly && !window.compact ? "Save As" : "Save"
@@ -327,13 +380,21 @@ ApplicationWindow {
         onSettingsRequested: window.openSettings()
     }
 
+    ToolSurface {
+        visible: window.canvasMode && tabs.visible
+        anchors.fill: tabs
+        z: 1
+    }
     ListView {
         id: tabs
+        z: 2
         enabled: !textBox.visible
         objectName: "tabs"
         anchors.left: parent.left
-        anchors.leftMargin: sidebar.inset
+        anchors.leftMargin: sidebar.inset + (window.canvasMode ? 14 : 0)
         anchors.right: parent.right
+        anchors.rightMargin: window.canvasMode ? Math.max(14, parent.width - anchors.leftMargin - count * tabWidth) : 0
+        readonly property real tabWidth: window.compact ? 156 : 192
         height: visible ? Math.max(look.dense ? 32 : 36, Math.round(36 * look.scale)) : 0
         visible: view.sheet.standalone && !window.focusMode && look.options.tabBar !== "Hidden"
                  && (count > 1 || look.options.tabBar === "Always")
@@ -347,9 +408,10 @@ ApplicationWindow {
             required property string modelData
             id: tab
             readonly property bool active: index === view.sheet.tabIndex
-            width: Math.min(window.compact ? 156 : 192, Math.max(128, Math.floor(tabs.width / tabs.count)))
+            width: Math.min(tabs.tabWidth, Math.max(128, Math.floor(tabs.width / tabs.count)))
             height: tabs.height
-            color: active ? window.palette.window : "transparent"
+            radius: window.canvasMode ? 10 : 0
+            color: !active ? "transparent" : window.canvasMode ? window.palette.button : window.palette.window
             ToolButton {
                 anchors.fill: parent
                 anchors.rightMargin: 36
@@ -389,6 +451,7 @@ ApplicationWindow {
 
     Rectangle {
         id: warning
+        z: 2
         enabled: !textBox.visible
         anchors.left: parent.left
         anchors.leftMargin: sidebar.inset
@@ -397,6 +460,7 @@ ApplicationWindow {
         visible: view.sheet.standalone && !!view.sheet.error
         height: visible ? message.implicitHeight + 8 : 0
         color: window.palette.light
+        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
         GridLayout {
             id: message
             anchors.fill: parent
@@ -434,16 +498,19 @@ ApplicationWindow {
     PageView {
         id: view
         anchors.fill: parent
-        anchors.topMargin: tabs.height + warning.height + (window.compact ? 8 : 12)
+        anchors.topMargin: window.canvasMode ? -window.header.height : tabs.height + warning.height + (window.compact ? 8 : 12)
         anchors.rightMargin: window.pagesOnLeft ? balancedMargin : window.pageMargin
         anchors.leftMargin: window.pagesOnLeft ? sidebar.inset + window.pageMargin : Math.max(sidebar.inset, balancedMargin)
-        anchors.bottomMargin: window.focusMode ? handle.height : 0
+        anchors.bottomMargin: window.focusMode && !window.canvasMode ? handle.height : 0
         readonly property real balancedMargin: Math.min(window.pageMargin,
             Math.max(0, window.width - window.pageMargin - sheet.implicitWidth - 24))
         sheet.writingOptions: look.options
         sheet.adaptivePaper: look.dark && look.options.adaptivePaper
         headerHeight: window.header.height
-        sheet.inputExclusion: exportDialog.progressItem
+        controlsTop: canvasMode ? headerHeight + tabs.height + warning.height : 0
+        controlsBottom: canvasMode ? (window.focusMode ? handle.height : pages.height + 14) : 0
+        sheet.inputExclusions: [exportDialog.progressItem, toolbarSurface, filesSurface, saveSurface,
+                                tabs, warning, zoomSurface, handle]
         sheet.selectionControls: selectionTools
         onPasteFailed: reason => failure.show(reason, sheet.hasCutSource())
         onNotice: message => settingsLayer.report(message)
@@ -462,22 +529,29 @@ ApplicationWindow {
         onNotice: reason => settingsLayer.report(reason)
     }
 
+    ToolSurface {
+        id: zoomSurface
+        visible: window.canvasMode && pages.visible
+        anchors.fill: pages
+    }
     PageControls {
         id: pages
-        visible: window.showPages
-        x: window.pagesOnLeft ? sidebar.inset : parent.width - width
+        visible: !window.focusMode
+        x: window.canvasMode ? sidebar.inset + 14 : window.pagesOnLeft ? sidebar.inset : parent.width - width
+        y: window.canvasMode ? parent.height - height - 14 : (parent.height + warning.height + tabs.height - height) / 2
         leftSide: window.pagesOnLeft
         uiScale: look.scale
         iconSize: look.iconSize
         availableHeight: parent.height - warning.height - tabs.height
-        palette.windowText: look.textOn(look.desk)
-        palette.dark: look.secondaryOn(look.desk)
-        palette.button: look.buttonOn(look.desk)
-        anchors.verticalCenter: parent.verticalCenter
-        anchors.verticalCenterOffset: (warning.height + tabs.height) / 2
+        minimumZoom: view.minimumZoom
+        readonly property color surface: window.canvasMode ? look.toolbar : look.desk
+        palette.windowText: look.textOn(surface)
+        palette.dark: look.secondaryOn(surface)
+        palette.button: look.buttonOn(surface)
         ink: view.sheet
         onPaperRequested: paperDialog.choose()
         onZoomRequested: factor => view.zoomBy(factor)
+        onFitRequested: view.fitContent()
         onPagesRequested: thumbnails.open()
         onFailed: reason => failure.show(reason)
     }
@@ -490,7 +564,8 @@ ApplicationWindow {
         position: look.options.focusPosition
         writing: visible && view.sheet.writing
         sidebarOpen: sidebar.shown
-        palette.buttonText: look.textOn(look.desk)
+        palette.buttonText: look.textOn(window.canvasMode && !view.sheet.adaptivePaper && !hovered && !down
+                                        ? "white" : look.desk)
         onExitRequested: window.toggleFocus()
     }
     SettingsOverlay {
@@ -532,6 +607,8 @@ ApplicationWindow {
     TextEditor {
         id: textBox
         anchors.fill: view
+        anchors.topMargin: view.controlsTop
+        anchors.bottomMargin: view.controlsBottom
         pageView: view
         appearance: look
     }

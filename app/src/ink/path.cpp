@@ -1,7 +1,7 @@
 #include "ink/path.h"
 
 namespace Ink {
-QPainterPath outline(const QList<Sample> &samples, qsizetype from, qsizetype to)
+QPainterPath outline(SampleView samples, qsizetype from, qsizetype to)
 {
     QPainterPath path;
     path.setFillRule(Qt::WindingFill);

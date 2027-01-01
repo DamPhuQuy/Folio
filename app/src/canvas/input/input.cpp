@@ -2,9 +2,12 @@
 #include "canvas/render/base_layer.h"
 
 #include <QCoreApplication>
+#include <QKeyEvent>
 #include <QMouseEvent>
 #include <QQuickWindow>
+#include <QScreen>
 #include <QTabletEvent>
+#include <algorithm>
 
 void Canvas::watchStylus(const QPointingDevice *device)
 {
@@ -38,6 +41,8 @@ void Canvas::applyButton()
 
 void Canvas::resetButtons()
 {
+    if (std::exchange(spaceHeld, false))
+        updateCursor();
     heldButtons = {};
     activeButton = Qt::NoButton;
     requestedButtonTool = Normal;
@@ -88,6 +93,17 @@ bool Canvas::eventFilter(QObject *, QEvent *event)
         tipFrame = Requested;
         return true;
     }
+    // Wayland can request a frame just after refresh. Collect newer moves for at most
+    // half a refresh, without extending the original retry deadline.
+    if (type == QEvent::UpdateRequest && pendingTip == MovingTip && active == Tablet && host->screen()) {
+        const int halfFrame = int(500. / std::max(60., host->screen()->refreshRate()));
+        const int wait = std::min(halfFrame, pendingFrame.remainingTime());
+        if (wait > 0) {
+            pendingTip = ScheduledTip;
+            pendingFrame.start(wait);
+            return true;
+        }
+    }
     if (type == QEvent::Resize) {
         emit pixelDensityChanged();
         if (baseLayer->lastInkId)
@@ -96,6 +112,21 @@ bool Canvas::eventFilter(QObject *, QEvent *event)
     if (type == QEvent::WindowDeactivate || type == QEvent::Hide) {
         cancel();
         resetButtons();
+    }
+    if ((type == QEvent::KeyPress || type == QEvent::KeyRelease) && isCanvas() && isVisible() && isEnabled()) {
+        const auto *key = static_cast<QKeyEvent *>(event);
+        if (key->key() == Qt::Key_Space) {
+            const auto *focus = host->activeFocusItem();
+            // Leave typing and keyboard activation of focused controls to Qt Quick.
+            if (!spaceHeld && (type == QEvent::KeyRelease || key->modifiers() || writing() ||
+                (focus && (focus->flags().testFlag(ItemAcceptsInputMethod) || focus->property("visualFocus").toBool()))))
+                return false;
+            if (!key->isAutoRepeat()) {
+                spaceHeld = type == QEvent::KeyPress;
+                updateCursor();
+            }
+            return true;
+        }
     }
     if (type == QEvent::MouseMove && !writing() && tabletHover) {
         const auto *mouse = static_cast<QMouseEvent *>(event);
@@ -194,8 +225,10 @@ bool Canvas::eventFilter(QObject *, QEvent *event)
 
 void Canvas::mousePressEvent(QMouseEvent *event)
 {
-    if (active == None)
+    if (active == None) {
+        panning = event->button() == Qt::MiddleButton;
         begin(Mouse, event->position(), -1, event->timestamp());
+    }
 }
 
 void Canvas::mouseMoveEvent(QMouseEvent *event)

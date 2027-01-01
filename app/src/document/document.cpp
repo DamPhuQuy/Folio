@@ -18,8 +18,6 @@
 namespace Document {
 static constexpr int maxPages = 1'000'000;
 static constexpr char schema[] = R"(
-    PRAGMA application_id=0x464f4c49;
-    PRAGMA user_version=1;
     CREATE TABLE document (
         singleton INTEGER PRIMARY KEY CHECK(singleton=1),
         uuid BLOB NOT NULL, revision INTEGER NOT NULL, metadata BLOB NOT NULL, page_count INTEGER NOT NULL
@@ -97,10 +95,11 @@ bool Database::connect(const QString &path, bool write)
 static bool header(Database &db, File &file, int &count)
 {
     Query type(db, "PRAGMA application_id");
-    if (!type.row() || type.number(0) != 0x464f4c49)
+    if (!type.row() || (type.number(0) != 0x464f4c49 && type.number(0) != 0x464f4c43))
         return db.fail("This file is not a Folio document.");
+    file.canvas = type.number(0) == 0x464f4c43;
     Query version(db, "PRAGMA user_version");
-    if (!version.row() || (version.number(0) != 1 && !file.salvageOnly))
+    if (!version.row() || (version.number(0) != (file.canvas ? 2 : 1) && !file.salvageOnly))
         return db.fail("Unsupported Folio document version. Open with a compatible version or recover a copy.");
     Query journal(db, "SELECT journal_mode='delete' FROM pragma_journal_mode");
     if (!journal.row() || (!journal.number(0) && !file.salvageOnly))
@@ -114,7 +113,7 @@ static bool header(Database &db, File &file, int &count)
     const auto pages = info.number(3);
     if (!db.error.isEmpty() || QUuid(file.id).isNull() || file.revision < 1 ||
         file.revision == std::numeric_limits<qint64>::max() || pages < 1 || pages > maxPages ||
-        (!metadata.isObject() && !file.salvageOnly))
+        (file.canvas && pages != 1) || (!metadata.isObject() && !file.salvageOnly))
         return db.fail("Invalid document header.");
     count = int(pages);
     file.metadata = metadata.object();
@@ -134,8 +133,9 @@ bool Database::begin(const File &file, bool write)
     if (!header(*this, current, count))
         return false;
     stamp(current);
-    if (count != file.pages.size() || current.id != file.id || current.revision != file.revision ||
-        current.identity != file.identity || current.size != file.size || current.modified != file.modified)
+    if (count != file.pages.size() || current.canvas != file.canvas || current.id != file.id ||
+        current.revision != file.revision || current.identity != file.identity ||
+        current.size != file.size || current.modified != file.modified)
         return fail("The document changed on disk. Reload it or save your changes to a new file.");
     return true;
 }
@@ -218,7 +218,10 @@ bool create(File &file, const QString &path, const Page &page, QString &error)
         Database db(error);
         if (metadata.size() > maxSettings)
             return db.fail("Document metadata is too large.");
-        return db.connect(staged, true) && db.exec("PRAGMA journal_mode=DELETE; BEGIN IMMEDIATE;") &&
+        // Older recovery readers ignore user_version. A distinct ID keeps them from cropping a canvas.
+        const auto format = page.isCanvas() ? "PRAGMA application_id=0x464f4c43; PRAGMA user_version=2;"
+                                            : "PRAGMA application_id=0x464f4c49; PRAGMA user_version=1;";
+        return db.connect(staged, true) && db.exec("PRAGMA journal_mode=DELETE; BEGIN IMMEDIATE;") && db.exec(format) &&
                db.exec(schema) &&
                Query(db, "INSERT INTO document VALUES(1,?,1,?,1)")
                    .run(QUuid::createUuid().toByteArray(QUuid::WithoutBraces), metadata) &&
@@ -255,6 +258,8 @@ bool load(const File &file, int index, Page &page, QString &error)
     Page next;
     if (!db.begin(file, false) || !readContents(db, file.pages.at(index), next))
         return false;
+    if (next.isCanvas() != file.canvas)
+        return db.fail("The page does not match the document type.");
     page = std::move(next);
     return true;
 }
@@ -305,6 +310,8 @@ bool save(File &file, int index, const Page &page, QString &error, const QSet<in
     return edit(file, error, [&](Database &db, File &next) {
         if (index < 0 || index >= next.pages.size())
             return db.fail("No such page.");
+        if (page.isCanvas() != file.canvas)
+            return db.fail("A canvas and a paper note must be saved separately.");
         if (!writeContents(db, next.pages.at(index), page, changedInk))
             return false;
         next.sizes[index] = page.documentSize();
@@ -315,6 +322,8 @@ bool save(File &file, int index, const Page &page, QString &error, const QSet<in
 bool arrange(File &file, QList<qint64> order, const QMap<qint64, Page> &insertions, QString &error)
 {
     return edit(file, error, [&](Database &db, File &next) {
+        if (file.canvas)
+            return db.fail("A canvas cannot contain paper pages.");
         if (order.isEmpty() || order.size() > maxPages)
             return db.fail("Keep at least one page and stay within the page limit.");
         QHash<qint64, int> old;
@@ -324,7 +333,7 @@ bool arrange(File &file, QList<qint64> order, const QMap<qint64, Page> &insertio
         if (requested.size() != order.size() || requested.contains(0))
             return db.fail("Invalid page order.");
         for (auto it = insertions.cbegin(); it != insertions.cend(); ++it)
-            if (!requested.contains(it.key()) || old.contains(it.key()))
+            if (it->isCanvas() || !requested.contains(it.key()) || old.contains(it.key()))
                 return db.fail("Invalid page insertion.");
 
         Query remove(db, "DELETE FROM pages WHERE page=?");

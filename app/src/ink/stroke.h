@@ -38,6 +38,7 @@ struct Stroke {
     bool isText() const { return object.contains(QLatin1StringView("txt")); }
     bool isImage() const { return object.contains(QLatin1StringView("data")); }
     int layer() const { return isImage() ? 0 : isText() ? 2 : 1; }
+    QRectF footprint() const { return bounds.adjusted(-maxRadius, -maxRadius, maxRadius, maxRadius); }
 
     void append(QPointF point, qreal radius, qreal pressure = -1);
     void appendExact(QPointF point, qreal radius, qreal pressure = -1);

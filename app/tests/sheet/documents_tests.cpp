@@ -31,17 +31,54 @@ private slots:
         Canvas::configureSurface();
     }
 
+    void canvasDraftSurvivesPaperTabsAndRecovery()
+    {
+        const auto saved = path("board");
+        {
+            WritingSheet ink;
+            QVERIFY(ink.isCanvas() && ink.filePath().isEmpty());
+            QVERIFY(!ink.addPage());
+            QVERIFY(ink.filePath().isEmpty());
+            QVERIFY(!ink.setPaper({{"size", "a4"}}, {}).isEmpty());
+            QVERIFY(ink.putText(0, {-2400, -1320}, {{"txt", "Ý tưởng"}, {"size", 55}}).isEmpty());
+            QVERIFY2(ink.save(), qPrintable(ink.error()));
+            QVERIFY(ink.draft() && ink.file().canvas);
+            QVERIFY(ink.saveAs(saved));
+            ink.captureView(1.5, -3620, -2050);
+            QVERIFY(ink.newDocument(true));
+            QVERIFY(!ink.isCanvas());
+            QVERIFY(!ink.transferPages({0}, saved.toLocalFile()));
+            QCOMPARE(ink.pageCount(), 1);
+            QSignalSpy views(&ink, &WritingSheet::restoreView);
+            QVERIFY(ink.activateTab(0));
+            QCOMPARE(views.last().at(1).toReal(), -3620.);
+            QCOMPARE(views.last().at(2).toReal(), -2050.);
+            QCOMPARE(ink.sheet().strokes.first().bounds.topLeft(), QPointF(-2400, -1320));
+            ink.undo();
+            QVERIFY(ink.sheet().strokes.isEmpty());
+            ink.redo();
+            QVERIFY(ink.closeTab(1) && ink.closeTab(0));
+            QVERIFY(ink.isCanvas() && ink.sheet().strokes.isEmpty() && ink.filePath().isEmpty());
+        }
+        WritingSheet restored;
+        QVERIFY(restored.openUrl(saved));
+        QVERIFY(restored.isCanvas());
+        QCOMPARE(restored.sheet().strokes.first().object["txt"].toString(), "Ý tưởng");
+    }
+
     void defaultsPreserveOldPaperAndTabTools()
     {
         WritingSheet ink;
         const QJsonObject a8{{"size", "a8"}, {"template", "ruled10"}, {"borderLines", false}};
         const QJsonObject a7{{"size", "a7"}, {"template", "math15"}};
         ink.setDefaults(a8, false, {{"penWidth", 1.2}, {"defaultTool", int(Canvas::Pen)}}, true);
+        QVERIFY(ink.isCanvas());
+        QVERIFY(ink.newDocument(true) && ink.closeTab(0));
         QCOMPARE(ink.sheet().paper, a8);
         QCOMPARE(ink.widthMm(), 1.2);
         ink.setWidthMm(2.);
         ink.setDefaults(a7, false, {{"penWidth", 1.5}});
-        QVERIFY(ink.newDocument());
+        QVERIFY(ink.newDocument(true));
         QCOMPARE(ink.sheet().paper, a7);
         QCOMPARE(ink.widthMm(), 1.5);
         QVERIFY(ink.activateTab(0));
@@ -65,6 +102,7 @@ private slots:
     {
         WritingSheet ink;
         ink.setDefaults({{"size", "a8"}, {"template", "blank"}}, false, {}, true);
+        QVERIFY(ink.newDocument(true));
         QVERIFY(ink.saveAs(path("thumbnail")));
         const auto rev = ink.file().revision;
         PagePreview preview;
@@ -181,6 +219,7 @@ private slots:
             WritingSheet ink;
             QVERIFY(ink.beginSession(file, "blank", nullptr));
             ink.setDefaults({{"size", "a8"}}, false, {}, true);
+            QVERIFY(ink.newDocument(true) && ink.closeTab(0));
             QVERIFY(ink.saveAs(a));
             QVERIFY(ink.addPage());
             ink.setTool(Canvas::Highlighter);
@@ -450,6 +489,7 @@ private slots:
     void savePageSeparatelyWhenOtherPagesAreUnavailable()
     {
         WritingSheet ink;
+        ink.loadPage(blankPage());
         QVERIFY(ink.saveAs(path("removable")));
         QVERIFY(ink.addPage());
         QVERIFY(text(ink, "Chỉ trang này").isEmpty());
@@ -719,6 +759,7 @@ private slots:
         QVERIFY(folder.isValid());
         QVERIFY(QFile::link(folder.path(), temp.filePath("alias")));
         WritingSheet ink;
+        ink.loadPage(blankPage());
         QVERIFY(ink.saveAs(path("alias/linked")));
         QVERIFY(ink.addPage());
         QVERIFY(ink.closeTab(0));
@@ -730,6 +771,7 @@ private slots:
     void pagesAndHistoryAcrossTenTabs()
     {
         WritingSheet ink;
+        ink.loadPage(blankPage());
         QVERIFY(ink.saveAs(path("tab0")));
         QVERIFY(text(ink, "A").isEmpty());
         QVERIFY(ink.addPage());
@@ -862,6 +904,7 @@ private slots:
         }
 
         WritingSheet ink;
+        ink.loadPage(blankPage());
         QVERIFY(ink.saveAs(path("other")));
         QVERIFY(text(ink, "Other tab").isEmpty());
         QVERIFY(ink.save());
@@ -896,10 +939,11 @@ private slots:
     void transferVerifiesDestinationBeforeRemovingSource()
     {
         WritingSheet ink;
+        ink.loadPage(blankPage());
         QVERIFY(ink.saveAs(path("from")));
         QVERIFY(text(ink, "Giữ lại").isEmpty());
         QVERIFY(ink.addPage());
-        QVERIFY(ink.newDocument());
+        QVERIFY(ink.newDocument(true));
         QVERIFY(ink.saveAs(path("to")));
         QVERIFY(ink.activateTab(0));
         QVERIFY(!ink.transferPages({0, 1}, path("missing").toLocalFile()));

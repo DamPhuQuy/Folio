@@ -7,6 +7,8 @@
 
 QString preparePaper(const Page &page, const QJsonObject &paper, const QImage &custom, Page &next)
 {
+    if (page.isCanvas() || paper["size"] == "canvas")
+        return "Create a new note to switch between a canvas and paper.";
     if (page.flattened || (!page.raster.isEmpty() && page.paper["template"] != "custom"))
         return "This page contains an imported background. Choose a new page to change the paper.";
     if ((paper["template"] == "custom") == custom.isNull())

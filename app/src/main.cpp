@@ -78,7 +78,7 @@ int main(int argc, char **argv)
         const auto path = temp.filePath("smoke.folio");
         if (!temp.isValid() || !Document::create(file, path, sheet->sheet(), reason) ||
             !Document::save(file, 0, sheet->sheet(), reason) || !Document::open(file, path, reason) ||
-            !Document::load(file, 0, page, reason) || page.documentSize() != sheet->sheet().documentSize()) {
+            !Document::load(file, 0, page, reason) || !page.isCanvas() || page.documentSize() != sheet->sheet().documentSize()) {
             qCritical() << "Cannot write and reopen a Folio document" << reason;
             return EXIT_FAILURE;
         }

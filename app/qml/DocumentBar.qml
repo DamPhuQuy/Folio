@@ -11,6 +11,7 @@ RowLayout {
     required property Explorer explorer
     required property ExportDialog exports
     readonly property alias actions: menu
+    readonly property real controlsWidth: titleButton.x + titleButton.width
     signal paperRequested()
     signal failed(string reason)
     signal notice(string reason)
@@ -19,8 +20,9 @@ RowLayout {
     readonly property bool blocked: saveFile.visible || openFile.visible || locate.visible
     readonly property bool shortcuts: ink.standalone && ink.enabled && !explorer.editing
     readonly property bool sidebarKeys: ink.standalone && !explorer.inputBlocked && !ink.writing
+    readonly property string copyNotice: ink.canvasMode ? "Canvas copied" : "Page copied"
     readonly property string status: ink.error || (ink.readOnly ? "Read-only · Save As to edit"
-        : copied.running ? "Page copied" : ink.saving ? "Saving…" : ink.modified ? "Unsaved"
+        : copied.running ? copyNotice : ink.saving ? "Saving…" : ink.modified ? "Unsaved"
         : ink.draft ? (ink.filePath ? "Saved locally" : "") : ink.flattened ? "Original locked" : "Saved")
     spacing: 2
 
@@ -48,7 +50,7 @@ RowLayout {
         function onOutputFinished(error, copy) {
             if (!copy) return
             if (bar.visible) copied.restart()
-            else bar.notice("Page copied")
+            else bar.notice(bar.copyNotice)
         }
     }
     Shortcut { sequences: [StandardKey.Save]; enabled: bar.shortcuts; onActivated: bar.save() }
@@ -134,15 +136,30 @@ RowLayout {
         FolioMenu {
             id: menu
             width: 252
-            FolioMenu.Entry { text: "New draft"; onTriggered: bar.check(bar.ink.newDocument()) }
+            FolioMenu.Entry { text: "New canvas"; onTriggered: bar.check(bar.ink.newDocument()) }
+            FolioMenu.Entry {
+                objectName: "newPaperNote"
+                text: "New paper note"
+                onTriggered: bar.check(bar.ink.newDocument(true))
+            }
             FolioMenu.Entry { text: "Open document…"; onTriggered: openFile.open() }
             MenuSeparator {}
             FolioMenu.Entry { text: "Save As…"; onTriggered: bar.save(true) }
             FolioMenu.Entry { text: "Export…"; onTriggered: bar.exports.choose() }
             FolioMenu.Entry { objectName: "shareCopy"; text: "Share editable copy…"; onTriggered: bar.exports.shareCopy() }
-            FolioMenu.Entry { objectName: "copyPage"; text: "Copy page as picture"; onTriggered: bar.check(bar.ink.copyPage()) }
+            FolioMenu.Entry {
+                objectName: "copyPage"
+                text: bar.ink.canvasMode ? "Copy canvas as picture" : "Copy page as picture"
+                onTriggered: bar.check(bar.ink.copyPage())
+            }
             MenuSeparator {}
-            FolioMenu.Entry { text: "Page paper…"; enabled: !bar.ink.readOnly; onTriggered: bar.paperRequested() }
+            FolioMenu.Entry {
+                text: "Page paper…"
+                visible: !bar.ink.canvasMode
+                height: bar.ink.canvasMode ? 0 : implicitHeight
+                enabled: !bar.ink.canvasMode && !bar.ink.readOnly
+                onTriggered: bar.paperRequested()
+            }
             FolioMenu.Entry { text: "Import .wcanvas…"; onTriggered: bar.explorer.importNote() }
             FolioMenu.Entry { text: "Convert old library…"; onTriggered: bar.explorer.convert() }
             FolioMenu.Entry { text: "Recover file…"; onTriggered: bar.explorer.recover() }

@@ -31,8 +31,21 @@ inline Sample mix(Sample a, Sample b, qreal t)
     return {a.point + t * (b.point - a.point), std::lerp(a.radius, b.radius, t)};
 }
 
+// Render the latest contact like a lift, without appending it to the filtered stroke.
+struct SampleView {
+    const QList<Sample> &stored;
+    const QPointF *contact;
+
+    SampleView(const QList<Sample> &samples, const QPointF *tip = nullptr) : stored(samples), contact(tip) {}
+    qsizetype size() const { return stored.size() + (contact != nullptr); }
+    Sample operator[](qsizetype i) const
+    {
+        return contact && i == stored.size() ? Sample{*contact, stored.constLast().radius} : stored[i];
+    }
+};
+
 // Each piece owns the halves of the two segments meeting at its sample.
-bool walkPiece(const QList<Sample> &samples, qsizetype i, auto direction, auto segment)
+bool walkPiece(SampleView samples, qsizetype i, auto direction, auto segment)
 {
     const auto mid = samples[i];
     const bool first = i == 0, last = i == samples.size() - 1;
@@ -82,6 +95,6 @@ bool walkPiece(const QList<Sample> &samples, qsizetype i, auto direction, auto s
     return false;
 }
 
-QPainterPath outline(const QList<Sample> &samples, qsizetype from, qsizetype to);
+QPainterPath outline(SampleView samples, qsizetype from, qsizetype to);
 QPainterPath shapePath(const Stroke &stroke);
 }

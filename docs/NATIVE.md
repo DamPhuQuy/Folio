@@ -50,7 +50,7 @@ This guide covers the standalone document build. Keep v0.1.3 and its
 library if you need to return to the old version. Older releases cannot
 read the new files. They will only show the edits in the original library.
 
-- Write on the blank sheet. After the first edit, Folio requests a local
+- Write on the blank canvas. After the first edit, Folio requests a local
   recovery draft. Use **Files and drafts** to return to it. Closing a tab
   or canceling the save dialog keeps the draft. **Discard draft…** previews
   the first saved page and shows the last edit time before deleting all pages.
@@ -80,8 +80,9 @@ open the first match as soon as the results arrive. Clear the search
 with the × in the field or close the sidebar with `Esc`.
 
 Open any document with `Ctrl+O` or pass its path to the executable. A
-folder's **New Document** creates a file there. `Ctrl+N` always starts a
-draft. Use `Ctrl+Tab` or `Ctrl+Shift+Tab` to switch, `Ctrl+W` to close
+folder's **New Document** creates a canvas there. Select **Use paper pages**
+to create a paged document. `Ctrl+N` starts a new canvas draft.
+Use `Ctrl+Tab` or `Ctrl+Shift+Tab` to switch, `Ctrl+W` to close
 and `Ctrl+Shift+T` to reopen the last closed file. If a tab's file was
 renamed outside Folio, use **Locate…** or open the renamed file with `Ctrl+O`.
 
@@ -91,7 +92,20 @@ stop on. Folio waits about a quarter of a second and lets any current
 stroke finish before updating these preferences. Closing normally saves
 the choice immediately.
 
+### Write on a canvas
+
+Hold `Space` and drag, or drag with the middle mouse button. The pen stays
+selected as the canvas moves. Hold `Ctrl` and scroll to zoom at the pointer.
+Click the percentage at the bottom left or press `Ctrl+0` to reset zoom.
+Choose **Fit all writing** (`Shift+1`) to find your marks again. If the
+canvas is empty, this returns to the starting view. Press `F11` for Focus.
+The first time you open a canvas, Folio fits all the writing in the window.
+After that, each tab remembers its own position and zoom.
+
 ### Organize pages
+
+Choose **New paper note** from the document title menu for a notebook with
+pages. Existing paper files open with their previous paper and page order.
 
 Scroll vertically or click the page counter and turn off **Continuous**.
 Use the checkboxes in the page grid to select or deselect pages.
@@ -145,7 +159,7 @@ filters the results to overrides.
 - **Cursor** adjusts hover and pen-down behavior for the mouse and stylus.
   The outline follows the actual tool. A fixed cursor size changes the pointer
   alone. Set the eraser diameter under Writing.
-- **Paper** sets paper for new documents. Adding a page inherits the current
+- **Paper** sets paper for new paper notes. Adding a page inherits the current
   paper unless you enable **Always use default paper** or the source uses
   an imported image. **Page paper…** edits an existing page.
 
@@ -274,8 +288,11 @@ traces stay out of the note, undo history and exports.
 ## Share a page or note
 
 Tap the **Export** icon beside Save or press `Ctrl+E`. Select PDF, PNG or JPEG,
-then check the scope, paper, file names and destination in the preview.
-Use a range such as `1–5, 8, 12–15` or select pages in the grid first.
+then check the preview, file names and destination. A canvas exports all its
+content with a small margin, including writing beyond the visible area.
+Each canvas creates one PDF page or one image. Large drawings scale down
+to fit the image limits. For paper, choose a range such as `1–5, 8, 12–15`
+or select pages in the grid first.
 Export a folder from its context menu. Keep both files on a collision,
 skip the item or explicitly replace it. Cancel leaves completed files in
 place. **Keep both** previews the available names. In **Results**, use
@@ -317,10 +334,10 @@ data that reveals deleted writing, text or pictures. Keep those copies private.
   **Custom color…**. In a narrow window or with a custom ink, tap the
   current color dot to open the palette. Drag the tapered slider to
   change width. Each pen remembers its own color and width.
-- All three writing tools mark the page on contact. The ink follows with
-  a 9 ms smoothing time constant and trails the latest sample by at most four
-  page pixels. After 18 ms without movement, or immediately on lift, the
-  stroke reaches the last contact point. The eraser tracks the pointer directly.
+- All three writing tools show ink up to the latest pen or mouse position.
+  The Natural preset smooths the path with a 9 ms time constant. The last
+  four page pixels can still adjust as you move. A pause of 18 ms or a lift
+  fixes the tip at the last contact point. The eraser tracks the pointer directly.
 - Press `E` to switch between **Eraser** and the last pen. **Whole stroke**
   (default) removes complete strokes and shapes. Choose **Segment** to cut
   through handwriting, imported Pencil strokes or highlights. The remaining
@@ -331,7 +348,7 @@ data that reveals deleted writing, text or pictures. Keep those copies private.
   strokes to select them together. Drag inside the selection to move it,
   press `Esc` to clear it or cancel a drag, or press `Delete` to remove it.
   Moving, resizing or deleting a group takes one undo step per action.
-- Use **−** and **+** below and above the zoom percentage, or hold `Ctrl`
+- Use **−** and **+** by the zoom percentage, or hold `Ctrl`
   and scroll over the page. Click the percentage or press `Ctrl+0`
   to reset. Zooming finishes a pen or eraser stroke at its last point.
   Scrollbars let you reach the edges of a magnified page.
@@ -578,11 +595,13 @@ before introducing rotated clips or 3D content. On Wayland, the first
 contact after a cache update follows the compositor's frame schedule.
 Forcing an immediate second frame can allocate another full window
 buffer. Folio groups requests that arrive while Qt is still submitting
-the ink frame and requests one update when the frame ends. If Qt has
-yet to synchronize a pen sample after 20 ms, a one-shot timer requests
-another update for a visible canvas. Synchronizing the tip or replacing
-the page clears the pending state so a later erase cannot trigger a retry
-for that stroke. See the [OpenGL timing results](editing/PERFORMANCE.md).
+the ink frame and requests one update when the frame ends. The initial
+contact goes through immediately. During continuous tablet motion, Folio
+can collect more samples for up to half a refresh interval (at most 8 ms)
+before drawing the next frame. The existing 20 ms retry deadline still
+applies. Synchronizing the tip or replacing the page clears the pending
+state so a later erase cannot trigger a retry for that stroke.
+See the [OpenGL timing results](editing/PERFORMANCE.md).
 
 On a headless 60 Hz Wayland output with the Radeon 780M (OpenGL,
 1916 × 1054 window, Qt 6.12.1 Release), the old renderer passed the

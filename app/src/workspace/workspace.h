@@ -41,7 +41,7 @@ public:
     Q_INVOKABLE void unpin(const QString &path);
     Q_INVOKABLE void favorite(const QString &path);
     Q_INVOKABLE QString nameError(const QString &folder, const QString &name, bool directory) const;
-    Q_INVOKABLE QString create(const QString &folder, const QString &name, bool directory);
+    Q_INVOKABLE QString create(const QString &folder, const QString &name, bool directory, bool paper = false);
     Q_INVOKABLE void rename(const QString &path, const QString &name);
     Q_INVOKABLE void transfer(const QString &path, const QUrl &folder, bool copy);
     Q_INVOKABLE void duplicate(const QString &path);

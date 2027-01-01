@@ -32,6 +32,72 @@ class ExportTests : public QObject {
     }
 
 private slots:
+    void canvasExportCoversEveryQuadrant()
+    {
+        QTemporaryDir tmp;
+        auto page = blankCanvas();
+        QVERIFY(!Output::flatten(page).isNull());
+        auto &red = page.strokes[8];
+        red.color = Qt::red;
+        red.appendExact({-400, -130}, 12);
+        auto &blue = page.strokes[16];
+        blue.color = Qt::blue;
+        blue.appendExact({400, 130}, 12);
+        QVERIFY(makeObject(page.strokes[24], {{"x", -500}, {"y", -100}, {"txt", "Canvas"},
+                                               {"size", 60}, {"color", "#123456"}}));
+        const auto image = Output::flatten(page);
+        QVERIFY(image.width() > 2400 && image.height() > 900);
+        const auto check = [](const QImage &out) {
+            QVERIFY(!out.isNull());
+            QCOMPARE(out.pixelColor(0, 0), QColor(Qt::white));
+            const auto a = out.pixelColor(93, 93), b = out.pixelColor(out.width() - 93, out.height() - 93);
+            QVERIFY(a.red() > 240 && a.blue() < 12);
+            QVERIFY(b.blue() > 240 && b.red() < 12);
+        };
+        check(image);
+        for (auto name : {"canvas.png", "canvas.jpg"}) {
+            const auto path = tmp.filePath(name);
+            QCOMPARE(Output::image(page, path), QString());
+            check(QImage(path));
+        }
+        const auto dot = Output::selection(page, {8});
+        QVERIFY(!dot.isNull());
+        QCOMPARE(dot.pixelColor(dot.rect().center()), QColor(Qt::red));
+        QFile file(tmp.filePath("board.pdf"));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        QCOMPARE(Output::pdf(file, 1, [&](int, Page &out) { out = page; return QString(); }), QString());
+        file.close();
+#ifdef QT_PDF_LIB
+        QPdfDocument pdf(nullptr);
+        QCOMPARE(pdf.load(file.fileName()), QPdfDocument::Error::None);
+        QCOMPARE(pdf.pageCount(), 1);
+        QVERIFY(pdf.getAllText(0).text().contains("Canvas"));
+        check(pdf.render(0, image.size()));
+#endif
+        Output::Source source;
+        source.current = 0;
+        source.live = page;
+        source.name = "Shared";
+        source.pages = {0};
+        const auto result = Output::run({{source}, tmp.path(), "folio"});
+        QCOMPARE(result.errors, QStringList());
+        QCOMPARE(result.written.size(), 1);
+        Document::File reopened;
+        Page copy;
+        QString error;
+        QVERIFY(Document::open(reopened, result.written.first(), error) && Document::load(reopened, 0, copy, error));
+        QVERIFY(copy.isCanvas());
+        QCOMPARE(Output::flatten(copy), image);
+
+        page.strokes[32].appendExact({-300000, -250000}, 3);
+        page.strokes[40].appendExact({270000, 310000}, 5);
+        const Output::Raster raster(page);
+        QVERIFY(raster.pixels.width() <= 16384 && raster.pixels.height() <= 16384);
+        QVERIFY(qint64(raster.pixels.width()) * raster.pixels.height() <= 40'000'000);
+        QVERIFY(QRectF(QPointF(raster.pixels.topLeft()) * raster.unit, QSizeF(raster.pixels.size()) * raster.unit)
+                    .contains(page.contentBounds()));
+    }
+
     void rangesAndDraft()
     {
         QCOMPARE(Output::range("1–3, 5, 3, 8-9", 9), QList<int>({0, 1, 2, 4, 7, 8}));

@@ -1,6 +1,7 @@
 #include "surface.h"
 #include "canvas/render/adaptive.h"
 #include "canvas/render/stroke_node.h"
+#include "sheet/writingsheet.h"
 
 #include <QQmlApplicationEngine>
 #include <QQmlProperty>
@@ -250,16 +251,26 @@ private slots:
         }
     }
 
+    void cachedCalligraphyKeepsThinStrokes_data()
+    {
+        QTest::addColumn<bool>("paperNote");
+        QTest::newRow("canvas") << false;
+        QTest::newRow("paper") << true;
+    }
+
     void cachedCalligraphyKeepsThinStrokes()
     {
+        QFETCH(bool, paperNote);
         QQmlApplicationEngine engine;
         engine.loadFromModule("Folio", "Main");
         QVERIFY(!engine.rootObjects().isEmpty());
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
         QVERIFY(window && showForCapture(*window));
-        auto *ink = window->findChild<Canvas *>("ink");
+        auto *ink = window->findChild<WritingSheet *>("ink");
         auto *view = window->findChild<QQuickItem *>("pageView");
         QVERIFY(ink && view);
+        if (paperNote)
+            QVERIFY(ink->newDocument(true) && ink->closeTab(0));
         QVERIFY(view->setProperty("zoom", 0.8));
         QVERIFY(view->setProperty("contentY", 1));
         const auto origin = ink->mapToScene({});
@@ -294,12 +305,12 @@ private slots:
         QCOMPARE(before.size(), paper.size());
         dot();
         QCOMPARE(ink->sheet().strokes.size(), 128);
-        bool cached = false;
-        for (auto *item : ink->childItems())
-            cached |= QQmlProperty::read(item, "layer.enabled").toBool();
-        QVERIFY(cached);
         const auto after = capture();
         QCOMPARE(after.size(), before.size());
+        bool cached = false;
+        for (auto *item : ink->findChildren<QQuickItem *>())
+            cached |= QQmlProperty::read(item, "layer.enabled").toBool();
+        QVERIFY(cached);
         const auto row = point(40, 100) * before.devicePixelRatio();
         const int end = qRound(point(360, 100).x() * before.devicePixelRatio());
         int inkAmount = 0, difference = 0;
@@ -595,6 +606,32 @@ private slots:
         QCOMPARE(s.canvas.sheet().strokes.size(), 2);
     }
 
+    void tabletFrameIncludesTheNewestMove()
+    {
+        if (!QGuiApplication::platformName().startsWith("wayland"))
+            QSKIP("Wayland frame scheduling");
+        Surface s;
+        QVERIFY(showForCapture(s.window));
+        QSignalSpy updates(&s.window, &QQuickWindow::afterAnimating);
+        QSignalSpy frames(&s.window, &QQuickWindow::afterFrameEnd);
+        QEvent sync(QEvent::UpdateRequest);
+        s.tablet(QEvent::TabletPress, {40, 80}, .5, 100);
+        s.tablet(QEvent::TabletMove, {50, 80}, .6, 105);
+        QCoreApplication::sendEvent(&s.window, &sync);
+        QCOMPARE(updates.size(), 1);
+        QTRY_VERIFY_WITH_TIMEOUT(!frames.isEmpty(), 300);
+        QCoreApplication::sendPostedEvents(&s.canvas, QEvent::MetaCall);
+        updates.clear();
+
+        s.tablet(QEvent::TabletMove, {60, 80}, .6, 110);
+        QCoreApplication::sendEvent(&s.window, &sync);
+        QVERIFY(updates.isEmpty());
+        s.tablet(QEvent::TabletMove, {70, 80}, .7, 115);
+        s.tablet(QEvent::TabletRelease, {70, 80}, 0, 120);
+        QTRY_VERIFY_WITH_TIMEOUT(!updates.isEmpty(), 300);
+        QCOMPARE(s.canvas.sheet().strokes.last().samples.last().point, QPointF(70, 80));
+    }
+
     void delayedTabletFrame()
     {
         if (!QGuiApplication::platformName().startsWith("wayland"))
@@ -796,6 +833,40 @@ private slots:
         QCOMPARE(lifted.load(), 10);
     }
 
+    void distantCanvasMarksUseBoundedTextures()
+    {
+        Surface s;
+        QVERIFY(showForCapture(s.window));
+        QRectF extent;
+        int count = 0;
+        QSize pixels;
+        std::atomic_bool done = false;
+        connect(&s.window, &QQuickWindow::beforeSynchronizing, &s.window, [&] {
+            Stroke stroke;
+            stroke.color.setAlpha(61);
+            StrokeNode node;
+            for (auto x : {-150000., -148000., 150000.}) {
+                stroke.appendExact({x, -1000}, 8);
+                node.sync(stroke, &s.window, canvasArea, true);
+            }
+            node.sync(stroke, &s.window, canvasArea, false);
+            for (auto *tile = node.firstChild()->firstChild(); tile; tile = tile->nextSibling()) {
+                extent |= static_cast<QSGImageNode *>(tile)->rect();
+                ++count;
+            }
+            stroke.appendExact({0, 1000}, 8);
+            stroke.object = {{"kind", "triangle"}, {"fill", true}};
+            StrokeNode shape;
+            shape.sync(stroke, &s.window, canvasArea, false);
+            pixels = static_cast<QSGImageNode *>(shape.firstChild())->texture()->textureSize();
+            done = true;
+        }, Qt::ConnectionType(Qt::DirectConnection | Qt::SingleShotConnection));
+        QVERIFY(!s.window.grabWindow().isNull());
+        QTRY_VERIFY(done.load());
+        QVERIFY(count <= 32 && extent.contains(QPointF(-150000, -1000)) && extent.contains(QPointF(150000, -1000)));
+        QVERIFY(!pixels.isEmpty() && pixels.width() <= 4096);
+    }
+
     void liveHighlightGrowsInStepsWithinThePage()
     {
         QList<QRectF> rects;
@@ -907,9 +978,11 @@ private slots:
         QCOMPARE(s.window.grabWindow(), once);
     }
 
-    void movingInkTrailsThenReachesLastContact()
+    void movingInkReachesTabletBeforeSettling()
     {
         Surface s;
+        s.canvas.setTransformOrigin(QQuickItem::TopLeft);
+        s.canvas.setScale(2);
         QVERIFY(showForCapture(s.window));
         if (s.window.rendererInterface()->graphicsApi() == QSGRendererInterface::Software)
             QSKIP("GPU ink comparison needs a graphics backend");
@@ -919,16 +992,20 @@ private slots:
             return image.pixelColor(int(p.x()), int(p.y()));
         };
         const auto blank = tipColor(s.window.grabWindow());
-        for (int tool : {0, 1}) {
+        for (auto tool : {Canvas::Calligraphy, Canvas::Pen, Canvas::Highlighter}) {
             s.canvas.setTool(tool);
-            s.tablet(QEvent::TabletPress, {90.5, 80.5}, 0.8, 100);
+            s.canvas.setWidthMm(1.);
+            s.tablet(QEvent::TabletPress, {80.5, 80.5}, 0.8, 100);
             s.tablet(QEvent::TabletMove, end, 0.8, 105);
-            QCOMPARE(tipColor(s.window.grabWindow()), blank);
-            if (tool == 0)
-                QTRY_VERIFY(tipColor(s.window.grabWindow()) != blank);
+            const auto &samples = s.canvas.sheet().strokes.last().samples;
+            const auto live = tipColor(s.window.grabWindow());
+            QCOMPARE(s.canvas.mapToScene(samples.last().point), end - QPointF(8, 0));
+            QVERIFY(live != blank);
             s.tablet(QEvent::TabletRelease, {112, 60}, 0);
-            QVERIFY(tipColor(s.window.grabWindow()) != blank);
+            QCOMPARE(s.canvas.mapToScene(samples.last().point), end);
+            QCOMPARE(tipColor(s.window.grabWindow()), live);
             s.canvas.undo();
+            QCOMPARE(tipColor(s.window.grabWindow()), blank);
         }
     }
 
@@ -985,10 +1062,17 @@ private slots:
                 QVERIFY(corners->indexCount() > 2 * corners->vertexCount());
                 Stroke smooth;
                 StrokeNode incremental, stored;
+                QPointF contact;
                 for (int i = 0; i < count; ++i) {
                     smooth.appendExact({qreal(i), 10. * std::sin(0.1 * i)}, 0.1 + i / 250.);
-                    incremental.sync(smooth, nullptr, {}, true);
+                    contact = smooth.samples.constLast().point + QPointF(2, 1);
+                    incremental.sync(smooth, nullptr, {}, true, &contact);
                 }
+                auto lifted = smooth;
+                lifted.appendExact(contact, smooth.samples.constLast().radius);
+                StrokeNode preview;
+                preview.sync(lifted, nullptr, {}, false);
+                QCOMPARE(vertices(incremental), vertices(preview));
                 incremental.sync(smooth, nullptr, {}, false);
                 stored.sync(smooth, nullptr, {}, false);
                 const auto *g = static_cast<QSGGeometryNode *>(stored.firstChild())->geometry();
@@ -1012,7 +1096,6 @@ private slots:
             if (i == 96)
                 QVERIFY(s.window.grabWindow() != blank);
         }
-        QTest::qWait(25);
         const auto live = s.window.grabWindow();
         QVERIFY(live != blank);
         s.tablet(QEvent::TabletRelease, {235, 74}, 0);

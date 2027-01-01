@@ -153,6 +153,7 @@ private slots:
     {
         QTemporaryDir temp;
         WritingSheet sheet;
+        QVERIFY(sheet.newDocument(true));
         QVERIFY(sheet.draft());
         QVERIFY(sheet.duplicatePage());
         QCOMPARE(sheet.pageCount(), 2);

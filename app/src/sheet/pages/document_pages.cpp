@@ -125,6 +125,8 @@ static bool readSelection(const Document::File &file, const QList<int> &indexes,
 
 bool WritingSheet::editPages(const QList<int> &pages, const QString &action, int target)
 {
+    if (isCanvas())
+        return fail("Create a paper note to add or manage pages.");
     const auto indexes = selectedPages(pages, pageCount());
     if (!standalone() || indexes.isEmpty() ||
         (action == "move" && (target < 0 || target >= pageCount())))
@@ -173,6 +175,8 @@ bool WritingSheet::editPages(const QList<int> &pages, const QString &action, int
 
 bool WritingSheet::transferPages(const QList<int> &pages, const QString &path)
 {
+    if (isCanvas())
+        return fail("A canvas cannot be moved into a paper note.");
     const auto indexes = selectedPages(pages, pageCount());
     const auto canonical = QFileInfo(path).canonicalFilePath();
     if (!standalone() || indexes.isEmpty() || !canonical.endsWith(".folio", Qt::CaseInsensitive))
@@ -196,6 +200,8 @@ bool WritingSheet::transferPages(const QList<int> &pages, const QString &path)
     if (target->readOnly)
         return fail("The destination is read-only.");
     auto &dest = target->file;
+    if (dest.canvas)
+        return fail("Choose a paper note as the destination.");
     auto order = dest.pages;
     QMap<qint64, Page> added;
     Change change;
@@ -255,9 +261,12 @@ bool WritingSheet::eventFilter(QObject *watched, QEvent *event)
         isEnabled() && isVisible() && !writing()) {
         auto *press = static_cast<QSinglePointEvent *>(event);
         const auto point = press->position();
-        if (inputExclusion && inputExclusion->isVisible() && inputExclusion->contains(inputExclusion->mapFromScene(point)))
-            return false;
         // Tablet presses reach this window filter before Qt Quick dispatches them to buttons.
+        for (const auto &control : std::as_const(inputExclusions)) {
+            const auto *item = control.value<QQuickItem *>();
+            if (item && item->isVisible() && item->contains(item->mapFromScene(point)))
+                return false;
+        }
         if (selectionControls && selectionControls->isVisible()) {
             const auto local = selectionControls->mapFromScene(point);
             if (selectionControls->childAt(local.x(), local.y()))

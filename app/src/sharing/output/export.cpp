@@ -6,25 +6,48 @@
 
 #include <QPainter>
 #include <QtConcurrentMap>
+#include <algorithm>
+#include <cmath>
 
-QImage Output::flatten(const Page &page, Paper paper)
+Output::Raster::Raster(const Page &page, QRectF selection) : unit(pageScale * page.reduction)
 {
-    return flatten(page, paper, {});
+    if (!page.isCanvas() && selection.isEmpty()) {
+        pixels = page.background.rect();
+        return;
+    }
+    const auto bounds = selection.isEmpty() ? page.outputBounds() : selection;
+    if (page.isCanvas()) {
+        // Outward rounding can add two pixels on each axis. Reserve those before scaling.
+        constexpr int side = 16384;
+        unit = std::max({unit, bounds.width() / (side - 2), bounds.height() / (side - 2),
+                         std::sqrt(bounds.width() * bounds.height() / (PageLimits::maxPixels - 4 * side))});
+    }
+    pixels = QRectF(bounds.topLeft() / unit, bounds.bottomRight() / unit).toAlignedRect();
+    if (!page.isCanvas())
+        pixels &= page.background.rect();
 }
 
 QImage Output::flatten(const Page &page, Paper paper, std::stop_token stop)
 {
+    return Raster(page).paint(page, paper, stop);
+}
+
+QImage Output::Raster::paint(const Page &page, Paper paper, std::stop_token stop) const
+{
     // A fresh raster keeps source image metadata and covered objects out of shared files.
-    QImage image(page.background.size(), QImage::Format_RGB32);
+    QImage image(pixels.size(), QImage::Format_RGB32);
     if (image.isNull())
         return {};
     image.fill(Qt::white);
-    image.setDotsPerMeterX(qRound(4000 / (pageScale * page.reduction)));
+    image.setDotsPerMeterX(qRound(4000 / unit));
     image.setDotsPerMeterY(image.dotsPerMeterX());
     QPainter painter(&image);
     const bool custom = page.paper["template"] == "custom";
     // Locked imports contain writing in their background. Never discard it with the paper.
-    if ((paper.background && paper.pattern) || page.flattened || (!custom && !page.raster.isEmpty())
+    if (page.isCanvas()) {
+        if (paper.background)
+            painter.fillRect(image.rect(), page.background.pixelColor(0, 0));
+    } else if ((paper.background && paper.pattern) || page.flattened || (!custom && !page.raster.isEmpty())
         || (custom && paper.background)) {
         painter.drawImage(QPoint(), page.background);
     } else if (paper.background || paper.pattern) {
@@ -42,7 +65,8 @@ QImage Output::flatten(const Page &page, Paper paper, std::stop_token stop)
     }
     painter.setRenderHint(QPainter::Antialiasing);
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
-    painter.scale(1 / (pageScale * page.reduction), 1 / (pageScale * page.reduction));
+    painter.translate(-pixels.topLeft());
+    painter.scale(1 / unit, 1 / unit);
     paintObjects(painter, page.strokes, {}, stop);
     painter.end();
     if (stop.stop_requested())
@@ -57,12 +81,11 @@ QImage Output::selection(const Page &page, const QSet<int> &ids)
         const auto it = page.strokes.constFind(id);
         if (it == page.strokes.cend())
             return {};
-        const auto r = it->maxRadius;
-        bounds |= it->bounds.adjusted(-r, -r, r, r);
+        bounds |= it->footprint();
     }
-    const auto unit = pageScale * page.reduction;
-    const auto crop = QRectF(bounds.topLeft() / unit, bounds.bottomRight() / unit).toAlignedRect()
-                      & page.background.rect();
+    if (bounds.isEmpty())
+        return {};
+    const auto [crop, unit] = Raster(page, bounds);
     if (crop.isEmpty() || quint64(crop.width()) * crop.height() > PageLimits::maxPixels)
         return {};
     QImage image(crop.size(), QImage::Format_ARGB32_Premultiplied);

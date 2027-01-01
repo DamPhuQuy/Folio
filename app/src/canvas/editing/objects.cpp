@@ -68,14 +68,14 @@ void Canvas::previewText(int id)
 
 QString Canvas::textIssue(QJsonObject style, qreal left) const
 {
-    if (!(left >= 0 && left <= width()))
+    if (!(left >= boundingRect().left() && left <= width()))
         return "Choose a position on the page.";
     if (style.contains("frameWidth")) {
         const auto issue = wrapText(style, qFloor((width() - left) / pageScale + 1e-6));
         if (!issue.isEmpty())
             return issue;
     }
-    return textFitError(style, current.documentSize());
+    return textFitError(style, isCanvas() ? QSize(16384, 16384) : current.documentSize());
 }
 
 QString Canvas::putText(int id, QPointF point, const QJsonObject &style)
@@ -83,7 +83,7 @@ QString Canvas::putText(int id, QPointF point, const QJsonObject &style)
     if (!editable())
         return "This document is read-only.";
     if (!std::isfinite(point.x()) || !std::isfinite(point.y()) || (style.contains("frameWidth") &&
-        (point.x() < 0 || point.x() > width())))
+        (point.x() < boundingRect().left() || point.x() > width())))
         return "Choose a position on the page.";
     const auto old = current.strokes.constFind(id);
     if (writing() || (id && (old == current.strokes.cend() || !old->isText())))
@@ -104,7 +104,7 @@ QString Canvas::putText(int id, QPointF point, const QJsonObject &style)
         entry.remove("frame");
     if (id && entry == old->object && point == old->bounds.topLeft())
         return {};
-    if (const auto issue = textFitError(entry, current.documentSize()); !issue.isEmpty())
+    if (const auto issue = textFitError(entry, isCanvas() ? QSize(16384, 16384) : current.documentSize()); !issue.isEmpty())
         return issue;
     entry["x"] = point.x() / pageScale;
     entry["y"] = point.y() / pageScale;
@@ -114,8 +114,8 @@ QString Canvas::putText(int id, QPointF point, const QJsonObject &style)
     const auto size = text.bounds.size();
     if (size.width() > width() || size.height() > height())
         return "Text is too large for this page. Add line breaks or reduce the size.";
-    text.bounds.moveTo(std::clamp(point.x(), 0., width() - size.width()),
-                       std::clamp(point.y(), 0., height() - size.height()));
+    text.bounds.moveTo(std::clamp(point.x(), boundingRect().left(), width() - size.width()),
+                       std::clamp(point.y(), boundingRect().top(), height() - size.height()));
     return putObject(id, std::move(text));
 }
 
@@ -183,7 +183,7 @@ QString Canvas::makePicture(const QUrl &file, QPointF center, Stroke &picture) c
     const auto error = readPicture(file, image, format);
     if (!error.isEmpty())
         return error;
-    const auto maxSize = current.documentSize() * 0.65;
+    const auto maxSize = (isCanvas() ? paperSize({}) : current.documentSize()) * 0.65;
     if (image.width() > maxSize.width() || image.height() > maxSize.height())
         image = image.scaled(maxSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
     QBuffer encoded;
@@ -191,8 +191,9 @@ QString Canvas::makePicture(const QUrl &file, QPointF center, Stroke &picture) c
         return "Cannot encode this picture.";
     const auto size = QSizeF(image.size()) * pageScale;
     const auto pos = (center - QPointF(size.width(), size.height()) / 2) / pageScale;
-    const QJsonObject entry{{"x", std::clamp(pos.x(), 0., qreal(current.documentSize().width() - image.width()))},
-                            {"y", std::clamp(pos.y(), 0., qreal(current.documentSize().height() - image.height()))},
+    const auto area = boundingRect();
+    const QJsonObject entry{{"x", std::clamp(pos.x(), area.left() / pageScale, area.right() / pageScale - image.width())},
+                            {"y", std::clamp(pos.y(), area.top() / pageScale, area.bottom() / pageScale - image.height())},
                             {"w", image.width()}, {"h", image.height()},
                             {"data", QString::fromLatin1("data:image/" + format + ";base64," + encoded.data().toBase64())}};
     if (!makeObject(picture, entry, &current))

@@ -20,6 +20,7 @@ class Canvas : public QQuickItem {
     QML_NAMED_ELEMENT(InkCanvas)
     Q_PROPERTY(int tool READ tool WRITE setTool NOTIFY toolChanged)
     Q_PROPERTY(qreal documentUnit READ documentUnit CONSTANT)
+    Q_PROPERTY(bool canvasMode READ isCanvas NOTIFY canvasModeChanged)
     Q_PROPERTY(bool writing READ writing NOTIFY writingChanged)
     Q_PROPERTY(bool adaptivePaper READ adaptivePaper WRITE setAdaptivePaper NOTIFY adaptivePaperChanged)
     Q_PROPERTY(QVariantMap writingOptions READ writingOptions WRITE setWritingOptions NOTIFY writingOptionsChanged)
@@ -52,6 +53,13 @@ public:
 
     explicit Canvas(QQuickItem *parent = nullptr);
     static void configureSurface();
+    bool isCanvas() const { return current.isCanvas(); }
+    QRectF boundingRect() const override { return isCanvas() ? canvasArea : QQuickItem::boundingRect(); }
+    bool contains(const QPointF &point) const override
+    {
+        return isCanvas() ? canvasArea.contains(point) : QQuickItem::contains(point);
+    }
+    Q_INVOKABLE QRectF contentBounds() const { return current.contentBounds(); }
     bool writing() const { return active != None; }
     bool adaptivePaper() const { return adaptive; }
     void setAdaptivePaper(bool enabled);
@@ -107,6 +115,7 @@ public:
     void loadPage(Page page, bool storedIds = false, bool pressed = false);
 
 signals:
+    void canvasModeChanged();
     void writingChanged();
     void adaptivePaperChanged();
     void writingOptionsChanged();
@@ -184,7 +193,7 @@ private:
     void move(QPointF point, qreal pressure, quint64 timestamp);
     void eraseTo(QPointF point);
     void settleTip(QPointF point);
-    void markTipDirty();
+    void markTipDirty(bool motion = false);
     void finish(QPointF point, qreal pressure = 0.5, quint64 timestamp = 0);
     void cancel();
     void apply(const PageEdit &edit, bool reverse);
@@ -205,6 +214,7 @@ private:
     Qt::MouseButtons heldButtons;
     Qt::MouseButton activeButton = Qt::NoButton;
     bool toggled = false;
+    bool spaceHeld = false, panning = false;
     QSet<int> selection, rebuild;
     bool lassoMode = false;
     QPolygonF lasso;
@@ -243,7 +253,7 @@ private:
     qreal previousPressure = 0;
     quint64 previousTime = 0;
     QTimer settleTimer, pendingFrame;
-    bool tipPending = false;
+    enum PendingTip { NoTip, FreshTip, MovingTip, ScheduledTip } pendingTip = NoTip;
     enum TipFrame { Idle, Submitting, Requested } tipFrame = Idle;
     int nextId = 0;
     int editingText = 0;

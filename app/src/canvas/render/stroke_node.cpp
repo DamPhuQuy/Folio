@@ -25,6 +25,7 @@ using Indices = std::vector<quint16>;
 constexpr int chunk = 96;
 constexpr int storedChunk = 4 * chunk;
 constexpr int capSides = 20;
+constexpr int textureSide = 4096;
 
 void vertex(auto &mesh, QPointF p)
 {
@@ -100,6 +101,7 @@ class Highlight : public QSGNode {
     QHash<QPoint, Tile> tiles;
     QRectF previousTip;
     qsizetype settled = 0;
+    int unit = 1;
 
     static bool matches(const QImage &pixels, QPoint offset, const QImage &patch)
     {
@@ -114,16 +116,30 @@ class Highlight : public QSGNode {
     }
 
 public:
-    void sync(const Stroke &stroke, QQuickWindow *window, const QRectF &page, bool writing)
+    void sync(const Stroke &stroke, QQuickWindow *window, const QRectF &clip, bool writing, Ink::SampleView samples)
     {
         const auto count = stroke.samples.size();
         if (settled == count)
             return;
+        // A single drag while zoomed out can cross hundreds of thousands of canvas units.
+        const auto boundsOnPage = stroke.footprint().intersected(clip);
+        const auto sideLength = std::max(boundsOnPage.width(), boundsOnPage.height());
+        if (sideLength > unit * textureSide) {
+            while (sideLength > unit * textureSide)
+                unit *= 2;
+            while (firstChild())
+                delete firstChild();
+            tiles.clear();
+            previousTip = {};
+            settled = 0;
+        }
+        const auto toPixels = QTransform::fromScale(1. / unit, 1. / unit);
+        const auto page = toPixels.mapRect(clip);
         const bool rebuild = !writing && tiles.isEmpty();
         // The last two pieces may still change if the last sample moves or changes width.
         const auto end = writing ? std::max<qsizetype>(0, count - 2) : count;
-        const auto added = Ink::outline(stroke.samples, settled, end);
-        const auto tip = Ink::outline(stroke.samples, end, count);
+        const auto added = toPixels.map(Ink::outline(stroke.samples, settled, end));
+        const auto tip = toPixels.map(Ink::outline(samples, end, samples.size()));
         settled = end;
         const auto bounds = previousTip | added.controlPointRect() | tip.controlPointRect();
         previousTip = tip.controlPointRect();
@@ -138,8 +154,8 @@ public:
             const auto blocks = QRectF(region.topLeft() / step, region.size() / step).toAlignedRect();
             storage = QRect(blocks.topLeft() * step, blocks.size() * step).intersected(page.toAlignedRect());
         }
-        for (int y = area.top() / side * side; y <= area.bottom(); y += side) {
-            for (int x = area.left() / side * side; x <= area.right(); x += side) {
+        for (int y = qFloor(qreal(area.top()) / side) * side; y <= area.bottom(); y += side) {
+            for (int x = qFloor(qreal(area.left()) / side) * side; x <= area.right(); x += side) {
                 const QRect tile(x, y, side, side);
                 const auto patch = area.intersected(tile);
                 const QPoint key(x, y);
@@ -168,7 +184,7 @@ public:
                         pixels.fill(Qt::transparent);
                     }
                 } else {
-                    const auto old = node->rect().toRect();
+                    const auto old = toPixels.mapRect(node->rect()).toRect();
                     rect |= old;
                     if (rect != old) {
                         const auto offset = rect.topLeft() - old.topLeft();
@@ -182,6 +198,7 @@ public:
                     if (path.isEmpty())
                         return;
                     QPainter painter(&image);
+                    painter.setRenderHint(QPainter::Antialiasing, unit > 1);
                     painter.scale(2, 2);
                     painter.translate(-origin);
                     painter.setCompositionMode(QPainter::CompositionMode_Source);
@@ -192,7 +209,8 @@ public:
                 auto image = patch == rect ? stable : stable.copy(QRect(offset * 2, patch.size() * 2));
                 fill(image, patch.topLeft(), tip);
                 auto scaled = image.scaled(patch.size(), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
-                if (node->rect() == rect && matches(pixels, offset, scaled))
+                const QRectF target(rect.topLeft() * unit, rect.size() * unit);
+                if (node->rect() == target && matches(pixels, offset, scaled))
                     continue;
                 if (patch == rect) {
                     pixels = std::move(scaled);
@@ -203,7 +221,7 @@ public:
                     painter.drawImage(offset, scaled);
                 }
                 node->setTexture(window->createTextureFromImage(pixels));
-                node->setRect(rect);
+                node->setRect(target);
                 // Qt's software renderer reads the texture as soon as the node is attached.
                 if (!node->parent())
                     appendChildNode(node);
@@ -226,7 +244,8 @@ void StrokeNode::previewMove(const QMatrix4x4 &matrix)
     static_cast<QSGTransformNode *>(firstChild())->setMatrix(matrix);
 }
 
-void StrokeNode::sync(const Stroke &stroke, QQuickWindow *window, const QRectF &pageRect, bool writing)
+void StrokeNode::sync(const Stroke &stroke, QQuickWindow *window, const QRectF &pageRect, bool writing,
+                      const QPointF *contact)
 {
     if (!stroke.picture.isNull() || stroke.object[QLatin1StringView("fill")].toBool()) {
         auto pixels = stroke.picture;
@@ -235,7 +254,8 @@ void StrokeNode::sync(const Stroke &stroke, QQuickWindow *window, const QRectF &
             rect = rect.intersected(pageRect);
             if (rect.isEmpty())
                 return;
-            pixels = QImage((rect.size() * 2).toSize().expandedTo({1, 1}), QImage::Format_ARGB32_Premultiplied);
+            const auto scale = std::min(2., textureSide / std::max(rect.width(), rect.height()));
+            pixels = QImage((rect.size() * scale).toSize().expandedTo({1, 1}), QImage::Format_ARGB32_Premultiplied);
             pixels.fill(Qt::transparent);
             QPainter painter(&pixels);
             painter.setRenderHint(QPainter::Antialiasing);
@@ -253,13 +273,14 @@ void StrokeNode::sync(const Stroke &stroke, QQuickWindow *window, const QRectF &
         return;
     }
     const bool shape = !stroke.object.isEmpty();
+    const Ink::SampleView samples(stroke.samples, contact);
     if (!shape && stroke.color.alpha() < 255) {
         if (!firstChild())
             appendChildNode(new Highlight);
-        static_cast<Highlight *>(firstChild())->sync(stroke, window, pageRect, writing);
+        static_cast<Highlight *>(firstChild())->sync(stroke, window, pageRect, writing, samples);
         return;
     }
-    const auto size = stroke.samples.size();
+    const auto size = samples.size();
     auto *tail = static_cast<InkGeometry *>(lastChild());
     // At most a cap and two strips per sample, or six strips without a cap.
     constexpr int maxVertices = (storedChunk + 1) * std::max(capSides + 1 + 2 * 4, 6 * 4);
@@ -280,7 +301,8 @@ void StrokeNode::sync(const Stroke &stroke, QQuickWindow *window, const QRectF &
         mesh.clear();
         indices.clear();
         const auto boundary = (settled / block + 1) * block;
-        const auto end = size <= boundary + 1 ? size : boundary;
+        // A temporary contact cannot seal a chunk whose last two pieces may still change.
+        const auto end = stroke.samples.size() <= boundary + 1 ? size : boundary;
         for (auto i = settled; i < end; ++i) {
             if (shape) {
                 const auto &point = stroke.samples[i];
@@ -292,11 +314,11 @@ void StrokeNode::sync(const Stroke &stroke, QQuickWindow *window, const QRectF &
                 cap(mesh, point, indices);
                 continue;
             }
-            const bool hasCap = Ink::walkPiece(stroke.samples, i, Ink::normal, [&](Sample a, QPointF u, Sample b, QPointF v) {
+            const bool hasCap = Ink::walkPiece(samples, i, Ink::normal, [&](Sample a, QPointF u, Sample b, QPointF v) {
                 strip(mesh, a, u, b, v, indices);
             });
             if (hasCap)
-                cap(mesh, stroke.samples[i], indices);
+                cap(mesh, samples[i], indices);
         }
         tail->fill(mesh, indices);
         if (writing && end == size)

@@ -11,6 +11,14 @@
 | Automated checks | [Testing a staged installation](AUTOMATION.md) |
 | Handwriting terminology | [Glossary](../GLOSSARY.md) |
 
+## Canvas and pen input · v0.5.0
+
+New notes open on a [continuous canvas](NATIVE.md#write-on-a-canvas).
+Choose **New paper note** to write on pages. See [sharing a note](NATIVE.md#share-a-page-or-note)
+for whole-canvas exports and [the file format](FORMAT.md#standalone-document)
+for compatibility with earlier versions. The [writing guide](NATIVE.md#try-writing)
+explains how Folio smooths handwriting while showing ink at the latest contact.
+
 ## Editing handwritten notes · v0.4.0
 
 These Vietnamese documents cover the changes in Folio v0.4.0.

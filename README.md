@@ -2,9 +2,10 @@
 
 <img src="app/resources/folio.png" alt="Folio" width="104">
 
-Folio is a handwriting app for Linux and Windows. Write with a
-stylus or mouse, add text and pictures, and organize notes into folders
-on your computer. You can copy handwriting between notes, erase part of a
+Folio is a handwriting app for Linux and Windows. Write on a continuous
+canvas or in a notebook with pages. Use a stylus or mouse, add text and
+pictures, and organize notes into folders on your computer.
+You can copy handwriting between notes, erase part of a
 stroke or [rotate and resize a selection](docs/NATIVE.md#insert-and-edit).
 
 ## Download Folio
@@ -23,9 +24,9 @@ The Windows build is unsigned. Windows may warn you on first launch.
 On Linux, run these commands in the download folder, using your version.
 
 ```sh
-sha256sum -c Folio-0.4.0-x86_64.AppImage.sha256
-chmod +x Folio-0.4.0-x86_64.AppImage
-./Folio-0.4.0-x86_64.AppImage
+sha256sum -c Folio-0.5.0-x86_64.AppImage.sha256
+chmod +x Folio-0.5.0-x86_64.AppImage
+./Folio-0.5.0-x86_64.AppImage
 ```
 
 Folio uses your desktop's OpenGL libraries. If Ubuntu
@@ -63,11 +64,15 @@ Folio saves each note as a `.folio` document. If you're upgrading from 0.1.3 or 
 [convert your old library](#open-an-existing-library) and keep the originals.
 Folio 0.1.3 and earlier cannot open `.folio` documents.
 
-1. Start writing. After the first completed edit Folio saves a local draft.
+1. Press `Ctrl+N` for a blank canvas. Hold `Space` and drag, or drag with the
+   middle mouse button, to move in any direction. Use `Ctrl` and the wheel to
+   zoom around the pointer, `Shift+1` to see all your writing and `F11` to
+   hide the tools. Folio saves a local draft after the first edit.
 2. Press `Ctrl+S` and choose a name and location. Each
    document is one `.folio` file. Subsequent edits save in the background.
-3. Use the right margin to add pages. Click the page counter to rearrange,
-   duplicate or move pages. Undo follows edits across pages.
+3. For a notebook with pages, open the document title menu and choose
+   **New paper note**. Add pages in the margin and click the page counter
+   to rearrange, duplicate or move them. Existing paper notes keep their layout.
 4. Press `Ctrl+B` to browse drafts, recent files and pinned folders.
    Use `Ctrl+K` to find a document. Open another file with `Ctrl+O`.
 5. Open **Settings** with `Ctrl+,` to try pen settings,
@@ -82,7 +87,9 @@ keep the originals. See [recovery and backups](docs/NATIVE.md#save-and-reopen-no
 
 ## Share a page or note
 
-**Export** (`Ctrl+E`) creates PDF, PNG or JPEG files. **Share editable copy…**
+**Export** (`Ctrl+E`) creates PDF, PNG or JPEG files. A canvas exports all
+marks, including those outside the current view, on one PDF page or in one
+image. Opening a canvas file requires Folio 0.5.0 or later. **Share editable copy…**
 builds a new document without deleted objects or old page metadata.
 Recipients can still move objects to reveal what they cover.
 For private material, delete the objects before sharing or send a rendered

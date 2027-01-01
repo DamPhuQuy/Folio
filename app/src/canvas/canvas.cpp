@@ -46,8 +46,9 @@ Canvas::Canvas(QQuickItem *parent) : QQuickItem(parent), baseLayer(new BaseLayer
     settleTimer.setTimerType(Qt::PreciseTimer);
     connect(&settleTimer, &QTimer::timeout, this, [this] { settleTip(previous); });
     pendingFrame.setSingleShot(true);
+    pendingFrame.setTimerType(Qt::PreciseTimer);
     connect(&pendingFrame, &QTimer::timeout, this, [this] {
-        if (tipPending && host && host->isExposed() && isVisible())
+        if (pendingTip != NoTip && host && host->isExposed() && (isVisible() || pendingTip == ScheduledTip))
             QCoreApplication::postEvent(host, new QEvent(QEvent::UpdateRequest));
     });
 
@@ -65,9 +66,10 @@ void Canvas::itemChange(ItemChange change, const ItemChangeData &data)
         resetButtons();
         if (host) {
             host->removeEventFilter(this);
-            if (tipFrame == Requested)
+            if (tipFrame == Requested || pendingTip == ScheduledTip)
                 host->requestUpdate();
         }
+        pendingTip = NoTip;
         tipFrame = Idle;
         host = data.window;
         if (host)
@@ -129,7 +131,12 @@ void Canvas::loadPage(Page page, bool storedIds, bool pressed)
             page.packedCount = count;
         }
     }
+    const bool modeChanged = isCanvas() != page.isCanvas();
     current = std::move(page);
+    if (modeChanged) {
+        setClip(!isCanvas());
+        setAcceptedMouseButtons(isCanvas() ? Qt::LeftButton | Qt::MiddleButton : Qt::LeftButton);
+    }
     editingText = 0;
     nextId = current.strokes.isEmpty() ? 0 : current.strokes.lastKey();
     baseLayer->lastInkId = current.strokes.size() >= cacheThreshold ? nextId : 0;
@@ -137,12 +144,16 @@ void Canvas::loadPage(Page page, bool storedIds, bool pressed)
     baseLayer->dirty.clear();
     refreshPaper();
     dirty.clear();
-    tipPending = false;
+    if (pendingTip == ScheduledTip && host)
+        host->requestUpdate();
+    pendingTip = NoTip;
     rebuild.clear();
     replaced = true;
     update();
     emit historyChanged();
     emit inkColorChanged();
+    if (modeChanged)
+        emit canvasModeChanged();
     emit pageLoaded(storedIds);
 }
 

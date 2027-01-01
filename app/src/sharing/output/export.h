@@ -12,8 +12,13 @@ struct Paper {
     bool background = true;
     bool pattern = true;
 };
-QImage flatten(const Page &page, Paper paper = {});
-QImage flatten(const Page &page, Paper paper, std::stop_token stop);
+struct Raster {
+    explicit Raster(const Page &page, QRectF selection = {});
+    QRect pixels;
+    qreal unit;
+    QImage paint(const Page &page, Paper paper, std::stop_token stop = {}) const;
+};
+QImage flatten(const Page &page, Paper paper = {}, std::stop_token stop = {});
 QImage selection(const Page &page, const QSet<int> &ids);
 QString image(const Page &page, const QString &destination);
 QString pdf(QFile &file, int count, FunctionRef<QString(int, Page &)> load, Paper paper = {});

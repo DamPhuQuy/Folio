@@ -106,7 +106,7 @@ public:
             right->setRect(canvas->implicitWidth() - margin, 0, margin, canvas->implicitHeight());
             paper->appendChildNode(right);
         } else {
-            paper->setRect(0, 0, canvas->implicitWidth(), canvas->implicitHeight());
+            paper->setRect(canvas->isCanvas() ? boundingRect() : QRectF(0, 0, canvas->implicitWidth(), canvas->implicitHeight()));
         }
         return paper;
     }
@@ -212,22 +212,23 @@ void Canvas::BaseLayer::updatePolish()
 
     const int side = tileSide;
     const auto density = canvas->pixelDensity() * canvas->scale();
-    const auto view = canvas->mapRectFromScene(QRectF({}, window()->size())).intersected(boundingRect());
+    const auto bounds = canvas->boundingRect();
+    const auto view = canvas->mapRectFromScene(QRectF({}, window()->size())).intersected(bounds);
     const auto pixels = [&](QRectF rect) {
         return QRectF(rect.x() * density.width(), rect.y() * density.height(),
                       rect.width() * density.width(), rect.height() * density.height()).toAlignedRect();
     };
     const auto visible = pixels(view);
-    const auto page = pixels(boundingRect());
+    const auto page = pixels(bounds);
     const auto inverse = canvas->selectionTransform().inverted();
     auto previous = std::exchange(tiles, {});
-    for (int y = visible.top() / side * side; y <= visible.bottom(); y += side) {
-        for (int x = visible.left() / side * side; x <= visible.right(); x += side) {
+    for (int y = qFloor(qreal(visible.top()) / side) * side; y <= visible.bottom(); y += side) {
+        for (int x = qFloor(qreal(visible.left()) / side) * side; x <= visible.right(); x += side) {
             const QPoint origin(x, y);
             const auto rect = QRect(x, y, side, side).intersected(page);
             auto *tile = previous.take(origin);
             if (!tile || !dirty.isEmpty()) {
-                const QRectF area(x / density.width(), y / density.height(),
+                const QRectF area(rect.x() / density.width(), rect.y() / density.height(),
                                   rect.width() / density.width(), rect.height() / density.height());
                 const auto source = inverse.mapRect(area);
                 // An empty layer still allocates a multisampled render target.
@@ -280,7 +281,9 @@ void Canvas::refreshLayer()
         // Round up for small resizes and only filter if it cuts the upload by at least half.
         const int preview = (needed + 255) / 256 * 256;
         paperLayer->paperWidth = preview > 0 && preview * 3 <= original * 2 ? preview : original;
-        paperLayer->setSize(size());
+        const auto area = boundingRect();
+        paperLayer->setPosition(area.topLeft());
+        paperLayer->setSize(area.size());
         paperLayer->update();
     } else if (paperLayer->paperWidth < original && needed > paperLayer->paperWidth) {
         // Promote once per page. Mipmaps cover subsequent zoom-outs.
@@ -288,7 +291,7 @@ void Canvas::refreshLayer()
         paperLayer->update();
     }
     const bool dense = baseLayer->lastInkId && !pixels.isEmpty();
-    const bool large = pixels.width() > 4096 || pixels.height() > 4096 ||
+    const bool large = isCanvas() || pixels.width() > 4096 || pixels.height() > 4096 ||
                        pixels.width() * pixels.height() > 8'000'000;
     int side = dense && large ? 1024 : 0;
     if (dense && window() && !baseLayer->groupStart && selection.isEmpty()) {
@@ -344,8 +347,14 @@ void Canvas::refreshPaper()
         update();
     }
     const auto size = current.documentSize();
-    setImplicitSize(size.width() * pageScale, size.height() * pageScale);
+    // Qt Quick's local origin stays at (0,0). The viewport can move into negative coordinates.
+    if (isCanvas())
+        setImplicitSize(canvasRadius, canvasRadius);
+    else
+        setImplicitSize(size.width() * pageScale, size.height() * pageScale);
     refreshLayer();
+    // Include the negative half in Qt Quick's mouse hit test. The canvas above handles the press.
+    paperLayer->setAcceptedMouseButtons(isCanvas() ? acceptedMouseButtons() : Qt::NoButton);
     baseLayer->update();
 }
 
@@ -393,7 +402,7 @@ void Canvas::cacheInk()
 
 QSGNode *Canvas::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
 {
-    if (std::exchange(tipPending, false)) {
+    if (std::exchange(pendingTip, NoTip) != NoTip) {
         tipFrame = Submitting;
         auto *surface = window();
         connect(surface, &QQuickWindow::afterFrameEnd, this, [this, surface] {
@@ -453,10 +462,11 @@ QSGNode *Canvas::syncPage(QSGNode *old, bool behind, InkTile *tile)
         const bool live = !behind && id == nextId && writing() && !erasing && !(stencil && stencil->dragging())
                           && (selected == Pen || selected == Calligraphy || selected == Highlighter);
         auto *node = root->stroke(stroke.layer(), id, live && selected != Highlighter);
+        const auto *contact = live && settleTimer.isActive() ? &previous : nullptr;
         if (adapt)
-            node->sync(Adaptive::ink(stroke), window(), sourceRect(id), live);
+            node->sync(Adaptive::ink(stroke), window(), sourceRect(id), live, contact);
         else
-            node->sync(stroke, window(), sourceRect(id), live);
+            node->sync(stroke, window(), sourceRect(id), live, contact);
     };
     if (!old) {
         for (const auto &[id, stroke] : std::as_const(current.strokes).asKeyValueRange())

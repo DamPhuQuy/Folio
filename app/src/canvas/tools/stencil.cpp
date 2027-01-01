@@ -126,8 +126,9 @@ void Stencil::drag(QPointF point)
 {
     if (action == Move) {
         pivot = point + offset;
-        pivot.setX(std::clamp(pivot.x(), 0., parentItem()->width()));
-        pivot.setY(std::clamp(pivot.y(), 0., parentItem()->height()));
+        const auto area = parentItem()->boundingRect();
+        pivot.setX(std::clamp(pivot.x(), area.left(), area.right()));
+        pivot.setY(std::clamp(pivot.y(), area.top(), area.bottom()));
         setPosition(pivot - boundingRect().center());
     } else if (point != pivot) {
         const auto angle = QLineF({}, knob).angle() - QLineF(pivot, point).angle();

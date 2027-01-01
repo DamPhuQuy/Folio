@@ -2,8 +2,20 @@
 
 ## Standalone document
 
-The development build uses one SQLite database per `.folio` file.
-The first schema has application ID `0x464f4c49` and user version `1`.
+Folio uses one SQLite database per `.folio` file.
+Paper notes retain application ID `0x464f4c49` and user version `1`.
+A canvas uses application ID `0x464f4c43` and user version `2` with the same
+tables. The distinct ID prevents older recovery readers from treating
+the background swatch as a page and clipping the drawing. Use Folio
+0.5.0 or later to open these files.
+
+A canvas has exactly one page row with `size` set to `canvas` in its paper
+JSON. It stores a 1×1 blank background with reduction 1 and no margins.
+Ink and objects use signed coordinates. The interactive area extends
+1,000,000 document pixels from the origin in each direction, matching
+the text and picture coordinate limit. The view and export crop do not
+change those coordinates.
+
 Open normally with Folio before copying after an unexpected exit. SQLite
 can need its rollback journal. On clean close, the document is portable
 as a single file. **Save As** takes a consistent snapshot of an open
@@ -33,7 +45,7 @@ the identity and revision before saving. Object upserts skip equal rows.
 The app stores view state, drafts, recovery copies and local checkpoints
 outside ordinary documents.
 
-### Text wrapping in schema 1
+### Text wrapping
 
 The `txt` field holds the displayed text, including line feeds for both
 manual and automatic breaks. This keeps the same lines visible in v0.3.1.

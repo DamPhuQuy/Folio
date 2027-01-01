@@ -35,7 +35,8 @@ qsizetype cost(const Page &page)
 
 QImage render(const Page &page, int edge, bool adaptive)
 {
-    const auto size = page.documentSize().scaled(edge, edge, Qt::KeepAspectRatio);
+    const auto bounds = page.outputBounds();
+    const auto size = bounds.size().scaled(edge, edge, Qt::KeepAspectRatio).toSize().expandedTo({1, 1});
     adaptive = adaptive && Adaptive::allowed(page);
     auto image = adaptive ? Adaptive::paper(page, page.background.scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation))
                           : QImage(size, QImage::Format_RGB32);
@@ -44,8 +45,8 @@ QImage render(const Page &page, int edge, bool adaptive)
     if (!adaptive)
         painter.drawImage(image.rect(), page.background);
     painter.setRenderHint(QPainter::Antialiasing);
-    painter.scale(size.width() / (page.documentSize().width() * pageScale),
-                  size.height() / (page.documentSize().height() * pageScale));
+    painter.scale(size.width() / bounds.width(), size.height() / bounds.height());
+    painter.translate(-bounds.topLeft());
     if (adaptive)
         Adaptive::paint(painter, page.strokes);
     else

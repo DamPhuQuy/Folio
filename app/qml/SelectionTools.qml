@@ -12,6 +12,8 @@ Item {
     readonly property bool canCopy: ink.hasSelection && !ink.writing && !ink.busy && !pageView.placing
     readonly property bool canTurn: canCopy && !ink.readOnly && ink.canRotate
     readonly property int target: Math.round((appearance.dense ? 32 : 36) * Math.max(1, appearance.scale))
+    readonly property real topEdge: pageView.controlsTop + 4
+    readonly property real bottomEdge: height - pageView.controlsBottom - 4
     readonly property rect box: Qt.rect(ink.x - pageView.contentX + ink.selectionRect.x * ink.scale,
                                        ink.y - pageView.contentY + ink.selectionRect.y * ink.scale,
                                        ink.selectionRect.width * ink.scale, ink.selectionRect.height * ink.scale)
@@ -81,9 +83,9 @@ Item {
         width: commands.implicitWidth + 8
         height: commands.implicitHeight + 8
         x: Math.max(4, Math.min(tools.width - width - 4, tools.box.x + (tools.box.width - width) / 2))
-        readonly property bool above: tools.box.y >= height + 12
-        y: above ? Math.max(4, Math.min(tools.height - tools.target - height - 12, tools.box.y - height - 8))
-                 : Math.min(tools.height - height - 4, Math.max(tools.target + 12, tools.box.bottom + 8))
+        readonly property bool above: tools.box.y >= tools.topEdge + height + 8
+        y: above ? Math.max(tools.topEdge, Math.min(tools.bottomEdge - tools.target - height - 8, tools.box.y - height - 8))
+                 : Math.min(tools.bottomEdge - height, Math.max(tools.topEdge + tools.target + 8, tools.box.bottom + 8))
         radius: 8
         color: tools.appearance.panel
         border.color: tools.appearance.border
@@ -178,12 +180,12 @@ Item {
         readonly property real cx: tools.box.x + tools.box.width / 2
         readonly property real cy: tools.box.y + tools.box.height / 2
         readonly property real edgeY: bar.above ? tools.box.bottom + 8 : tools.box.y - height - 8
-        readonly property bool side: edgeY < 4 || edgeY + height > tools.height - 4
+        readonly property bool side: edgeY < tools.topEdge || edgeY + height > tools.bottomEdge
         readonly property real edgeX: cx < tools.width / 2 ? tools.box.right + 8 : tools.box.left - width - 8
         x: Math.max(4, Math.min(tools.width - width - 4,
                     tools.ink.rotating ? turn.pointer.x - radius : side ? edgeX : cx - radius))
         readonly property real restingY: side ? cy - radius : edgeY
-        y: Math.max(4, Math.min(tools.height - height - 4, tools.ink.rotating ? turn.pointer.y - radius
+        y: Math.max(tools.topEdge, Math.min(tools.bottomEdge - height, tools.ink.rotating ? turn.pointer.y - radius
                     : bar.above ? Math.max(bar.y + bar.height + 4, restingY) : Math.min(bar.y - height - 4, restingY)))
         Glyph {
             anchors.centerIn: parent
@@ -253,7 +255,8 @@ Item {
             if (!overlaps(bar, middle) && !overlaps(handle, middle)
                 && !(bar.visible && tools.box.right > x && tools.box.y < middle + height && tools.box.bottom > middle))
                 return middle
-            return overlaps(bar, 8) || overlaps(handle, 8) ? tools.height - height - 8 : 8
+            const top = tools.topEdge + 4
+            return overlaps(bar, top) || overlaps(handle, top) ? tools.bottomEdge - height - 4 : top
         }
         onClicked: tools.pageView.placing = !tools.pageView.placing
         Keys.onReturnPressed: click()
