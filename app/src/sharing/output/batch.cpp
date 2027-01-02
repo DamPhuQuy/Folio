@@ -155,6 +155,8 @@ static bool sanitize(Page &page)
         } else if (stroke.isText()) {
             for (const auto key : {"txt", "size", "bold", "italic", "underline"})
                 entry[key] = stroke.object.value(key);
+            if (stroke.object["centered"].toBool())
+                entry["centered"] = true;
             if (validTextFrame(stroke.object))
                 entry["frame"] = stroke.object["frame"];
             entry["color"] = stroke.color.name(QColor::HexArgb);

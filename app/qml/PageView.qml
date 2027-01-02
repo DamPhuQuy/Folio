@@ -14,6 +14,7 @@ Flickable {
     property bool blocked
     property bool typing: false
     property bool placing: false
+    property rect findHit
     property bool continuous: true
     property bool scrolling: false
     readonly property bool stacked: continuous && ink.standalone && ink.pageCount > 1
@@ -36,7 +37,6 @@ Flickable {
     Shortcut { sequences: ["Ctrl+=", "Ctrl++"]; enabled: ink.enabled || view.typing; onActivated: view.zoomBy(1.25) }
     Shortcut { sequence: "Ctrl+-"; enabled: ink.enabled || view.typing; onActivated: view.zoomBy(0.8) }
     Shortcut { sequence: "Ctrl+0"; enabled: ink.enabled || view.typing; onActivated: view.zoomBy(0) }
-    Shortcut { sequence: "Shift+1"; enabled: view.canvasMode && ink.enabled; onActivated: view.fitContent() }
 
     function visibleCenter(): point {
         if (canvasMode) return ink.mapFromItem(view, width / 2, height / 2)
@@ -77,16 +77,17 @@ Flickable {
         contentX = Math.max(-leftMargin, Math.min(contentWidth + rightMargin - width, x))
         contentY = Math.max(-topMargin, Math.min(contentHeight + bottomMargin - height, y))
     }
-    function fitContent() {
+    function fitContent(selection = false) {
         ink.finishStroke()
         cancelFlick()
-        const box = ink.contentBounds()
+        const box = selection ? ink.selectionRect : ink.contentBounds()
         if (box.width <= 0 || box.height <= 0) {
             zoom = 0
             moveView(0, 0)
             return
         }
-        zoom = Math.max(minimumZoom, Math.min(1, (width - 48) / box.width, (usableHeight - 48) / box.height))
+        zoom = Math.max(minimumZoom, Math.min(selection ? 4 : 1, (width - 48) / box.width,
+                                             (usableHeight - 48) / box.height))
         moveView((box.x + box.width / 2) * zoom - width / 2,
                  (box.y + box.height / 2) * zoom - controlsTop - usableHeight / 2)
     }
@@ -253,7 +254,19 @@ Flickable {
         }
         Accessible.role: Accessible.Canvas
         Accessible.name: canvasMode ? "Infinite canvas" : "Writing sheet"
-        Accessible.description: canvasMode ? "Pan with Space and drag or the middle mouse button. Fit writing with Shift+1." : ""
+        Accessible.description: canvasMode ? "Pan with Space and drag or the middle mouse button. Fit writing with Shift+1 or the selection with Shift+2." : ""
+        Rectangle {
+            objectName: "findHighlight"
+            visible: view.findHit.width > 0
+            x: view.findHit.x - border.width
+            y: view.findHit.y - border.width
+            width: view.findHit.width + 2 * border.width
+            height: view.findHit.height + 2 * border.width
+            color: Qt.alpha(view.palette.highlight, 0.18)
+            border.color: view.palette.highlight
+            border.width: Math.max(1, 2 / ink.scale)
+            radius: 3 / ink.scale
+        }
         Shape {
             anchors.fill: parent
             visible: ink.lassoPoints.length > 1

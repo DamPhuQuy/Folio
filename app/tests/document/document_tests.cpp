@@ -159,6 +159,70 @@ private slots:
         QCOMPARE(page.metadata, metadata);
     }
 
+    void linksAndLocksSurviveNativeSaves()
+    {
+        QTemporaryDir dir;
+        auto page = fixture();
+        page.metadata += Png::chunk("sINK", "legacy");
+        page.strokes[8].links.group = 3;
+        page.strokes[8].links.locked = true;
+        auto &rect = page.strokes[24];
+        rect.object = {{"kind", "rectangle"}};
+        for (const QPointF p : {QPointF(12, 20), QPointF(112, 20), QPointF(112, 75), QPointF(12, 75), QPointF(12, 20)})
+            rect.appendExact(p, 1);
+        rect.links = {.group = 3, .node = 1, .locked = true};
+        auto &arrow = page.strokes[18];
+        arrow.object["kind"] = "arrow";
+        arrow.links.start = 1;
+        auto &label = page.strokes[32];
+        QVERIFY(makeObject(label, {{"txt", "Chữ"}, {"x", 100}, {"y", 100}, {"size", 48}, {"color", "black"}}));
+        label.links = rect.links;
+        auto &dot = page.strokes[40];
+        dot.appendExact({110, 90}, 1);
+        dot.links.locked = true;
+        File file;
+        QString error;
+        const auto path = dir.filePath("diagram.folio");
+        QVERIFY2(create(file, path, page, error), qPrintable(error));
+        File reopened;
+        Page out;
+        QVERIFY(open(reopened, path, error));
+        QVERIFY2(load(reopened, 0, out, error), qPrintable(error));
+        QCOMPARE(out.metadata, page.metadata);
+        QCOMPARE(rendered(out), rendered(page));
+        for (const auto &[id, s] : std::as_const(page.strokes).asKeyValueRange())
+            QVERIFY(out.strokes[id].links == s.links);
+        QVERIFY(out.strokes[40].object.isEmpty());
+        for (auto &stroke : out.strokes)
+            stroke.links = {};
+        QVERIFY(save(reopened, 0, out, error));
+        QVERIFY(load(reopened, 0, out, error));
+        QCOMPARE(out.metadata, page.metadata);
+        for (const auto &stroke : std::as_const(out.strokes))
+            QVERIFY(stroke.links == Stroke::Links{});
+    }
+
+    void rejectCorruptEditingData()
+    {
+        QTemporaryDir dir;
+        const auto path = dir.filePath("links.folio");
+        File file;
+        QString error;
+        auto page = fixture();
+        page.strokes[8].links.locked = true;
+        QVERIFY(create(file, path, page, error));
+        for (const auto &chunk : {Png::chunk("foEd", "[[]]"), Png::chunk("foEd", "[[8,0,0,0,0,1]]"),
+                                  Png::chunk("foEd", "[[8,-1,0,0,0,true]]"),
+                                  Png::chunk("foEd", "[[8,0,0,0,0,true],[8,1,0,0,0,false]]"),
+                                  Png::chunk("foEd", "[]").repeated(2)}) {
+            QVERIFY(execute(path, "UPDATE assets SET data=x'" + chunk.toHex() + "' WHERE id=-1"));
+            QVERIFY(open(file, path, error));
+            Page loaded;
+            QVERIFY(!load(file, 0, loaded, error));
+            QVERIFY2(error.contains("editing data") || error.contains("object links"), qPrintable(error));
+        }
+    }
+
     void editingBooks()
     {
         QTemporaryDir dir;

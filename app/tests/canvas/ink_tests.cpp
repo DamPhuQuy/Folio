@@ -131,6 +131,43 @@ private slots:
         QCOMPARE(pixel(60), QColor(Qt::white));
     }
 
+    void connectorTracksTheShapeBeforePenUp()
+    {
+        Surface s;
+        QVERIFY(showForCapture(s.window));
+        if (s.window.rendererInterface()->graphicsApi() == QSGRendererInterface::Software)
+            QSKIP("GPU ink comparison needs a graphics backend");
+        Page page;
+        page.background = QImage(1200, 1200, QImage::Format_RGB32);
+        page.background.fill(Qt::white);
+        Stroke ink;
+        ink.appendExact({10, 25}, 2.);
+        for (int i = 1; i <= 128; ++i)
+            page.strokes.insert(i, ink);
+        s.canvas.loadPage(page);
+        s.canvas.setTool(Canvas::Rectangle);
+        s.stroke({40, 70}, {120, 130});
+        s.stroke({280, 70}, {360, 130});
+        s.canvas.setTool(Canvas::Arrow);
+        s.canvas.setWidthMm(2.);
+        s.stroke({120, 100}, {280, 100});
+        const auto marked = [&](int y) {
+            const auto image = s.window.grabWindow();
+            return image.pixelColor((QPointF(200, y) * image.devicePixelRatio()).toPoint()).lightness() < 150;
+        };
+        QVERIFY(marked(100) && !marked(180));
+        s.canvas.setTool(Canvas::Select);
+        s.stroke({80, 100}, {80, 100});
+        s.tablet(QEvent::TabletPress, {80, 100}, 0.5);
+        s.tablet(QEvent::TabletMove, {80, 260}, 0.5);
+        QVERIFY(marked(180));
+        QVERIFY(!marked(100));
+        s.canvas.cancelTransform();
+        QVERIFY(marked(100) && !marked(180));
+        s.stroke({80, 100}, {80, 260});
+        QVERIFY(marked(180) && !marked(100));
+    }
+
     void switchingIndexedPaperPreservesColorAndDropsInk()
     {
         Surface s;

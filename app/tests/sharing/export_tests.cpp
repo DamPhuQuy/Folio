@@ -258,6 +258,10 @@ private slots:
         QVERIFY(makeObject(page.strokes[2], words));
         page.strokes[3].append({20, 20}, 2);
         page.strokes[3].append({100, 20}, 2);
+        for (auto &stroke : page.strokes) {
+            stroke.links.group = 42;
+            stroke.links.locked = true;
+        }
         Document::File source;
         source.metadata["name"] = "old content";
         QString error;
@@ -280,6 +284,10 @@ private slots:
         QVERIFY(Document::load(clean, 1, out, error));
         QCOMPARE(Output::flatten(out), Output::flatten(page));
         QVERIFY(out.metadata.isEmpty());
+        for (const auto &stroke : std::as_const(out.strokes)) {
+            QCOMPARE(stroke.links.group, 42);
+            QVERIFY(stroke.links.locked);
+        }
         QCOMPARE(out.strokes[2].object["txt"], words["txt"]);
         QCOMPARE(out.strokes[2].object["frame"], words["frame"]);
         QCOMPARE(textForEditing(out.strokes[2].object)["txt"].toString(), "Việt Nam\nHai dòng");

@@ -1,5 +1,7 @@
 #include "surface.h"
 #include "canvas/tools/laser_trail.h"
+#include "page/editing/selection.h"
+#include "page/format/vectors.h"
 #include <QtTest>
 
 class EditingTests : public QObject {
@@ -9,6 +11,178 @@ private slots:
     void initTestCase()
     {
         Canvas::configureSurface();
+    }
+
+    void labelAndArrowsFollowTheMiddleShape()
+    {
+        Surface s;
+        auto &canvas = s.canvas;
+        Page page;
+        page.background = QImage(1200, 1200, QImage::Format_RGB32);
+        canvas.loadPage(page);
+        canvas.setTool(Canvas::Rectangle);
+        s.stroke({10, 60}, {90, 120});
+        s.stroke({140, 60}, {260, 120});
+        canvas.setTool(Canvas::Ellipse);
+        s.stroke({310, 60}, {390, 120});
+        canvas.setTool(Canvas::Arrow);
+        s.stroke({93, 90}, {138, 90});
+        s.stroke({263, 90}, {307, 90});
+        const auto &items = canvas.sheet().strokes;
+        QCOMPARE(items.size(), 5);
+        const auto middle = items[16].links.node;
+        QVERIFY(middle && items[32].links.start && items[40].links.end);
+        QCOMPARE(items[32].links.end, middle);
+        QCOMPARE(items[40].links.start, middle);
+        QCOMPARE(items[40].samples[1].point, QPointF(310, 90));
+
+        canvas.setTool(Canvas::Text);
+        QSignalSpy request(&canvas, &Canvas::textRequested);
+        s.stroke({158, 75}, {158, 75});
+        QCOMPARE(request.size(), 1);
+        const auto args = request.takeFirst();
+        auto style = args[2].toJsonObject();
+        QCOMPARE(style["containerId"].toInt(), 16);
+        style["txt"] = "Thử nghiệm";
+        style["size"] = 40;
+        QVERIFY(canvas.putText(0, args[1].toPointF(), style).isEmpty());
+        QCOMPARE(items[48].bounds.center(), items[16].bounds.center());
+        QCOMPARE(items[48].links.node, middle);
+        s.stroke({150, 65}, {150, 65});
+        QCOMPARE(request.takeFirst()[0].toInt(), 48);
+        canvas.setTool(Canvas::Select);
+        s.stroke({200, 90}, {200, 90});
+        QVERIFY(canvas.hasSelection() && !canvas.canGroup());
+        s.tablet(QEvent::TabletPress, {200, 90}, 0.5);
+        s.tablet(QEvent::TabletMove, {200, 330}, 0.5);
+        canvas.cancelTransform();
+        QCOMPARE(items[16].bounds.center(), QPointF(200, 90));
+        s.stroke({200, 90}, {200, 330});
+        QCOMPARE(items[16].bounds.center(), QPointF(200, 330));
+        QCOMPARE(items[48].bounds.center(), items[16].bounds.center());
+        QCOMPARE(items[32].samples[1].point.y(), 300);
+        QCOMPARE(items[40].samples[0].point.y(), 300);
+        QVERIFY(items[40].samples[1].point.y() > 90);
+        QVERIFY(canvas.selectionRect().width() < 140);
+        canvas.undo();
+        QCOMPARE(items[32].samples[1].point, QPointF(140, 90));
+        QCOMPARE(items[48].bounds.center(), QPointF(200, 90));
+        canvas.redo();
+        QCOMPARE(items[40].samples[0].point.y(), 300);
+        s.stroke({200, 330}, {200, 330});
+        QVERIFY(canvas.resizeSelection(0.8).isEmpty());
+        QCOMPARE(items[48].bounds.center(), items[16].bounds.center());
+        QCOMPARE(items[32].samples[1].point.y(), items[16].bounds.top());
+        QVERIFY(canvas.deleteSelection());
+        QCOMPARE(items.size(), 4);
+        QCOMPARE(items[32].links.end, 0);
+        QCOMPARE(items[40].links.start, 0);
+        canvas.undo();
+        QCOMPARE(items[40].links.start, middle);
+
+        Page copy;
+        QVERIFY(readVectors(vectorBytes(canvas.sheet()), true, copy, false));
+        QCOMPARE(copy.strokes.size(), 6);
+        QCOMPARE(copy.strokes[4].links.end, copy.strokes[2].links.node);
+        QCOMPARE(copy.strokes[6].links.node, middle);
+        QMap<int, Stroke> result;
+        qreal factor;
+        QVERIFY(placeSelection(canvas.sheet(), items, 48, {190, 184}, factor, result).isEmpty());
+        QVERIFY(result[64].links.node != middle);
+        QCOMPARE(result[80].links.end, result[64].links.node);
+        QCOMPARE(result[96].links.node, result[64].links.node);
+        QVERIFY(placeSelection(canvas.sheet(), {{32, items[32]}}, 48, {190, 184}, factor, result).isEmpty());
+        QCOMPARE(result.first().links.start, 0);
+        QCOMPARE(result.first().links.end, 0);
+    }
+
+    void cuttingInkRenumbersShapesWithoutBreakingConnections()
+    {
+        Surface s;
+        auto &canvas = s.canvas;
+        s.stroke({30, 35}, {230, 35});
+        canvas.setTool(Canvas::Rectangle);
+        s.stroke({50, 90}, {150, 150});
+        canvas.setTool(Canvas::Arrow);
+        s.stroke({150, 120}, {275, 120});
+        Page packed;
+        QVERIFY(readVectors(vectorBytes(canvas.sheet()), true, packed, false));
+        packed.strokes[1].links.group = 5;
+        const auto node = packed.strokes[2].links.node;
+        QVERIFY(node && packed.strokes[3].links.start == node);
+        canvas.loadPage(packed);
+        canvas.setTool(Canvas::Eraser);
+        canvas.setSegmentEraser(true);
+        s.stroke({120, 10}, {120, 60});
+        const auto &items = canvas.sheet().strokes;
+        QCOMPARE(items.size(), 4);
+        QCOMPARE(items[1].links.group, 5);
+        QCOMPARE(items[2].links.group, 5);
+        QCOMPARE(items[3].links.node, node);
+        QCOMPARE(items[4].links.start, node);
+        canvas.setTool(Canvas::Select);
+        s.stroke({100, 120}, {100, 120});
+        QVERIFY(canvas.hasSelection());
+        s.stroke({100, 120}, {100, 225});
+        QCOMPARE(items[3].bounds.center(), QPointF(100, 225));
+        QCOMPARE(items[4].samples.first().point.y(), 195.);
+        canvas.setTool(Canvas::Eraser);
+        canvas.setSegmentEraser(false);
+        s.stroke({80, 255}, {80, 255});
+        QVERIFY(!items.contains(3));
+        QCOMPARE(items[4].links.start, 0);
+        canvas.undo();
+        QCOMPARE(items[4].links.start, node);
+        canvas.undo();
+        canvas.undo();
+        QCOMPARE(items.size(), 3);
+        QCOMPARE(items[2].links.node, node);
+        QCOMPARE(items[3].links.start, node);
+    }
+
+    void groupAndLockProtectInkAndShapes()
+    {
+        Surface s;
+        auto &canvas = s.canvas;
+        s.stroke({40, 40}, {140, 40});
+        canvas.setTool(Canvas::Rectangle);
+        s.stroke({40, 90}, {150, 140});
+        const auto &items = canvas.sheet().strokes;
+        canvas.setTool(Canvas::Select);
+        s.stroke({10, 10}, {190, 160});
+        QVERIFY(canvas.canGroup());
+        QVERIFY(canvas.groupSelection(true).isEmpty());
+        QVERIFY(!canvas.canGroup() && canvas.canUngroup());
+        canvas.clearSelection();
+        s.stroke({80, 40}, {80, 40});
+        QVERIFY(canvas.selectionRect().contains(items[16].bounds));
+        s.stroke({80, 40}, {90, 50});
+        QCOMPARE(items[16].bounds.topLeft(), QPointF(50, 100));
+        QVERIFY(canvas.lockSelection(true).isEmpty());
+        QVERIFY(canvas.selectionLocked());
+        QVERIFY(!canvas.beginRotation());
+        QVERIFY(!canvas.resizeSelection(1.25).isEmpty());
+        QVERIFY(!canvas.deleteSelection());
+        QVERIFY(!canvas.groupSelection(false).isEmpty());
+        s.stroke({90, 50}, {190, 255});
+        canvas.setTool(Canvas::Eraser);
+        s.stroke({80, 10}, {80, 210});
+        canvas.setSegmentEraser(true);
+        s.stroke({80, 10}, {80, 210});
+        QCOMPARE(items.size(), 2);
+        QCOMPARE(items[16].bounds.topLeft(), QPointF(50, 100));
+        canvas.setTool(Canvas::Select);
+        s.stroke({50, 120}, {50, 120});
+        QVERIFY(canvas.selectionLocked() && canvas.canUngroup());
+        QVERIFY(canvas.lockSelection(false).isEmpty());
+        QVERIFY(canvas.groupSelection(false).isEmpty());
+        canvas.clearSelection();
+        s.stroke({90, 50}, {90, 50});
+        QVERIFY(!canvas.selectionRect().contains(items[16].bounds));
+        canvas.undo();
+        QVERIFY(items[8].links.group);
+        canvas.undo();
+        QVERIFY(items[8].links.locked && items[16].links.locked);
     }
 
     void editRemainsValidWhenAnEarlierListenerResetsThePage()

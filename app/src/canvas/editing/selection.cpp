@@ -24,8 +24,56 @@ bool Canvas::canRotate() const
 {
     return hasSelection() && std::ranges::all_of(selection, [this](int id) {
         const auto it = current.strokes.constFind(id);
-        return it != current.strokes.cend() && it->layer() == 1;
+        return it != current.strokes.cend() && !it->links.locked && it->layer() == 1;
     });
+}
+
+bool Canvas::selectionLocked() const
+{
+    return std::ranges::any_of(selection, [this](int id) { return current.strokes.constFind(id)->links.locked; });
+}
+
+bool Canvas::canGroup() const
+{
+    if (selection.size() < 2)
+        return false;
+    const auto &first = current.strokes.constFind(*selection.cbegin())->links;
+    return std::ranges::any_of(selection, [&](int id) {
+        const auto &links = current.strokes.constFind(id)->links;
+        return (!first.group || first.group != links.group) && (!first.node || first.node != links.node);
+    });
+}
+
+bool Canvas::canUngroup() const
+{
+    return std::ranges::any_of(selection, [this](int id) { return current.strokes.constFind(id)->links.group != 0; });
+}
+
+QString Canvas::groupSelection(bool group)
+{
+    if (!editable())
+        return "This document is read-only.";
+    if (writing() || selectionLocked() || !(group ? canGroup() : canUngroup()))
+        return "Select unlocked objects first.";
+    auto objects = selectedStrokes();
+    const int key = group ? LinkIds(current).take() : 0;
+    for (auto &s : objects)
+        s.links.group = key;
+    return replaceSelection(std::move(objects));
+}
+
+QString Canvas::lockSelection(bool locked)
+{
+    if (!editable())
+        return "This document is read-only.";
+    if (writing() || !hasSelection())
+        return "Finish selecting objects first.";
+    if (locked == selectionLocked())
+        return {};
+    auto objects = selectedStrokes();
+    for (auto &s : objects)
+        s.links.locked = locked;
+    return replaceSelection(std::move(objects));
 }
 
 bool Canvas::beginRotation()
@@ -52,6 +100,7 @@ void Canvas::previewRotation(qreal degrees, bool snap)
     const auto turn = turnAround(box.center(), angle);
     fits = !angle || boundingRect().contains(turn.mapRect(box)) ||
            turnSelection(current, selection, turn, boundingRect(), drag).isEmpty();
+    previewConnections();
     baseLayer->preview();
     update();
     emit selectionChanged();
@@ -65,6 +114,8 @@ QString Canvas::rotateSelection(qreal degrees)
     QMap<int, Stroke> turned;
     if (!editable())
         issue = "This document is read-only.";
+    else if (selectionLocked())
+        issue = "Unlock the selection first.";
     else if (!std::isfinite(degrees))
         issue = "Choose a valid angle.";
     else if (const auto delta = std::remainder(degrees, 360.); !qFuzzyIsNull(delta)) {
@@ -75,10 +126,12 @@ QString Canvas::rotateSelection(qreal degrees)
         cancelTransform();
         return issue;
     }
+    clearPreview();
     moving = false;
     drag = {};
     angle = 0;
     fits = true;
+    updateConnections(turned);
     issue = replaceSelection(std::move(turned));
     if (rotating())
         setInput(None);
@@ -89,6 +142,7 @@ void Canvas::cancelTransform()
 {
     if (!moving)
         return;
+    clearPreview();
     moving = false;
     drag = {};
     angle = 0;
@@ -106,10 +160,13 @@ QString Canvas::resizeSelection(qreal factor)
         return "This document is read-only.";
     if (!hasSelection() || writing())
         return {};
+    if (selectionLocked())
+        return "Unlock the selection first.";
     QMap<int, Stroke> scaled;
     const auto error = scaleSelection(current, selection, factor, scaled);
     if (!error.isEmpty() || scaled.isEmpty())
         return error;
+    updateConnections(scaled);
     return replaceSelection(std::move(scaled));
 }
 
@@ -117,7 +174,9 @@ QString Canvas::replaceSelection(QMap<int, Stroke> replacements)
 {
     PageEdit edit;
     edit.after = std::move(replacements);
-    if (std::ranges::any_of(std::as_const(edit.after), [](const Stroke &s) { return s.isText() || s.isImage(); })) {
+    if (std::ranges::any_of(std::as_const(edit.after), [](const Stroke &s) {
+            return s.isText() || s.isImage() || s.links != Stroke::Links{};
+        })) {
         if (const auto error = objectIssue(edit); !error.isEmpty()) {
             for (int id : std::as_const(selection))
                 invalidate(id);
@@ -129,6 +188,8 @@ QString Canvas::replaceSelection(QMap<int, Stroke> replacements)
     box = {};
     for (auto it = edit.after.cbegin(); it != edit.after.cend(); ++it) {
         edit.before.insert(it.key(), current.strokes.value(it.key()));
+        if (!selection.contains(it.key()))
+            continue;
         const auto r = it->maxRadius + 3;
         box |= it->bounds.adjusted(-r, -r, r, r);
     }
@@ -158,6 +219,7 @@ void Canvas::dragSelection(QPointF point)
         const auto area = boundingRect();
         drag.setX(std::clamp(drag.x(), std::min(0., area.left() - box.left()), std::max(0., area.right() - box.right())));
         drag.setY(std::clamp(drag.y(), std::min(0., area.top() - box.top()), std::max(0., area.bottom() - box.bottom())));
+        previewConnections();
         baseLayer->preview();
         update();
     } else if (!lasso.isEmpty()) {
@@ -185,6 +247,8 @@ void Canvas::finishSelection(QPointF point)
             }
             moving = false;
             drag = {};
+            clearPreview();
+            updateConnections(moved);
             replaceSelection(std::move(moved));
         }
         return;
@@ -210,7 +274,6 @@ void Canvas::finishSelection(QPointF point)
                 return lasso.containsPoint(sample.point, Qt::OddEvenFill);
             });
         };
-        QRectF selectedBounds;
         int layer = -1;
         for (auto it = current.strokes.cend(); it != current.strokes.cbegin();) {
             --it;
@@ -219,19 +282,39 @@ void Canvas::finishSelection(QPointF point)
                 continue;
             if (tap) {
                 selection.clear();
-                selectedBounds = {};
                 layer = s.layer();
             }
             selection.insert(it.key());
-            const qreal r = s.maxRadius + 3;
-            selectedBounds |= s.bounds.adjusted(-r, -r, r, r);
             if (tap && layer == 2)
                 break;
         }
+        if (tap && selection.isEmpty())
+            if (const int id = containerAt(point))
+                selection.insert(id);
         lasso.clear();
-        box = selectedBounds;
+        expandSelection();
     }
     emit selectionChanged();
+}
+
+void Canvas::expandSelection()
+{
+    QSet<int> groups, nodes;
+    for (int id : std::as_const(selection)) {
+        const auto &links = current.strokes.constFind(id)->links;
+        if (links.group)
+            groups.insert(links.group);
+        if (links.node)
+            nodes.insert(links.node);
+    }
+    if (!groups.isEmpty() || !nodes.isEmpty()) {
+        for (const auto &[id, s] : std::as_const(current.strokes).asKeyValueRange())
+            if (groups.contains(s.links.group) || nodes.contains(s.links.node))
+                selection.insert(id);
+    }
+    box = {};
+    for (int id : std::as_const(selection))
+        box |= current.strokes.constFind(id)->footprint().adjusted(-3, -3, 3, 3);
 }
 
 QMap<int, Stroke> Canvas::selectedStrokes() const
@@ -288,10 +371,15 @@ QString Canvas::insertSelection(const PageEdit &edit)
 
 bool Canvas::deleteSelection()
 {
-    if (!editable() || !hasSelection() || writing())
+    if (!editable() || !hasSelection() || writing() || selectionLocked())
         return false;
     PageEdit edit;
     edit.before = selectedStrokes();
+    QSet<int> removed;
+    for (const auto &s : std::as_const(edit.before))
+        if (s.links.node && s.isContainer())
+            removed.insert(s.links.node);
+    disconnectNodes(edit, removed);
     if (!record(edit).isEmpty())
         return false;
     applyHistoryEdit(edit, false);

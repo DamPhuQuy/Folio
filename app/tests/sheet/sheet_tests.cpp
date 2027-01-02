@@ -328,6 +328,29 @@ private slots:
         ink.undo();
         QCOMPARE(ink.sheet().strokes.keys(), page.strokes.keys());
         QVERIFY(!ink.canUndo());
+        QTest::mousePress(&window, Qt::LeftButton, {}, {10, 10});
+        QTest::mouseRelease(&window, Qt::LeftButton, {}, {285, 170});
+        QVERIFY(ink.groupSelection(true).isEmpty());
+        QVERIFY(ink.lockSelection(true).isEmpty());
+        ink.clearSelection();
+        QTest::mouseClick(&window, Qt::LeftButton, {}, {35, 35});
+        QVERIFY(ink.selectionLocked());
+        QGuiApplication::clipboard()->setText("keep");
+        QVERIFY(!ink.cutSelection());
+        QCOMPARE(QGuiApplication::clipboard()->text(), "keep");
+        QVERIFY(ink.copySelection());
+        QCOMPARE(ink.copiedSelection().size(), 5);
+        QVERIFY(ink.pasteAt({170, 230}).isEmpty());
+        QVERIFY(ink.selectionLocked() && ink.canUngroup());
+        const auto &all = ink.sheet().strokes;
+        QCOMPARE(all.size(), 10);
+        QVERIFY(all[8].links.group != all[48].links.group);
+        QVERIFY(ink.lockSelection(false).isEmpty());
+        for (const auto &[id, s] : all.asKeyValueRange())
+            QCOMPARE(s.links.locked, id <= 40);
+        for (int i = 0; i < 4; ++i)
+            ink.undo();
+        QVERIFY(!ink.canUndo());
         ink.setLassoMode(true);
         QTest::mousePress(&window, Qt::LeftButton, {}, {10, 10});
         for (auto pos : {QPoint(285, 10), QPoint(285, 170), QPoint(10, 170)})

@@ -35,8 +35,19 @@ struct Stroke {
     QJsonObject object;
     QImage picture;
 
+    // Independent of paint order. Cutting a stroke can renumber the strokes after it.
+    struct Links {
+        int group = 0, node = 0, start = 0, end = 0;
+        bool locked = false;
+        bool operator==(const Links &) const = default;
+    } links;
+
     bool isText() const { return object.contains(QLatin1StringView("txt")); }
     bool isImage() const { return object.contains(QLatin1StringView("data")); }
+    bool isContainer() const
+    {
+        return samples.size() >= 3 && (object["kind"] == "rectangle" || object["kind"] == "ellipse");
+    }
     int layer() const { return isImage() ? 0 : isText() ? 2 : 1; }
     QRectF footprint() const { return bounds.adjusted(-maxRadius, -maxRadius, maxRadius, maxRadius); }
 

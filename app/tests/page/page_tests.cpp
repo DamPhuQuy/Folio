@@ -118,13 +118,16 @@ private slots:
             {"type":"calligraphy","width":12,"color":"#0000ff","pts":[{"x":20,"y":100,"p":0},{"x":200,"y":100,"p":1}]}
         ],"images":[],"texts":[]})";
         const auto metadata = chunk("sINK", "gif") + chunk("sXYZ", "opaque");
-        const auto png = fixture(metadata + chunk("sVec", json));
+        const auto png = fixture(metadata + chunk("foEd", "[[1,1,0,0,0,true]]") + chunk("sVec", json));
         const QJsonObject paper{{"template", "blank"}, {"borderLines", false}};
         QString error;
         Page first;
         QVERIFY2(readPage(png, paper, first, error), qPrintable(error));
         QVERIFY(!first.flattened);
         QCOMPARE(first.strokes.size(), 2);
+        QVERIFY(!first.metadata.contains("foEd"));
+        QVERIFY(!first.strokes[1].links.locked);
+        first.strokes[2].links.locked = true;
         QCOMPARE(first.strokes[1].samples.first().radius, 6 * pageScale);
         QCOMPARE(first.strokes[2].samples.first().radius, 2 * pageScale);
         QCOMPARE(first.strokes[2].samples.last().radius, 6 * pageScale);
@@ -139,6 +142,7 @@ private slots:
         Page imported;
         QVERIFY(readPage(exchange, paper, imported, error));
         QCOMPARE(imported.strokes.size(), 2);
+        QVERIFY(!imported.strokes[1].links.locked && imported.strokes[2].links.locked);
         QCOMPARE(imported.strokes[2].samples.first().radius, first.strokes[2].samples.first().radius);
         const auto flat = QImage::fromData(saved);
         QCOMPARE(flat.pixelColor(90, 80), QColor("#ee0000"));

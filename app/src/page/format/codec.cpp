@@ -50,7 +50,8 @@ bool readPage(const QByteArray &png, const QJsonObject &paper, Page &page, QStri
                 loaded.raster = data.toByteArray();
         } else if (tag == "wcIn") {
             native = data == "1";
-        } else {
+        } else if (tag != "foEd") {
+            // PNG object IDs come from the vector payload. Only native databases own foEd.
             loaded.metadata.append(full.data(), full.size());
             if (tag == "wcOl")
                 loaded.flattened = true;

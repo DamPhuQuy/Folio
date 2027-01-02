@@ -65,6 +65,31 @@ current text and treats its existing breaks as manual. Saving or sharing
 that object drops stale frame data. The frame contains no second copy of
 the text. See [the text reader](../app/src/page/objects/objects.cpp).
 
+### Groups, locks and connectors
+
+On pages with linked or locked objects, metadata asset −1 contains a
+private `foEd` chunk. Its payload is a compact JSON array. Each entry is
+`[objectId, group, node, start, end, locked]`. The first field is the
+stored object ID. The next four fields are page-local nonnegative integers
+with zero for no link. The last field is a boolean.
+
+A rectangle or ellipse and its label share a node ID. The optional boolean
+`centered` in the text description centers each line of a label. An arrow references
+nodes at either end. Group and node IDs survive changes to paint order,
+including the renumbering that can follow a partial erase. Pasting assigns
+new IDs to copied groups and nodes. References to missing shapes are cleared.
+
+The reader extracts the chunk before handing legacy metadata to the editor.
+The writer regenerates it from the current objects, including for an
+editable shared copy. With no links or locks the writer omits the chunk.
+The database schema and the sample records are unchanged. Folio 0.5.0 can
+display the stored geometry but ignores these editing rules. Use a version
+that understands them to edit a diagram. A lock provides no access control.
+
+Legacy version 3 vector JSON carries the same optional array under `links`.
+There the object IDs follow the order used by the reader, starting at 1
+with images, followed by ink and shapes, then text.
+
 ### Legacy page metadata
 
 Older versions could embed a recording as a GIF in an `sINK` chunk.

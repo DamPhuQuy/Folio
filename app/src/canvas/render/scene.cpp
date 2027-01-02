@@ -170,7 +170,7 @@ void Canvas::BaseLayer::preview()
 {
     auto *canvas = static_cast<Canvas *>(parentItem());
     const auto &strokes = canvas->current.strokes;
-    if (!transformed && !tileSide && lastInkId) {
+    if (!transformed && !tileSide && lastInkId && canvas->arrowPreview.isEmpty()) {
         if (canvas->selection.size() == strokes.size()) {
             transformed = this;
         } else if (groupStart) {
@@ -439,6 +439,8 @@ QSGNode *Canvas::syncPage(QSGNode *old, bool behind, InkTile *tile)
     const auto belongs = [&](int id, const Stroke &stroke) {
         if (id == editingText)
             return false;
+        if (moving && arrowPreview.contains(id))
+            return !behind;
         if (!behind)
             return !baseLayer->containsStroke(id, stroke);
         if (!baseLayer->tileSide) {
@@ -459,6 +461,11 @@ QSGNode *Canvas::syncPage(QSGNode *old, bool behind, InkTile *tile)
         rebuild.clear();
     }
     const auto sync = [&](int id, const Stroke &stroke) {
+        if (moving && arrowPreview.contains(id)) {
+            const auto &arrow = *arrowPreview.constFind(id);
+            root->stroke(1, id, false)->sync(adapt ? Adaptive::ink(arrow) : arrow, window(), boundingRect(), false, nullptr);
+            return;
+        }
         const bool live = !behind && id == nextId && writing() && !erasing && !(stencil && stencil->dragging())
                           && (selected == Pen || selected == Calligraphy || selected == Highlighter);
         auto *node = root->stroke(stroke.layer(), id, live && selected != Highlighter);
@@ -488,6 +495,8 @@ QSGNode *Canvas::syncPage(QSGNode *old, bool behind, InkTile *tile)
     if (moving && !(behind && baseLayer->transformed) && !root->nodes.isEmpty()) {
         const QMatrix4x4 matrix(preview);
         for (int id : std::as_const(selection)) {
+            if (arrowPreview.contains(id))
+                continue;
             const auto stroke = current.strokes.constFind(id);
             if (stroke == current.strokes.cend())
                 continue;

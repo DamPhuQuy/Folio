@@ -239,7 +239,8 @@ bool WritingSheet::transferPages(const QList<int> &pages, const QString &path)
             return fail("Check both documents. Source pages were kept. " + reason);
         for (auto it = actual.strokes.cbegin(); it != actual.strokes.cend(); ++it) {
             const auto &stroke = expected.strokes.constFind(it.key()).value();
-            if (it->object != stroke.object || it->color != stroke.color || it->pencil != stroke.pencil ||
+            if (it->object != stroke.object || it->links != stroke.links ||
+                it->color != stroke.color || it->pencil != stroke.pencil ||
                 !std::ranges::equal(it->samples, stroke.samples, [](const Sample &a, const Sample &b) {
                     return a.point == b.point && a.radius == b.radius && a.pressure == b.pressure;
                 }))

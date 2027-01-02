@@ -1,4 +1,6 @@
 #include "canvas/canvas.h"
+#include "ink/path.h"
+#include "page/editing/selection.h"
 #include "page/format/png.h"
 #include "page/limits.h"
 #include "page/objects/objects.h"
@@ -17,25 +19,100 @@
 #include <memory>
 #include <utility>
 
-QString Canvas::putObject(int id, Stroke stroke)
+QString Canvas::putObject(int id, Stroke stroke, int container)
 {
     PageEdit edit;
-    if (id)
+    if (id) {
         edit.before.insert(id, current.strokes.value(id));
-    else
+        stroke.links = edit.before.value(id).links;
+    } else {
         id = nextId + idStride;
+    }
+    if (container) {
+        auto shape = current.strokes.value(container);
+        if (!shape.isContainer() || shape.links.locked)
+            return "Choose an unlocked rectangle or ellipse.";
+        if (!shape.links.node) {
+            edit.before.insert(container, shape);
+            shape.links.node = LinkIds(current).take();
+            edit.after.insert(container, shape);
+        }
+        stroke.links = shape.links;
+        stroke.bounds.moveCenter(shape.bounds.center());
+        if (!shape.bounds.contains(stroke.bounds))
+            return "Text does not fit inside the shape. Shorten it or reduce the size.";
+    }
     edit.after.insert(id, std::move(stroke));
     if (const auto error = objectIssue(edit); !error.isEmpty())
         return error;
     apply(edit, false);
     if (const auto error = commit(std::move(edit)); !error.isEmpty())
         return error;
-    if (selected == Select) {
+    if (selected == Select && current.strokes.contains(id)) {
         selection = {id};
-        box = current.strokes.value(id).bounds.adjusted(-3, -3, 3, 3);
+        expandSelection();
         emit selectionChanged();
     }
     return {};
+}
+
+int Canvas::containerAt(QPointF point) const
+{
+    for (auto it = current.strokes.cend(); it != current.strokes.cbegin();) {
+        --it;
+        if (it->bounds.contains(point) && it->isContainer() && Ink::shapePath(*it).contains(point))
+            return it.key();
+    }
+    return 0;
+}
+
+void Canvas::requestText(QPointF point)
+{
+    int id = 0;
+    for (auto it = current.strokes.cend(); it != current.strokes.cbegin();) {
+        --it;
+        if (it->isText() && it->bounds.contains(point)) {
+            id = it.key();
+            break;
+        }
+    }
+    int container = id ? 0 : containerAt(point);
+    const int node = current.strokes.value(id ? id : container).links.node;
+    if (node) {
+        for (const auto &[key, s] : std::as_const(current.strokes).asKeyValueRange()) {
+            if (s.links.node != node)
+                continue;
+            if (s.isText())
+                id = key;
+            else if (s.isContainer())
+                container = key;
+        }
+    }
+    QJsonObject style;
+    if (id) {
+        const auto &text = *current.strokes.constFind(id);
+        if (text.links.locked)
+            return;
+        point = text.bounds.topLeft();
+        style = textForEditing(text.object);
+        style.remove("containerId");
+    }
+    if (container) {
+        const auto &shape = *current.strokes.constFind(container);
+        if (shape.links.locked)
+            return;
+        const auto width = shape.bounds.width() * (shape.object["kind"] == "ellipse" ? 0.76 : 0.9);
+        const int frame = std::clamp(qFloor(width / pageScale), 1, 16384);
+        style["containerId"] = container;
+        style["frameWidth"] = frame;
+        point = shape.bounds.center() - QPointF(frame * pageScale / 2, 0);
+    }
+    emit textRequested(id, point, style);
+}
+
+QList<QRectF> Canvas::findText(const QString &query) const
+{
+    return ::findText(current, query);
 }
 
 QFont Canvas::editorFont(const QJsonObject &style) const
@@ -88,9 +165,26 @@ QString Canvas::putText(int id, QPointF point, const QJsonObject &style)
     const auto old = current.strokes.constFind(id);
     if (writing() || (id && (old == current.strokes.cend() || !old->isText())))
         return "This text is no longer available.";
+    if (id && old->links.locked)
+        return "Unlock the text first.";
+    int container = style["containerId"].toInt();
+    if (id && old->links.node && !container) {
+        for (const auto &[key, s] : std::as_const(current.strokes).asKeyValueRange())
+            if (s.links.node == old->links.node && s.isContainer())
+                container = key;
+    }
+    if (container) {
+        const auto key = current.strokes.value(container).links.node;
+        if (key && std::ranges::any_of(std::as_const(current.strokes).asKeyValueRange(), [&](const auto &item) {
+                return item.first != id && item.second.links.node == key && item.second.isText();
+            }))
+            return "This shape already has a label.";
+    }
     auto entry = id ? old->object : QJsonObject{{"color", inkColor().name()}};
     entry["txt"] = style.value("txt");
     entry["size"] = style.value("size");
+    if (container)
+        entry["centered"] = true;
     if (style.contains("color") && QColor(style["color"].toString()) != QColor(entry["color"].toString()))
         entry["color"] = style["color"];
     for (auto key : {"bold", "italic", "underline"})
@@ -100,10 +194,17 @@ QString Canvas::putText(int id, QPointF point, const QJsonObject &style)
         entry["frameWidth"] = style["frameWidth"];
         if (auto issue = wrapText(entry, qFloor((width() - point.x()) / pageScale + 1e-6)); !issue.isEmpty())
             return issue;
+        if (container) {
+            auto frame = entry["frame"].toObject();
+            frame["width"] = 0;
+            entry["frame"] = frame;
+        }
     } else if (id && entry["txt"] != old->object["txt"])
         entry.remove("frame");
-    if (id && entry == old->object && point == old->bounds.topLeft())
+    if (id && entry == old->object && (container || point == old->bounds.topLeft()))
         return {};
+    if (!container)
+        entry.remove("centered");
     if (const auto issue = textFitError(entry, isCanvas() ? QSize(16384, 16384) : current.documentSize()); !issue.isEmpty())
         return issue;
     entry["x"] = point.x() / pageScale;
@@ -116,7 +217,7 @@ QString Canvas::putText(int id, QPointF point, const QJsonObject &style)
         return "Text is too large for this page. Add line breaks or reduce the size.";
     text.bounds.moveTo(std::clamp(point.x(), boundingRect().left(), width() - size.width()),
                        std::clamp(point.y(), boundingRect().top(), height() - size.height()));
-    return putObject(id, std::move(text));
+    return putObject(id, std::move(text), container);
 }
 
 static QString readPicture(const QUrl &file, QImage &image, QByteArray &format)

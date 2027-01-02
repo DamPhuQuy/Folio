@@ -2,6 +2,7 @@
 #include "page/objects/objects.h"
 #include "page/editing/selection.h"
 
+#include <QBitmap>
 #include <QBuffer>
 #include <QtTest>
 
@@ -9,6 +10,41 @@ class SelectionTests : public QObject {
     Q_OBJECT
 
 private slots:
+    void findTextMatchesWordsAcrossSoftBreaks()
+    {
+        Page page;
+        auto words = QString("Thử nghiệm, thử nghiệm\nKết quả");
+        QJsonObject entry{{"x", -240}, {"y", -100}, {"txt", words.normalized(QString::NormalizationForm_D)},
+                          {"size", 35}, {"color", "#123456"}, {"frameWidth", 117}};
+        QVERIFY(wrapText(entry, 400).isEmpty());
+        QVERIFY(entry["txt"].toString().count('\n') > 1);
+        QVERIFY(makeObject(page.strokes[1], entry));
+        const auto hits = findText(page, "THỬ NGHIỆM");
+        QCOMPARE(hits.size(), 2);
+        QVERIFY(hits.first().x() < 0);
+        QVERIFY(hits.last().top() > hits.first().top());
+        QVERIFY(hits.first().height() > 35 * pageScale);
+        QCOMPARE(findText(page, "kết quả").size(), 1);
+        QVERIFY(findText(page, "nghiệmKết").isEmpty());
+        QVERIFY(findText(page, "  ").isEmpty());
+        QVERIFY(findText(page, "khác").isEmpty());
+    }
+
+    void shortLabelLinesAndTheirSearchResultsStayCentered()
+    {
+        Page page;
+        const QJsonObject label{{"x", 10}, {"y", 10}, {"size", 40}, {"color", "black"},
+                                {"txt", "Kiểm tra liên kết\nI"}, {"centered", true}};
+        auto &text = page.strokes[1];
+        QVERIFY(makeObject(text, label));
+        const auto hits = findText(page, "I");
+        QVERIFY(!hits.isEmpty());
+        QVERIFY(std::abs(hits.last().center().x() - text.bounds.center().x()) < 2);
+        const auto last = text.picture.copy(0, 55, text.picture.width(), 45);
+        const auto bounds = QRegion(QBitmap::fromImage(last.createAlphaMask())).boundingRect();
+        QVERIFY(!bounds.isEmpty() && std::abs(bounds.center().x() - last.width() / 2) < 3);
+    }
+
     void softBreaksSurviveResizeButNeverOverrideOlderEdits()
     {
         const QString text = QString::fromUtf8("Nét bút tiếng Việt 👋  giữa dòng\n\nDòng sau\n");

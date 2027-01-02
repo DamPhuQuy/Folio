@@ -33,9 +33,51 @@ qsizetype cost(const Page &page)
     return bytes;
 }
 
-QImage render(const Page &page, int edge, bool adaptive)
+// At minimap scale most pressure samples fall in the same pixel. Trace the visible
+// bends once instead of constructing the full calligraphic outline for each stroke.
+void drawOverview(QPainter &painter, const Page &page, bool adaptive)
 {
-    const auto bounds = page.outputBounds();
+    const qreal pixel = 1 / painter.transform().m11();
+    QPolygonF points;
+    for (int layer = 0; layer < 3; ++layer) {
+        for (const auto &s : page.strokes) {
+            if (s.layer() != layer)
+                continue;
+            if (s.isImage()) {
+                painter.drawImage(s.bounds, s.picture);
+                continue;
+            }
+            auto color = s.color;
+            if (adaptive && qGray(color.rgb()) < 125)
+                color = QColor::fromHsl(color.hslHue(), color.hslSaturation(), 205, color.alpha());
+            if (s.isText()) {
+                if (s.bounds.height() < 4 * pixel || adaptive)
+                    painter.fillRect(s.bounds.adjusted(-pixel, -pixel, pixel, pixel), color);
+                else
+                    painter.drawImage(s.bounds, s.picture);
+                continue;
+            }
+            if (s.samples.isEmpty())
+                continue;
+            const auto width = 2 * s.maxRadius;
+            painter.setPen(QPen(color, width < pixel ? 0 : width, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            points.clear();
+            points.append(s.samples.first().point);
+            for (const auto &sample : s.samples)
+                if ((sample.point - points.last()).manhattanLength() >= pixel)
+                    points.append(sample.point);
+            if (points.last() != s.samples.last().point)
+                points.append(s.samples.last().point);
+            if (points.size() == 1)
+                painter.drawPoint(points.first());
+            else
+                painter.drawPolyline(points);
+        }
+    }
+}
+
+QImage render(const Page &page, int edge, bool adaptive, QRectF bounds, bool overview)
+{
     const auto size = bounds.size().scaled(edge, edge, Qt::KeepAspectRatio).toSize().expandedTo({1, 1});
     adaptive = adaptive && Adaptive::allowed(page);
     auto image = adaptive ? Adaptive::paper(page, page.background.scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation))
@@ -47,7 +89,9 @@ QImage render(const Page &page, int edge, bool adaptive)
     painter.setRenderHint(QPainter::Antialiasing);
     painter.scale(size.width() / bounds.width(), size.height() / bounds.height());
     painter.translate(-bounds.topLeft());
-    if (adaptive)
+    if (overview)
+        drawOverview(painter, page, adaptive);
+    else if (adaptive)
         Adaptive::paint(painter, page.strokes);
     else
         paintObjects(painter, page.strokes);
@@ -109,13 +153,23 @@ PagePreview::PagePreview(QQuickItem *parent) : QQuickPaintedItem(parent)
     connect(this, &PagePreview::requestChanged, this, [this] {
         disconnect(changed);
         disconnect(paletteChanged);
+        disconnect(edited);
         if (source) {
-            changed = connect(source, &WritingSheet::documentChanged, this, &PagePreview::requestChanged);
+            if (overview) {
+                changed = connect(source, &Canvas::pageLoaded, this, &PagePreview::requestChanged);
+                edited = connect(source, &Canvas::edited, this, [this] { delay.start(320); });
+            } else {
+                changed = connect(source, &WritingSheet::documentChanged, this, &PagePreview::requestChanged);
+            }
             paletteChanged = connect(source, &Canvas::adaptivePaperChanged, this, &PagePreview::requestChanged);
         }
         if (pending)
             *pending = true;
         image = {};
+        if (!area.isEmpty()) {
+            area = {};
+            emit areaChanged();
+        }
         update();
         delay.start(8);
     });
@@ -132,8 +186,12 @@ void PagePreview::request()
 {
     if (index < 0 || (source ? index >= source->pageCount() : draftPath.isEmpty()))
         return;
+    if (overview && source && source->writing()) {
+        delay.start(320);
+        return;
+    }
     auto file = source ? source->file() : Document::File{};
-    const bool live = source && index == source->pageIndex() && (source->modified() || file.path.isEmpty());
+    const bool live = source && index == source->pageIndex() && (overview || source->modified() || file.path.isEmpty());
     const auto id = key(file, index);
     const bool adaptive = source && source->adaptivePaper();
     const auto name = id + (thumbnail ? "small" : "full") + (adaptive ? "-adaptive" : "");
@@ -145,13 +203,16 @@ void PagePreview::request()
     static QThreadPool pool;
     pool.setMaxThreadCount(1);
     pool.setThreadPriority(QThread::LowPriority);
-    struct Result { Page page; QImage image; QString error; };
+    struct Result { Page page; QImage image; QRectF area; QString error; };
+    if (pending)
+        *pending = true;
     pending = std::make_shared<std::atomic_bool>(false);
     auto initial = live ? source->sheet() : Page{};
     if (source && !live)
         if (auto *cached = pages.object(id))
             initial = *cached;
-    QtConcurrent::run(&pool, [file, path = draftPath, number = index, token = pending, initial, adaptive, small = thumbnail]() mutable {
+    QtConcurrent::run(&pool, [file, path = draftPath, number = index, token = pending, initial, adaptive,
+                              small = thumbnail, map = overview]() mutable {
         Result result;
         if (*token)
             return result;
@@ -162,7 +223,10 @@ void PagePreview::request()
             ++decoded;
         }
         if (!*token) {
-            result.image = render(initial, small ? 300 : 1600, adaptive);
+            const auto bounds = initial.outputBounds();
+            if (initial.isCanvas() && !initial.strokes.isEmpty())
+                result.area = bounds;
+            result.image = render(initial, small ? 300 : 1600, adaptive, bounds, map);
             if (!small)
                 result.page = std::move(initial);
         }
@@ -173,6 +237,10 @@ void PagePreview::request()
         if (result.image.isNull())
             return emit previewFailed(result.error.isEmpty() ? "Preview unavailable." : result.error);
         image = result.image;
+        if (overview && area != result.area) {
+            area = result.area;
+            emit areaChanged();
+        }
         if (!live && source && id == key(source->file(), index)) {
             if (!result.page.background.isNull())
                 remember(source->file(), index, result.page);

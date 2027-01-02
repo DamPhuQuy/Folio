@@ -12,18 +12,21 @@ FocusScope {
     readonly property int target: Math.round((appearance.dense ? 32 : 36) * Math.max(1, appearance.scale))
     readonly property real unit: ink.documentUnit * ink.scale
     property int itemId
+    property int containerId
     property point at
     property real originalSize: 55
     property real fixedWidth: 0
     property color tint
     readonly property real pointSize: fontSize.value === Math.round(originalSize) ? originalSize : fontSize.value
     readonly property var typography: ({size: pointSize, bold: bold.checked, italic: italic.checked, underline: underline.checked})
-    readonly property var textStyle: Object.assign({txt: words.text, frameWidth: fixedWidth, color: tint.toString()}, typography)
+    readonly property var textStyle: Object.assign({txt: words.text, frameWidth: fixedWidth,
+                                                   containerId: containerId, color: tint.toString()}, typography)
     readonly property string fitIssue: visible && words.text.trim() ? ink.textIssue(textStyle, at.x) : ""
     property string applyIssue
     readonly property int available: Math.min(16384, Math.floor((ink.width - at.x) / ink.documentUnit + 1e-6))
     readonly property real paperX: ink.x - pageView.contentX + at.x * ink.scale
-    readonly property real paperY: ink.y - pageView.contentY - pageView.controlsTop + Math.min(at.y * ink.scale,
+    readonly property real paperY: ink.y - pageView.contentY - pageView.controlsTop + Math.min(
+                                    at.y * ink.scale - (containerId ? field.height / 2 : 0),
                                     Math.max(0, ink.height * ink.scale - field.height))
     readonly property real cursorY: paperY + words.y + words.cursorRectangle.y * unit
     visible: false
@@ -35,6 +38,7 @@ FocusScope {
         target: editor.ink
         function onTextRequested(id, point, style) {
             editor.itemId = id
+            editor.containerId = style.containerId || 0
             editor.at = editor.ink.canvasMode ? point : Qt.point(Math.max(0, Math.min(point.x, editor.ink.width -
                                 (id || style.frameWidth ? 0 : 100 * editor.ink.documentUnit))), point.y)
             editor.fixedWidth = style.frameWidth || 0
@@ -122,6 +126,7 @@ FocusScope {
             background: null
             selectByMouse: true
             textFormat: TextEdit.PlainText
+            horizontalAlignment: editor.containerId ? TextEdit.AlignHCenter : TextEdit.AlignLeft
             wrapMode: TextEdit.Wrap
             font: editor.ink.editorFont(editor.typography)
             Accessible.name: "Text on page"
@@ -136,7 +141,7 @@ FocusScope {
                 if (!event.isAutoRepeat && !compositionEnded) editor.finish(false)
             }
             KeyNavigation.priority: KeyNavigation.BeforeItem
-            KeyNavigation.tab: edge
+            KeyNavigation.tab: editor.containerId ? fontSize : edge
             KeyNavigation.backtab: confirm.enabled ? confirm : cancel
         }
     }
@@ -144,6 +149,7 @@ FocusScope {
     Rectangle {
         id: edge
         objectName: "textWidthHandle"
+        visible: !editor.containerId
         width: editor.target
         height: width
         radius: 6

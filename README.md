@@ -7,6 +7,9 @@ canvas or in a notebook with pages. Use a stylus or mouse, add text and
 pictures, and organize notes into folders on your computer.
 You can copy handwriting between notes, erase part of a
 stroke or [rotate and resize a selection](docs/NATIVE.md#insert-and-edit).
+Connect shapes with arrows, add labels, group objects and lock them in place.
+Use the [minimap](docs/NATIVE.md#write-on-a-canvas) to move across a large
+canvas and [find typed text](docs/NATIVE.md#find-typed-text) with `Ctrl+F`.
 
 ## Download Folio
 
@@ -24,9 +27,9 @@ The Windows build is unsigned. Windows may warn you on first launch.
 On Linux, run these commands in the download folder, using your version.
 
 ```sh
-sha256sum -c Folio-0.5.0-x86_64.AppImage.sha256
-chmod +x Folio-0.5.0-x86_64.AppImage
-./Folio-0.5.0-x86_64.AppImage
+sha256sum -c Folio-0.6.0-x86_64.AppImage.sha256
+chmod +x Folio-0.6.0-x86_64.AppImage
+./Folio-0.6.0-x86_64.AppImage
 ```
 
 Folio uses your desktop's OpenGL libraries. If Ubuntu
@@ -89,7 +92,8 @@ keep the originals. See [recovery and backups](docs/NATIVE.md#save-and-reopen-no
 
 **Export** (`Ctrl+E`) creates PDF, PNG or JPEG files. A canvas exports all
 marks, including those outside the current view, on one PDF page or in one
-image. Opening a canvas file requires Folio 0.5.0 or later. **Share editable copy…**
+image. Opening a canvas file requires Folio 0.5.0 or later. Use 0.6.0 or
+later to edit grouped, locked or connected objects. **Share editable copy…**
 builds a new document without deleted objects or old page metadata.
 Recipients can still move objects to reveal what they cover.
 For private material, delete the objects before sharing or send a rendered

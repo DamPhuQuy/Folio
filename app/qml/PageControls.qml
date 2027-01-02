@@ -12,6 +12,7 @@ Grid {
     required property real minimumZoom
     readonly property bool showArrows: ink.pageCount > 1 && availableHeight >= 266
     readonly property bool canvasMode: ink.canvasMode
+    readonly property alias mapVisible: mapButton.checked
     readonly property real pageWidth: Math.max(56, Math.round((Window.width < 1000 ? 56 : 72) * uiScale))
     signal zoomRequested(real factor)
     signal fitRequested()
@@ -19,7 +20,7 @@ Grid {
     signal pagesRequested()
     signal failed(string reason)
 
-    columns: canvasMode ? 4 : 1
+    columns: canvasMode ? 5 : 1
     padding: canvasMode ? 4 : 0
     leftPadding: canvasMode ? 4 : 2
     rightPadding: leftPadding
@@ -131,6 +132,17 @@ Grid {
         hint: "Fit all writing (Shift+1) · Pan with Space + drag or middle mouse"
         path: "M4 9V4H9 M15 4H20V9 M20 15V20H15 M9 20H4V15 M9 9H15V15H9Z"
         onClicked: bar.fitRequested()
+    }
+
+    PageButton {
+        id: mapButton
+        objectName: "toggleMinimap"
+        visible: bar.canvasMode
+        text: "Minimap"
+        hint: checked ? "Hide minimap" : "Show minimap"
+        checkable: true
+        checked: true
+        path: "M3 4H21V20H3Z M7 8H15V14H7Z M17 16H18"
     }
 
     FolioDialog {

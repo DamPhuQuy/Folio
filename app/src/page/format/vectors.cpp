@@ -3,10 +3,64 @@
 
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QSet>
 #include <charconv>
 #include <cmath>
 
 using namespace PageLimits;
+
+void appendLinks(QJsonArray &entries, int id, const Stroke::Links &links)
+{
+    if (links != Stroke::Links{})
+        entries.append(QJsonArray{id, links.group, links.node, links.start, links.end, links.locked});
+}
+
+bool readLinks(Page &page, const QJsonArray &entries)
+{
+    if (entries.isEmpty())
+        return true;
+    QSet<int> shapes, labels, seen;
+    for (const auto entry : entries) {
+        const auto row = entry.toArray();
+        if (row.size() != 6 || !row.at(5).isBool())
+            return false;
+        const int id = row.at(0).toInt();
+        if (id <= 0 || seen.contains(id))
+            return false;
+        seen.insert(id);
+        for (int i = 1; i <= 4; ++i)
+            if (row.at(i).toInt(-1) < 0)
+                return false;
+        auto it = page.strokes.find(id);
+        if (it == page.strokes.end())
+            continue; // An older editor can remove a stroke and preserve the extension.
+        auto &links = it->links;
+        links.group = row.at(1).toInt();
+        links.locked = row.at(5).toBool();
+        const int node = row.at(2).toInt();
+        if (node && (it->isText() || it->isContainer())) {
+            auto &keys = it->isText() ? labels : shapes;
+            if (!keys.contains(node)) {
+                links.node = node;
+                keys.insert(node);
+            }
+        }
+        if (it->object.value("kind") == "arrow" && it->samples.size() >= 2) {
+            links.start = row.at(3).toInt();
+            links.end = row.at(4).toInt();
+        }
+    }
+    for (auto &stroke : page.strokes) {
+        auto &links = stroke.links;
+        if (links.node && !shapes.contains(links.node))
+            links.node = 0;
+        if (links.start && !shapes.contains(links.start))
+            links.start = 0;
+        if (links.end && !shapes.contains(links.end))
+            links.end = 0;
+    }
+    return true;
+}
 
 bool readVectors(const QByteArray &bytes, bool native, Page &page, bool requireBase)
 {
@@ -92,7 +146,8 @@ bool readVectors(const QByteArray &bytes, bool native, Page &page, bool requireB
             return false;
         page.strokes.insert(++id, std::move(stroke));
     }
-    return objects("texts", "txt");
+    return objects("texts", "txt") && (!json.contains("links") ||
+           (json["links"].isArray() && readLinks(page, json["links"].toArray())));
 }
 
 // Write round-trippable, locale-independent coordinates without a JSON tree per sample.
@@ -110,7 +165,13 @@ static bool appendNumber(QByteArray &json, QByteArrayView field, double value)
 
 QByteArray vectorBytes(const Page &page)
 {
-    QJsonArray texts, images;
+    QJsonArray texts, images, links;
+    // The vector reader reconstructs IDs in layer order.
+    int id = 0;
+    for (int layer = 0; layer < 3; ++layer)
+        for (const auto &stroke : page.strokes)
+            if (stroke.layer() == layer)
+                appendLinks(links, ++id, stroke.links);
     QByteArray json = R"({"v":3,"strokes":[)";
     for (const auto &stroke : page.strokes) {
         if (stroke.isText() || stroke.isImage()) {
@@ -165,6 +226,10 @@ QByteArray vectorBytes(const Page &page)
     json += QJsonDocument(texts).toJson(QJsonDocument::Compact);
     json += R"(,"images":)";
     json += QJsonDocument(images).toJson(QJsonDocument::Compact);
+    if (!links.isEmpty()) {
+        json += R"(,"links":)";
+        json += QJsonDocument(links).toJson(QJsonDocument::Compact);
+    }
     json += '}';
     return json;
 }

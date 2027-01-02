@@ -38,6 +38,9 @@ class Canvas : public QQuickItem {
     Q_PROPERTY(bool segmentEraser MEMBER segmentEraser WRITE setSegmentEraser NOTIFY segmentEraserChanged)
     Q_PROPERTY(QList<QPointF> lassoPoints READ lassoPoints NOTIFY selectionChanged)
     Q_PROPERTY(bool hasSelection READ hasSelection NOTIFY selectionChanged)
+    Q_PROPERTY(bool selectionLocked READ selectionLocked NOTIFY selectionChanged)
+    Q_PROPERTY(bool canGroup READ canGroup NOTIFY selectionChanged)
+    Q_PROPERTY(bool canUngroup READ canUngroup NOTIFY selectionChanged)
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY historyChanged)
     Q_PROPERTY(bool canRedo READ canRedo NOTIFY historyChanged)
 
@@ -60,6 +63,7 @@ public:
         return isCanvas() ? canvasArea.contains(point) : QQuickItem::contains(point);
     }
     Q_INVOKABLE QRectF contentBounds() const { return current.contentBounds(); }
+    Q_INVOKABLE QList<QRectF> findText(const QString &query) const;
     bool writing() const { return active != None; }
     bool adaptivePaper() const { return adaptive; }
     void setAdaptivePaper(bool enabled);
@@ -94,6 +98,11 @@ public:
     Q_INVOKABLE void cancelTransform();
     const QList<QPointF> &lassoPoints() const { return lasso; }
     bool hasSelection() const { return !selection.isEmpty(); }
+    bool selectionLocked() const;
+    bool canGroup() const;
+    bool canUngroup() const;
+    Q_INVOKABLE QString groupSelection(bool group);
+    Q_INVOKABLE QString lockSelection(bool locked);
     Q_INVOKABLE QString setPaper(const QJsonObject &paper, const QUrl &image);
     Q_INVOKABLE QVariantMap paperSettings() const { return current.paper.toVariantMap(); }
     qreal documentUnit() const { return pageScale; }
@@ -200,9 +209,17 @@ private:
     QString commit(PageEdit edit);
     void dragSelection(QPointF point);
     void finishSelection(QPointF point);
+    void expandSelection();
     QString replaceSelection(QMap<int, Stroke> replacements);
     QTransform selectionTransform() const;
-    QString putObject(int id, Stroke stroke);
+    QString putObject(int id, Stroke stroke, int container = 0);
+    int containerAt(QPointF point) const;
+    void requestText(QPointF point);
+    void bindArrow(Stroke &stroke);
+    void disconnectNodes(PageEdit &edit, const QSet<int> &nodes) const;
+    void updateConnections(QMap<int, Stroke> &replacements) const;
+    void previewConnections();
+    void clearPreview();
     void drawShape(QPointF point);
     bool shapeTool() const { return selected >= Line && selected <= Ellipse; }
     Tool preset() const { return tool() > Select ? Pen : Tool(tool()); }
@@ -216,6 +233,7 @@ private:
     bool toggled = false;
     bool spaceHeld = false, panning = false;
     QSet<int> selection, rebuild;
+    QMap<int, Stroke> arrowPreview;
     bool lassoMode = false;
     QPolygonF lasso;
     QRectF box;

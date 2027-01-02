@@ -35,7 +35,7 @@ void Canvas::begin(Input source, QPointF point, qreal pressure, quint64 timestam
         setInput(source);
         return;
     }
-    const bool moveSelection = tool() == Select && hasSelection() && box.contains(point);
+    const bool moveSelection = tool() == Select && hasSelection() && box.contains(point) && !selectionLocked();
     if (buttonTool == Loop && requestedButtonTool == Normal && !moveSelection && !eraserTip) {
         clearSelection();
         return;
@@ -89,14 +89,17 @@ void Canvas::eraseTo(QPointF point)
 {
     const auto eraserRadius = penRadius(presets.widths[Eraser], false, 1);
     PageEdit step;
+    QSet<int> removed;
     int dest = 0;
     for (auto it = current.strokes.cbegin(); it != current.strokes.cend(); ++it) {
         const int id = it.key();
         std::optional<QList<Stroke>> pieces;
-        if (segmentEraser) {
+        if (!it->links.locked && segmentEraser) {
             pieces = it->cut(previous, point, eraserRadius);
-        } else if (it->picture.isNull() && it->hit(previous, point, eraserRadius)) {
+        } else if (!it->links.locked && it->picture.isNull() && it->hit(previous, point, eraserRadius)) {
             pieces.emplace();
+            if (it->links.node)
+                removed.insert(it->links.node);
         }
 
         // Ids set the paint order. Shift later strokes only until a free slot fits the split.
@@ -113,6 +116,7 @@ void Canvas::eraseTo(QPointF point)
     }
     if (step.before.isEmpty())
         return;
+    disconnectNodes(step, removed);
     // The gesture may cut a fragment it created in an earlier event.
     for (auto it = step.before.cbegin(); it != step.before.cend(); ++it)
         if (!pending.after.remove(it.key()))
@@ -228,14 +232,7 @@ void Canvas::finish(QPointF point, qreal pressure, quint64 timestamp)
             emit textRequested(0, frame.topLeft(), {{"frameWidth", std::floor(frame.width() / pageScale)}});
             return;
         }
-        for (auto it = current.strokes.cend(); it != current.strokes.cbegin();) {
-            --it;
-            if (it->isText() && it->bounds.contains(anchor)) {
-                emit textRequested(it.key(), it->bounds.topLeft(), textForEditing(it->object));
-                return;
-            }
-        }
-        emit textRequested(0, anchor, {});
+        requestText(anchor);
         return;
     }
     if (tool() == Select && !erasing) {
@@ -263,6 +260,8 @@ void Canvas::finish(QPointF point, qreal pressure, quint64 timestamp)
             for (auto &sample : shape.samples)
                 sample.point += shift;
         }
+        if (selected == Arrow && !tap)
+            bindArrow(shape);
         update();
         pending.after.insert(nextId, shape);
     } else {

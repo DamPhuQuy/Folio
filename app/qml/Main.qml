@@ -115,8 +115,14 @@ ApplicationWindow {
         onActivated: window.toggleFocus()
     }
     Shortcut {
+        sequences: [StandardKey.Find]
+        enabled: !settingsLayer.active && view.sheet.enabled && !view.placing && !view.sheet.writing
+                 && (window.writingKeys || finder.editing)
+        onActivated: finder.open()
+    }
+    Shortcut {
         sequence: "Escape"
-        enabled: window.writingKeys && !sidebar.shown && view.sheet.enabled
+        enabled: window.writingKeys && !finder.visible && !sidebar.shown && view.sheet.enabled
                  && (view.placing || view.sheet.guide !== InkCanvas.NoGuide
                      || view.sheet.tool >= InkCanvas.Select || window.focusMode)
         onActivated: {
@@ -292,6 +298,7 @@ ApplicationWindow {
                 onCanceled: window.closingAfterSave = false
                 onNotice: reason => settingsLayer.report(reason)
                 onPaperRequested: paperDialog.choose()
+                onFindRequested: Qt.callLater(finder.open)
                 onFailed: reason => failure.show(reason)
             }
             LibraryBar {
@@ -510,13 +517,24 @@ ApplicationWindow {
         controlsTop: canvasMode ? headerHeight + tabs.height + warning.height : 0
         controlsBottom: canvasMode ? (window.focusMode ? handle.height : pages.height + 14) : 0
         sheet.inputExclusions: [exportDialog.progressItem, toolbarSurface, filesSurface, saveSurface,
-                                tabs, warning, zoomSurface, handle]
+                                tabs, warning, zoomSurface, handle, finder, overview]
         sheet.selectionControls: selectionTools
+        findHit: finder.hit
         onPasteFailed: reason => failure.show(reason, sheet.hasCutSource())
         onNotice: message => settingsLayer.report(message)
         blocked: sidebar.blockingInput || window.inputBlocked
         typing: textBox.visible
         onFailed: reason => failure.show(reason)
+    }
+
+    MiniMap {
+        id: overview
+        visible: window.canvasMode && pages.mapVisible && !window.focusMode && !textBox.visible
+        pageView: view
+        appearance: look
+        anchors.left: pages.left
+        anchors.bottom: pages.top
+        anchors.bottomMargin: 8
     }
 
     SelectionTools {
@@ -527,6 +545,16 @@ ApplicationWindow {
         shortcutsEnabled: window.writingKeys
         onFailed: reason => failure.show(reason)
         onNotice: reason => settingsLayer.report(reason)
+    }
+
+    FindBar {
+        id: finder
+        pageView: view
+        appearance: look
+        anchors.right: view.right
+        anchors.top: view.top
+        anchors.rightMargin: 12
+        anchors.topMargin: view.controlsTop + 8
     }
 
     ToolSurface {

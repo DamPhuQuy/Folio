@@ -11,6 +11,8 @@ class PagePreview : public QQuickPaintedItem {
     Q_PROPERTY(QString draftPath MEMBER draftPath NOTIFY requestChanged)
     Q_PROPERTY(int index MEMBER index NOTIFY requestChanged)
     Q_PROPERTY(bool thumbnail MEMBER thumbnail NOTIFY requestChanged)
+    Q_PROPERTY(bool overview MEMBER overview NOTIFY requestChanged)
+    Q_PROPERTY(QRectF area MEMBER area NOTIFY areaChanged)
 public:
     explicit PagePreview(QQuickItem *parent = nullptr);
     ~PagePreview() override;
@@ -24,14 +26,17 @@ public:
     void paint(QPainter *painter) override;
 signals:
     void requestChanged();
+    void areaChanged();
     void previewFailed(const QString &reason);
 private:
     void request();
-    QMetaObject::Connection changed, paletteChanged;
+    QMetaObject::Connection changed, paletteChanged, edited;
     QPointer<WritingSheet> source;
     QString draftPath;
     int index = -1;
     bool thumbnail = false;
+    bool overview = false;
+    QRectF area;
     QImage image;
     QTimer delay;
     std::shared_ptr<std::atomic_bool> pending;

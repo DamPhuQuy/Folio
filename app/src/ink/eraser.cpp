@@ -73,6 +73,7 @@ std::optional<QList<Stroke>> Stroke::cut(QPointF from, QPointF to, qreal eraserR
         auto &part = pieces.emplaceBack();
         part.color = color;
         part.pencil = pencil;
+        part.links.group = links.group;
         part.samples.reserve(end - first + 2);
         if (start)
             part.appendExact(start->point, start->radius);

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 4.3)
-project(Folio VERSION 0.5.0 LANGUAGES CXX)
+project(Folio VERSION 0.6.0 LANGUAGES CXX)
 
 # Qt's dependency probes run in separate CMake projects without our MSVC flag mapping.
 find_package(Qt6 6.12.1 REQUIRED COMPONENTS Quick QuickControls2 QuickDialogs2 Widgets Concurrent)
@@ -25,7 +25,8 @@ set(qml_files
     qml/FocusControls.qml qml/FolioAppearance.qml qml/SettingsOverlay.qml
     qml/settings/SettingsDialog.qml qml/settings/SettingsCatalog.qml qml/settings/SettingField.qml
     qml/settings/WritingTrial.qml qml/settings/ThemeTools.qml
-    qml/Main.qml qml/PageView.qml qml/SelectionTools.qml qml/WritingTools.qml qml/InkColorButton.qml
+    qml/Main.qml qml/PageView.qml qml/FindBar.qml qml/MiniMap.qml
+    qml/SelectionTools.qml qml/WritingTools.qml qml/InkColorButton.qml
     qml/LibraryBar.qml qml/PageControls.qml qml/OrganizeDialog.qml
     qml/Explorer.qml qml/BackupDialog.qml qml/ExportDialog.qml
     qml/DocumentBar.qml qml/PagesPanel.qml

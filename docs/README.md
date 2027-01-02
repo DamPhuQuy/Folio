@@ -11,6 +11,14 @@
 | Automated checks | [Testing a staged installation](AUTOMATION.md) |
 | Handwriting terminology | [Glossary](../GLOSSARY.md) |
 
+## Diagrams and navigation · v0.6.0
+
+[Label shapes, connect them with arrows and group or lock objects](NATIVE.md#insert-and-edit)
+on a canvas or paper page. [Find typed text](NATIVE.md#find-typed-text) with
+`Ctrl+F` or use the [minimap](NATIVE.md#write-on-a-canvas) to move around a
+canvas. Use Folio 0.6.0 or later to preserve the [editing rules](FORMAT.md#groups-locks-and-connectors)
+when changing a diagram.
+
 ## Canvas and pen input · v0.5.0
 
 New notes open on a [continuous canvas](NATIVE.md#write-on-a-canvas).

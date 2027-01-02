@@ -52,8 +52,10 @@ struct TextLayout {
     qreal step, ascent;
     QRect rect;
     qsizetype wideLine = 0;
+    bool centered;
 
-    explicit TextLayout(const QJsonObject &entry, int maxWidth = 0) : font(textFont(entry))
+    explicit TextLayout(const QJsonObject &entry, int maxWidth = 0)
+        : font(textFont(entry)), centered(entry["centered"].toBool())
     {
         const auto size = entry["size"].toDouble();
         const QFontMetricsF metrics(font);
@@ -72,13 +74,20 @@ struct TextLayout {
         rect = bounds.toAlignedRect();
     }
 
+    qreal lineX(qsizetype i) const
+    {
+        if (!centered || lines.size() == 1)
+            return 0;
+        return QRectF(rect).center().x() - QFontMetricsF(font).boundingRect(lines.at(i)).center().x();
+    }
+
     void draw(QPainter &painter, QColor color) const
     {
         painter.translate(-rect.topLeft());
         painter.setFont(font);
         painter.setPen(color);
         for (qsizetype i = 0; i < lines.size(); ++i)
-            painter.drawText(QPointF(0, i * step + ascent), lines.at(i));
+            painter.drawText(QPointF(lineX(i), i * step + ascent), lines.at(i));
     }
 };
 }
@@ -142,6 +151,53 @@ QJsonObject textForEditing(const QJsonObject &entry)
         style["frameWidth"] = frame["width"];
     }
     return style;
+}
+
+QList<QRectF> findText(const Page &page, const QString &query)
+{
+    QList<QRectF> results;
+    const auto term = query.normalized(QString::NormalizationForm_C);
+    if (term.trimmed().isEmpty())
+        return results;
+    for (const auto &stroke : page.strokes) {
+        if (!stroke.isText())
+            continue;
+        const auto text = textForEditing(stroke.object)["txt"].toString().normalized(QString::NormalizationForm_C);
+        auto match = text.indexOf(term, 0, Qt::CaseInsensitive);
+        if (match < 0)
+            continue;
+        const TextLayout layout(stroke.object);
+        qsizetype offset = 0;
+        QRectF hit;
+        for (qsizetype i = 0; i < layout.lines.size() && match >= 0; ++i) {
+            const auto row = layout.lines.at(i).normalized(QString::NormalizationForm_C);
+            const auto end = offset + row.size();
+            if (match < end) {
+                QTextLayout glyphs(row, layout.font);
+                glyphs.beginLayout();
+                auto line = glyphs.createLine();
+                line.setNumColumns(row.size());
+                glyphs.endLayout();
+                const auto left = layout.lineX(i);
+                while (match >= 0 && match < end) {
+                    const auto x1 = line.cursorToX(int(std::max(offset, match) - offset));
+                    const auto x2 = line.cursorToX(int(std::min(end, match + term.size()) - offset));
+                    const auto pos = QPointF(left + std::min(x1, x2), i * layout.step) - layout.rect.topLeft();
+                    hit |= QRectF(stroke.bounds.topLeft() + pos * pageScale,
+                                  QSizeF(std::max(1., std::abs(x2 - x1)), layout.step) * pageScale);
+                    if (match + term.size() > end)
+                        break; // A match can continue on the next soft-wrapped line.
+                    results.append(hit);
+                    hit = {};
+                    match = text.indexOf(term, match + term.size(), Qt::CaseInsensitive);
+                }
+            }
+            offset = end;
+            if (offset < text.size() && text.at(offset) == '\n')
+                ++offset;
+        }
+    }
+    return results;
 }
 
 QString wrapText(QJsonObject &entry, int available)

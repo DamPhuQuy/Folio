@@ -3,6 +3,7 @@
 #include "page/objects/objects.h"
 #include "page/paper/paper.h"
 #include "page/format/png.h"
+#include "page/format/vectors.h"
 
 #include <QJsonDocument>
 #include <QPainter>
@@ -162,6 +163,7 @@ bool writeContents(Database &db, qint64 id, const Page &page, const QSet<int> *c
     ObjectBudget budget;
     qsizetype available = maxVectors;
     QSet<int> storedIds;
+    QJsonArray links;
     storedIds.reserve(page.strokes.size());
     for (auto it = page.strokes.cbegin(); it != page.strokes.cend(); ++it) {
         const auto &s = *it;
@@ -176,6 +178,7 @@ bool writeContents(Database &db, qint64 id, const Page &page, const QSet<int> *c
                 return db.fail("Inconsistent imported stroke order.");
         }
         storedIds.insert(key);
+        appendLinks(links, key, s.links);
         // Plain ink was validated when loaded. Count its samples and empty JSON without rebuilding it.
         if (changedInk && s.object.isEmpty() && !s.samples.isEmpty() && !changedInk->contains(it.key())) {
             available -= 2 + s.samples.size() * sampleBytes;
@@ -212,6 +215,13 @@ bool writeContents(Database &db, qint64 id, const Page &page, const QSet<int> *c
             return false;
     }
 
+    // Older Folio readers require an empty description for freehand ink, including a single dot.
+    if (!links.isEmpty()) {
+        const auto bytes = QJsonDocument(links).toJson(QJsonDocument::Compact);
+        if (page.metadata.size() + page.raster.size() + bytes.size() + 12 > maxPage)
+            return db.fail("Too much editing data on one page.");
+        Png::appendChunk(assets[Metadata], "foEd", bytes);
+    }
     Query asset(db, "INSERT INTO assets VALUES(?,?,?) ON CONFLICT(page,id) DO UPDATE "
                     "SET data=excluded.data WHERE data!=excluded.data");
     for (auto it = assets.cbegin(); it != assets.cend(); ++it) {
@@ -230,7 +240,8 @@ bool writeContents(Database &db, qint64 id, const Page &page, const QSet<int> *c
            (sqlite3_changes(db.db) == 1 || db.fail("Cannot find the page to update."));
 }
 
-static bool readAssets(Database &db, qint64 id, int count, qint64 offset, QMap<int, QByteArray> &assets)
+static bool readAssets(Database &db, qint64 id, int count, qint64 offset, QMap<int, QByteArray> &assets,
+                       QJsonArray &links)
 {
     // Read metadata before the legacy chunk so we can insert it straight from SQLite.
     Query q(db, "SELECT id,data FROM assets WHERE page=? ORDER BY id DESC");
@@ -260,7 +271,8 @@ static bool readAssets(Database &db, qint64 id, int count, qint64 offset, QMap<i
         return false;
     if (count)
         return db.fail("Missing page assets.");
-    const auto metadata = assets.value(Metadata);
+    auto &metadata = assets[Metadata];
+    QByteArrayView editing;
     for (auto rest = QByteArrayView(metadata); !rest.isEmpty();) {
         const auto pos = metadata.size() - rest.size();
         const auto chunk = Png::nextChunk(rest);
@@ -270,7 +282,18 @@ static bool readAssets(Database &db, qint64 id, int count, qint64 offset, QMap<i
             if (pos != offset || chunk.size() != legacySize)
                 return db.fail("Invalid metadata reference.");
             offset = -1;
+        } else if (chunk.sliced(4, 4) == "foEd") {
+            if (!editing.isEmpty() || chunk.size() > 64 * maxObjects)
+                return db.fail("Duplicate or oversized editing data.");
+            editing = chunk;
         }
+    }
+    if (!editing.isEmpty()) {
+        const auto data = QJsonDocument::fromJson(editing.sliced(8, editing.size() - 12).toByteArray());
+        if (!data.isArray() || data.array().size() > maxObjects)
+            return db.fail("Damaged object links.");
+        links = data.array();
+        metadata.remove(editing.data() - metadata.constData(), editing.size());
     }
     return offset == -1 || db.fail("Missing page metadata.");
 }
@@ -344,7 +367,8 @@ bool readContents(Database &db, qint64 id, Page &page)
     page.reduction = scale;
     page.flattened = flat;
     QMap<int, QByteArray> assets;
-    if (!readAssets(db, id, count, offset, assets))
+    QJsonArray links;
+    if (!readAssets(db, id, count, offset, assets, links))
         return false;
     page.metadata = assets.take(Metadata);
     page.raster = assets.take(Raster);
@@ -368,6 +392,8 @@ bool readContents(Database &db, qint64 id, Page &page)
     }
     if (page.background.size() != size)
         return db.fail("Missing or invalid paper background.");
-    return readObjects(db, id, objects, assets, page);
+    if (!readObjects(db, id, objects, assets, page))
+        return false;
+    return readLinks(page, links) || db.fail("Damaged object links.");
 }
 }

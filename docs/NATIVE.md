@@ -102,6 +102,25 @@ canvas is empty, this returns to the starting view. Press `F11` for Focus.
 The first time you open a canvas, Folio fits all the writing in the window.
 After that, each tab remembers its own position and zoom.
 
+The minimap starts visible above the zoom buttons. The outline shows the
+part of the canvas in view. Tap a destination, drag the outline or focus
+the minimap and use the arrow keys. The overview refreshes after a pause
+in writing. The **Minimap** button beside **Fit all writing** toggles it.
+Focus hides the map. Paper notes use page thumbnails instead.
+
+Select part of the canvas and press `Shift+2` or choose **Fit selection**
+to bring that area into view at up to 400%. Press `Shift+1` for the whole
+canvas again.
+
+### Find typed text
+
+Press `Ctrl+F` and type a word or phrase. Folio highlights the first
+match on the current canvas or the current paper page. Press `Enter`
+for the next match, `Shift+Enter` for the previous one and `Esc` to close.
+Search includes shape labels and words that wrap automatically. It ignores
+case. Handwritten strokes, pictures and text in a scanned background stay
+outside the search. Use `Ctrl+K` to look for a file.
+
 ### Organize pages
 
 Choose **New paper note** from the document title menu for a notebook with
@@ -227,6 +246,14 @@ cannot be opened.
   Drag to draw, or tap for a default size. Use the tool menu to switch
   shapes. Shapes share the Pen color and width. New text uses the Pen color.
   Press `Esc` to go back to the last pen.
+- To label a rectangle or ellipse, press `T` and tap inside it. Apply with
+  `Ctrl+Enter`. The label wraps to the shape and stays centered. Tap again
+  with `T` to edit it. Selecting the label also selects its shape.
+- To connect two shapes, drag **Arrow** from near one outline to the
+  other. Either end can attach within 12 screen pixels of a rectangle
+  or ellipse. Move or resize a shape to adjust its connectors. Moving
+  an arrow by itself detaches it. A locked arrow stays in place when a
+  connected shape moves.
 - Use **Insert → Picture…** for a local PNG or JPEG, or paste an image with
   `Ctrl+V`. The picture appears at the center of the visible
   page. Drag it to move it and use **−** or **+** next to **Delete** to resize.
@@ -237,6 +264,13 @@ cannot be opened.
   the pen. A stroke with a sample inside the loop is selected in full.
   Drag the selection to move it, use **Delete** to remove it or press
   `Esc` to clear it.
+- **Group** (`Ctrl+G`) keeps selected handwriting, text, pictures and shapes
+  together. Selecting any member selects the whole group. Use **Ungroup**
+  (`Ctrl+Shift+G`) to separate the members. Labels stay with their shapes.
+- **Lock** (`Ctrl+Shift+L`) protects a selection against accidental changes,
+  including erasing, cutting and deleting. You can still select and copy it.
+  Use the same shortcut to unlock it. Groups and locks are saved with the
+  note. Older versions of Folio can ignore these protections.
 - **Copy** (`Ctrl+C`) shares the visible parts of the selection as a
   transparent PNG, including on read-only pages. Objects outside the
   selection can still obscure the selected content. **Cut** (`Ctrl+X`)
@@ -245,8 +279,9 @@ cannot be opened.
 - **Paste** (`Ctrl+V`) places the group in the middle of the visible part of
   the page. To choose a position, press **Paste** at the edge of the writing
   area or choose **Insert → Paste**, then tap the page. Press `Esc` to cancel.
-  The pasted group stays selected. You can drag it or select individual
-  objects to edit. Folio moves the group inside the page and scales it down
+  The pasted objects stay selected and retain their groups and locks. A
+  pasted arrow connects only to shapes copied with it. Folio moves the
+  selection inside the page and scales it down
   only if necessary. A notice shows the scale.
 - Editable copies stay in memory while Folio owns the clipboard, including
   when you switch pages or tabs. Copying an image from another application

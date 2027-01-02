@@ -19,6 +19,7 @@
 #include <QTextBlock>
 #include <QWheelEvent>
 #include <QtTest>
+#include <optional>
 
 class UiTests : public QObject {
     Q_OBJECT
@@ -39,14 +40,18 @@ class UiTests : public QObject {
         return ink->newDocument(true) && ink->closeTab(0);
     }
 
-    static void penTap(QQuickWindow *window, QPointF at)
+    static void penGesture(QQuickWindow *window, QPointF start, std::optional<QPointF> end = {})
     {
         QPointingDevice pen("Stylus", 42, QInputDevice::DeviceType::Stylus, QPointingDevice::PointerType::Pen,
                             QInputDevice::Capability::Position | QInputDevice::Capability::Pressure, 1, 1);
-        for (auto type : {QEvent::TabletPress, QEvent::TabletRelease}) {
-            const bool down = type == QEvent::TabletPress;
+        for (auto type : {QEvent::TabletPress, QEvent::TabletMove, QEvent::TabletRelease}) {
+            if (type == QEvent::TabletMove && !end)
+                continue;
+            const auto at = type == QEvent::TabletPress ? start : end.value_or(start);
+            const bool down = type != QEvent::TabletRelease;
             QTabletEvent event(type, &pen, at, window->mapToGlobal(at), down ? 0.6 : 0.,
-                               0, 0, 0, 0, 0, Qt::NoModifier, Qt::LeftButton, down ? Qt::LeftButton : Qt::NoButton);
+                               0, 0, 0, 0, 0, Qt::NoModifier, type == QEvent::TabletMove ? Qt::NoButton : Qt::LeftButton,
+                               down ? Qt::LeftButton : Qt::NoButton);
             QCoreApplication::sendEvent(window, &event);
         }
     }
@@ -109,7 +114,7 @@ private slots:
         QCOMPARE(ink->mapToScene({0, 0}), QPointF());
         QCOMPARE(ink->scale(), 1.);
         for (auto *control : {item("pen"), item("resetZoom")})
-            penTap(window, control->mapToScene(control->boundingRect().center()));
+            penGesture(window, control->mapToScene(control->boundingRect().center()));
         QVERIFY(!ink->modified() && ink->sheet().strokes.isEmpty());
         if (qEnvironmentVariableIsSet("FOLIO_SCREENSHOTS"))
             window->grabWindow().save(qEnvironmentVariable("FOLIO_SCREENSHOTS") + "/canvas.png");
@@ -120,10 +125,10 @@ private slots:
             QTest::mouseRelease(window, button, {}, end);
         };
         QTest::keyPress(window, Qt::Key_Space);
-        drag(Qt::LeftButton, {160, 140}, {660, 540});
+        drag(Qt::LeftButton, {160, 70}, {660, 470});
         QTest::keyRelease(window, Qt::Key_Space);
         QCOMPARE(ink->mapToScene({0, 0}), QPointF(500, 400));
-        drag(Qt::MiddleButton, {610, 520}, {510, 480});
+        drag(Qt::MiddleButton, {610, 380}, {510, 340});
         QCOMPARE(ink->mapToScene({0, 0}), QPointF(400, 360));
         QVERIFY(ink->filePath().isEmpty() && !ink->canUndo() && !ink->modified());
         const QPointF pointer(210, 180);
@@ -154,12 +159,17 @@ private slots:
         QTest::keyClick(window, Qt::Key_F11);
         QTRY_VERIFY(!item("toolbarSurface")->isVisible() && !item("fitCanvas")->isVisible());
         QTest::keyClick(window, Qt::Key_F11);
-        // A queued frame can still have the compact pen row over the document menu.
+        // Let the pen row finish switching out of Focus before tapping the file menu.
+        QVERIFY(resizeAndPresent(window, window->size()));
         auto *title = item("documentMenu");
         auto *tools = item("toolbarSurface");
         QTRY_VERIFY(title->isVisible() && tools->isVisible() && item("fitCanvas")->isVisible()
-                    && title->mapRectToItem(tools, title->boundingRect()).right() < 0);
+                    && (window->property("available").toReal() < 1000
+                        ? tools->contains(title->mapToItem(tools, title->boundingRect().center()))
+                        : title->mapRectToItem(tools, title->boundingRect()).right() < 0));
         click("documentMenu");
+        if (qEnvironmentVariableIsSet("FOLIO_SCREENSHOTS"))
+            window->grabWindow().save(qEnvironmentVariable("FOLIO_SCREENSHOTS") + "/menu.png");
         QTRY_VERIFY(item("newPaperNote")->isVisible());
         click("newPaperNote");
         QTRY_VERIFY(!ink->isCanvas() && item("addPage")->isVisible());
@@ -168,6 +178,192 @@ private slots:
         QVERIFY(ink->closeTab(1));
         QVERIFY(ink->isCanvas());
         QCOMPARE(ink->sheet().strokes.size(), 2);
+        QVERIFY(window->close());
+    }
+
+    void diagramSelectionAndFind()
+    {
+        QTemporaryDir tmp;
+        QQmlApplicationEngine engine;
+        engine.loadFromModule("Folio", "Main");
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0));
+        QVERIFY(window && QTest::qWaitForWindowActive(window));
+        auto *ink = window->findChild<WritingSheet *>("ink");
+        const auto item = [&](const char *name) { return window->findChild<QQuickItem *>(name); };
+        const auto shot = [&](const QString &name) {
+            if (qEnvironmentVariableIsSet("FOLIO_SCREENSHOTS")) {
+                QTest::qWait(420);
+                window->grabWindow().save(qEnvironmentVariable("FOLIO_SCREENSHOTS") + "/" + name + ".png");
+            }
+        };
+        const auto drag = [&](QPoint start, QPoint end) {
+            QTest::mousePress(window, Qt::LeftButton, {}, start);
+            QTest::mouseMove(window, end);
+            QTest::mouseRelease(window, Qt::LeftButton, {}, end);
+        };
+        QVERIFY(ink && ink->isCanvas() && item("minimap") && item("minimap")->isVisible());
+        const int x = window->width() / 2;
+        const int y = window->height() / 3;
+        const int dy = std::min(240, window->height() / 3);
+        const int gap = std::min(315, x - 125);
+        ink->setTool(Canvas::Rectangle);
+        for (int center : {x - gap, x, x + gap})
+            drag({center - 106, y - 48}, {center + 106, y + 48});
+        ink->setTool(Canvas::Arrow);
+        for (int start : {x - gap, x})
+            drag({start + 110, y}, {start + gap - 110, y});
+        QTest::keyClick(window, Qt::Key_T);
+        QCOMPARE(ink->tool(), Canvas::Text);
+        const QStringList names{"Ý tưởng", "Thử nghiệm", "Kết quả"};
+        for (int i = 0; i < 3; ++i) {
+            const QPoint center(x + (i - 1) * gap, y);
+            if (i == 0)
+                penGesture(window, center);
+            else
+                QTest::mouseClick(window, Qt::LeftButton, {}, center);
+            auto *field = item("textInput");
+            QTRY_VERIFY(field && field->hasActiveFocus());
+            QVERIFY(!item("textWidthHandle")->isVisible());
+            field->setProperty("text", names[i]);
+            QTest::keyClick(window, Qt::Key_Return, Qt::ControlModifier);
+            QTRY_VERIFY(!field->isVisible());
+        }
+        const auto &items = ink->sheet().strokes;
+        QCOMPARE(items.size(), 8);
+        QVERIFY(items[16].links.node && items[16].links.node == items[56].links.node);
+        QTest::keyClick(window, Qt::Key_S);
+        shot("before");
+        QTest::mouseClick(window, Qt::LeftButton, {}, {x, y});
+        QTRY_VERIFY(ink->hasSelection());
+        drag({x, y}, {x, y + dy});
+        QCOMPARE(items[56].bounds.center(), QPointF(x, y + dy));
+        QCOMPARE(items[32].samples.at(1).point.y(), y + dy - 48);
+        QTest::keyClick(window, Qt::Key_Escape);
+        shot("diagram");
+        // Erasing the outline leaves ordinary editable text at the same position.
+        ink->setTool(Canvas::Eraser);
+        ink->setSegmentEraser(false);
+        penGesture(window, QPointF(x - 106, y + dy));
+        QVERIFY(!items.contains(16) && !items[56].links.node && !items[32].links.end);
+        ink->setTool(Canvas::Text);
+        penGesture(window, QPointF(x, y + dy));
+        auto *label = item("textInput");
+        QTRY_VERIFY(label->hasActiveFocus());
+        const auto cursor = label->mapToScene(label->property("cursorRectangle").toRectF().center());
+        QVERIFY(qAbs(cursor.x() - x) < 106);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!label->isVisible());
+        ink->undo();
+        QVERIFY(items[16].links.node && items[32].links.end == items[16].links.node);
+        ink->setTool(Canvas::Select);
+        drag({x - gap - 118, y - 68}, {x + gap + 118, y + dy + 64});
+        QVERIFY(ink->canGroup() && item("groupSelection")->isVisible());
+        QTest::keyClick(window, Qt::Key_G, Qt::ControlModifier);
+        QTRY_VERIFY(ink->canUngroup());
+        shot("group");
+        QTest::keyClick(window, Qt::Key_L, Qt::ControlModifier | Qt::ShiftModifier);
+        QTRY_VERIFY(ink->selectionLocked());
+        QTest::keyClick(window, Qt::Key_Delete);
+        QCOMPARE(items.size(), 8);
+        QVERIFY(item("copySelection")->isVisible() && !item("cutSelection")->isVisible());
+        shot("locked");
+        const auto path = tmp.filePath("diagram.folio");
+        QVERIFY(ink->saveAs(QUrl::fromLocalFile(path)));
+        WritingSheet reader;
+        QVERIFY2(reader.openDocument(path), qPrintable(reader.error()));
+        const auto &saved = reader.sheet().strokes;
+        QCOMPARE(saved.size(), items.size());
+        for (const auto &[id, stroke] : saved.asKeyValueRange()) {
+            QVERIFY(stroke.links.locked && stroke.links.group);
+            QVERIFY(stroke.links == items[id].links);
+        }
+        QTest::keyClick(window, Qt::Key_L, Qt::ControlModifier | Qt::ShiftModifier);
+        QTest::keyClick(window, Qt::Key_G, Qt::ControlModifier | Qt::ShiftModifier);
+        QVERIFY(ink->canGroup() && !ink->canUngroup());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTest::mouseClick(window, Qt::LeftButton, {}, {x, y + dy});
+        QVERIFY(item("fitSelection")->isVisible());
+        QTest::keyClick(window, Qt::Key_2, Qt::ShiftModifier);
+        QTRY_VERIFY(ink->scale() > 2);
+        QVERIFY(qAbs(ink->mapToScene(items[16].bounds.center()).x() - x) < 2);
+        shot("fit");
+        QTest::keyClick(window, Qt::Key_1, Qt::ShiftModifier);
+        QTRY_VERIFY(ink->scale() <= 1);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QVERIFY(ink->putText(0, {-2600, -1820}, {{"txt", "THỬ NGHIỆM"}, {"size", 48}}).isEmpty());
+        ink->clearSelection();
+        const auto count = items.size();
+        QTest::keySequence(window, QKeySequence::Find);
+        auto *field = item("findText");
+        QTRY_VERIFY(field && field->hasActiveFocus());
+        field->setProperty("text", "thử nghiệm");
+        QTRY_COMPARE(item("findCount")->property("text").toString(), "1 / 2");
+        QTest::keySequence(window, QKeySequence::Find);
+        QTRY_COMPARE(field->property("selectedText").toString(), "thử nghiệm");
+        auto *highlight = item("findHighlight");
+        QVERIFY(highlight->isVisible() && highlight->x() > 0);
+        shot("find");
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_VERIFY(highlight->x() < 0 && ink->mapToScene({}).x() > window->width());
+        shot("overview");
+        QTest::keyClick(window, Qt::Key_Return, Qt::ShiftModifier);
+        QTRY_VERIFY(highlight->x() > 0);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!field->isVisible() && !highlight->isVisible());
+        auto *map = item("minimap");
+        auto *drawing = item("minimapDrawing");
+        QTRY_VERIFY(drawing->property("area").toRectF().left() < -2500);
+        ink->setTool(Canvas::Pen);
+        const auto origin = ink->mapToScene({});
+        const auto point = drawing->mapToScene(QPointF(1, 1)).toPoint();
+        penGesture(window, point);
+        QCOMPARE(items.size(), count);
+        QVERIFY(ink->mapToScene({}).x() > origin.x() + 1000);
+        const auto back = drawing->mapToScene(drawing->boundingRect().bottomRight() - QPointF(1, 1));
+        QTest::mouseClick(window, Qt::LeftButton, {}, back.toPoint());
+        QTRY_VERIFY(ink->mapToScene({}).x() < origin.x() + 500);
+        auto *frame = item("minimapViewport");
+        const auto frameCenter = [&] { return frame->mapToScene(frame->boundingRect().center()).toPoint(); };
+        auto previous = ink->mapToScene({});
+        drag(frameCenter(), frameCenter() - QPoint(25, 0));
+        QVERIFY(ink->mapToScene({}).x() > previous.x() + 200);
+        previous = ink->mapToScene({});
+        penGesture(window, frameCenter(), frameCenter() - QPoint(20, 0));
+        QVERIFY(ink->mapToScene({}).x() > previous.x() + 200);
+        previous = ink->mapToScene({});
+        auto *touch = QTest::createTouchDevice();
+        const auto destination = drawing->mapToScene(drawing->boundingRect().bottomRight() - QPointF(1, 1)).toPoint();
+        QTest::touchEvent(window, touch).press(0, destination, window);
+        QTest::touchEvent(window, touch).release(0, destination, window);
+        QTRY_VERIFY(ink->mapToScene({}).x() < previous.x() - 200);
+        previous = ink->mapToScene({});
+        map->forceActiveFocus();
+        QTest::keyClick(window, Qt::Key_Left);
+        QVERIFY(ink->mapToScene({}).x() > previous.x() + 200);
+        QVERIFY(!map->property("dragging").toBool() && !ink->writing());
+        QCOMPARE(items.size(), count);
+        auto *toggle = item("toggleMinimap");
+        const auto button = toggle->mapToScene(toggle->boundingRect().center()).toPoint();
+        QTest::mouseClick(window, Qt::LeftButton, {}, button);
+        QTRY_VERIFY(!map->isVisible());
+        QTest::mouseClick(window, Qt::LeftButton, {}, button);
+        QTRY_VERIFY(map->isVisible());
+        QTest::keyClick(window, Qt::Key_F11);
+        QTRY_VERIFY(!map->isVisible());
+        QTest::keyClick(window, Qt::Key_F11);
+        QTRY_VERIFY(map->isVisible());
+        QVERIFY(ink->newDocument(true));
+        QTRY_VERIFY(!map->isVisible());
+        QVERIFY(ink->putText(0, {100, 100}, {{"txt", "Bản giấy"}, {"size", 36}}).isEmpty());
+        QTest::keySequence(window, QKeySequence::Find);
+        QTRY_VERIFY(field->hasActiveFocus());
+        QCOMPARE(field->property("text").toString(), "");
+        field->setProperty("text", "thử nghiệm");
+        QTRY_COMPARE(item("findCount")->property("text").toString(), "No matches");
+        field->setProperty("text", "GIẤY");
+        QTRY_COMPARE(item("findCount")->property("text").toString(), "1 / 1");
+        QVERIFY(highlight->isVisible());
+        QTest::keyClick(window, Qt::Key_Escape);
         QVERIFY(window->close());
     }
 
@@ -1382,7 +1578,7 @@ private slots:
         QTest::keyClick(window, Qt::Key_Escape);
         QVERIFY(window->property("focusMode").toBool() && !view->property("placing").toBool());
         click(paste);
-        penTap(window, ink->mapToScene({125, 135}));
+        penGesture(window, ink->mapToScene({125, 135}));
         QCOMPARE(ink->sheet().strokes.size(), 1);
         QCOMPARE(ink->selectionRect().center(), QPointF(125, 135));
         QVERIFY(bar->isVisible() && !ink->writing());

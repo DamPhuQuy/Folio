@@ -152,7 +152,7 @@ Draw icons on a 24 px square with 1.8 px strokes and round caps and joins. Use 1
 - **Menus** use 6 px of padding and show unavailable entries at 52% opacity.
 - **Documents** open from pinned folders, recent files or quick search. Show the current note in semibold. Highlight the row under the pointer in wine on blush. Truncate long titles on the right and keep the full title and status in the tooltip.
 - **Ink settings** pair a 24 px color sample with the width slider and a millimetre value. The picker offers two rows of six swatches with a wine ring for focus or selection. It blocks drawing while keeping the sheet at full brightness for color comparison.
-- **Canvas controls** group zoom out, reset, zoom in and fit all writing in one row. Focus hides this row and the toolbar.
+- **Canvas controls** group zoom out, reset, zoom in, fit all writing and the minimap toggle in one row. The minimap starts visible above the row. Focus hides both and the toolbar.
 - **Paper notes** center page controls vertically in the right margin. A 30 px rule separates navigation from zoom. The count opens page actions and the percentage resets zoom.
 - **Dialogs** use a wrapped title, 20 px inset and right-aligned actions. The text editor changes its 1 px neutral border to 2 px wine on focus. Keep validation errors beside the field.
 

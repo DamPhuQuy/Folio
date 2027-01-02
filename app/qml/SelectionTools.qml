@@ -10,7 +10,8 @@ Item {
     readonly property WritingSheet ink: pageView.sheet
     readonly property bool canUseKeys: ink.enabled && shortcutsEnabled
     readonly property bool canCopy: ink.hasSelection && !ink.writing && !ink.busy && !pageView.placing
-    readonly property bool canTurn: canCopy && !ink.readOnly && ink.canRotate
+    readonly property bool canEdit: canCopy && !ink.readOnly && !ink.selectionLocked
+    readonly property bool canTurn: canEdit && ink.canRotate
     readonly property int target: Math.round((appearance.dense ? 32 : 36) * Math.max(1, appearance.scale))
     readonly property real topEdge: pageView.controlsTop + 4
     readonly property real bottomEdge: height - pageView.controlsBottom - 4
@@ -35,7 +36,25 @@ Item {
         const issue = ink.rotateSelection(degrees)
         if (issue) failed(issue)
     }
+    function group(join: bool) {
+        const issue = ink.groupSelection(join)
+        if (issue) failed(issue)
+    }
+    function toggleLock() {
+        const issue = ink.lockSelection(!ink.selectionLocked)
+        if (issue) failed(issue)
+    }
 
+    Shortcut {
+        sequence: "Shift+1"
+        enabled: tools.canUseKeys && tools.ink.canvasMode
+        onActivated: tools.pageView.fitContent()
+    }
+    Shortcut {
+        sequence: "Shift+2"
+        enabled: tools.canUseKeys && tools.ink.canvasMode && tools.canCopy
+        onActivated: tools.pageView.fitContent(true)
+    }
     Shortcut {
         sequences: [StandardKey.Copy]
         enabled: tools.canUseKeys && tools.canCopy
@@ -43,7 +62,7 @@ Item {
     }
     Shortcut {
         sequences: [StandardKey.Cut]
-        enabled: tools.canUseKeys && tools.canCopy && !tools.ink.readOnly
+        enabled: tools.canUseKeys && tools.canEdit
         onActivated: tools.copySelection(true)
     }
     Shortcut {
@@ -53,8 +72,23 @@ Item {
     }
     Shortcut {
         sequences: ["Delete", "Backspace"]
-        enabled: tools.canUseKeys && tools.canCopy && !tools.ink.readOnly
+        enabled: tools.canUseKeys && tools.canEdit
         onActivated: tools.ink.deleteSelection()
+    }
+    Shortcut {
+        sequence: "Ctrl+G"
+        enabled: tools.canUseKeys && tools.canEdit && tools.ink.canGroup
+        onActivated: tools.group(true)
+    }
+    Shortcut {
+        sequence: "Ctrl+Shift+G"
+        enabled: tools.canUseKeys && tools.canEdit && tools.ink.canUngroup
+        onActivated: tools.group(false)
+    }
+    Shortcut {
+        sequence: "Ctrl+Shift+L"
+        enabled: tools.canUseKeys && tools.canCopy && !tools.ink.readOnly
+        onActivated: tools.toggleLock()
     }
     Shortcut {
         sequence: "Ctrl+R"
@@ -71,7 +105,8 @@ Item {
         width: tools.target
         height: tools.target
         iconSize: tools.appearance.iconSize
-        enabled: !tools.ink.readOnly
+        enabled: tools.canEdit
+        visible: !tools.ink.selectionLocked
         Keys.onReturnPressed: click()
     }
 
@@ -92,10 +127,11 @@ Item {
         MouseArea { anchors.fill: parent }
         Grid {
             id: commands
-            columns: tools.width >= tools.target * 8 + 16 ? 8 : 4
+            columns: tools.width >= tools.target * 11 + 16 ? 11 : 6
             anchors.centerIn: parent
             Command {
                 objectName: "copySelection"
+                visible: true
                 text: "Copy"
                 hint: "Copy selection (Ctrl+C)"
                 path: "M8 8H20V21H8Z M5 16H3V3H15V5"
@@ -146,6 +182,35 @@ Item {
                 checkable: true
                 enabled: tools.canTurn
                 horizontalPadding: 2
+            }
+            Command {
+                objectName: "fitSelection"
+                visible: tools.ink.canvasMode
+                enabled: tools.canCopy
+                text: "Fit selection"
+                hint: "Fit selection (Shift+2)"
+                path: "M4 9V4H9 M15 4H20V9 M20 15V20H15 M9 20H4V15 M9 9H15V15H9Z"
+                onClicked: tools.pageView.fitContent(true)
+            }
+            Command {
+                objectName: "groupSelection"
+                readonly property bool ungroup: tools.ink.canUngroup && !tools.ink.canGroup
+                visible: !tools.ink.selectionLocked && (tools.ink.canGroup || ungroup)
+                text: ungroup ? "Ungroup" : "Group"
+                hint: ungroup ? "Ungroup (Ctrl+Shift+G)" : "Group (Ctrl+G)"
+                path: ungroup ? "M3 3H10V10H3Z M14 14H21V21H14Z M14 5H19V10 M10 19H5V14"
+                              : "M3 3H21V21H3Z M7 7H12V12H7Z M12 12H17V17H12Z"
+                onClicked: tools.group(!ungroup)
+            }
+            Command {
+                objectName: "lockSelection"
+                visible: true
+                enabled: tools.canCopy && !tools.ink.readOnly
+                text: tools.ink.selectionLocked ? "Unlock" : "Lock"
+                hint: text + " selection (Ctrl+Shift+L)"
+                path: "M5 10H19V21H5Z M12 14V17 " + (tools.ink.selectionLocked
+                      ? "M8 10V7A4 4 0 0 1 16 7" : "M8 10V7A4 4 0 0 1 16 7V10")
+                onClicked: tools.toggleLock()
             }
             Command {
                 objectName: "deleteSelection"

@@ -63,6 +63,8 @@ bool WritingSheet::cutSelection()
 {
     if (readOnly())
         return fail("This document is read-only.");
+    if (selectionLocked())
+        return fail("Unlock the selection first.");
     {
         // Publishing to the clipboard can synchronously change the selection or switch tabs.
         const auto ids = selectedIds();

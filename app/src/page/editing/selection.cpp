@@ -9,6 +9,23 @@
 
 using namespace PageLimits;
 
+LinkIds::LinkIds(const Page &page)
+{
+    for (const auto &s : page.strokes) {
+        if (s.links.group)
+            used.insert(s.links.group);
+        if (s.links.node)
+            used.insert(s.links.node);
+    }
+}
+
+int LinkIds::take()
+{
+    while (used.contains(next))
+        ++next;
+    return next++;
+}
+
 static QString fitSelection(const Page &page, QMap<int, Stroke> scaled, std::optional<QPointF> center,
                             qreal &factor, QMap<int, Stroke> &result)
 {
@@ -99,9 +116,23 @@ QString placeSelection(const Page &page, const QMap<int, Stroke> &group, int las
         group.size() > (std::numeric_limits<int>::max() - lastId) / Page::idStride)
         return "Cannot place this selection on the page.";
     QMap<int, Stroke> copies;
+    LinkIds ids(page);
+    QHash<int, int> groups, nodes;
     for (const auto &stroke : group) {
         lastId += Page::idStride;
         copies.insert(copies.constEnd(), lastId, stroke);
+        if (stroke.links.group && !groups.contains(stroke.links.group))
+            groups.insert(stroke.links.group, ids.take());
+        if (stroke.links.node && stroke.isContainer())
+            nodes.insert(stroke.links.node, ids.take());
+    }
+    // Pasting a connector alone must never attach it to an unrelated object on the new page.
+    for (auto &stroke : copies) {
+        auto &links = stroke.links;
+        links.group = groups.value(links.group);
+        links.node = nodes.value(links.node);
+        links.start = nodes.value(links.start);
+        links.end = nodes.value(links.end);
     }
     factor = 1;
     return fitSelection(page, std::move(copies), center, factor, result);

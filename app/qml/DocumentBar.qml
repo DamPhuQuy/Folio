@@ -13,6 +13,7 @@ RowLayout {
     readonly property alias actions: menu
     readonly property real controlsWidth: titleButton.x + titleButton.width
     signal paperRequested()
+    signal findRequested()
     signal failed(string reason)
     signal notice(string reason)
     signal saved()
@@ -143,6 +144,10 @@ RowLayout {
                 onTriggered: bar.check(bar.ink.newDocument(true))
             }
             FolioMenu.Entry { text: "Open document…"; onTriggered: openFile.open() }
+            FolioMenu.Entry {
+                text: bar.ink.canvasMode ? "Find on canvas (Ctrl+F)" : "Find on page (Ctrl+F)"
+                onTriggered: bar.findRequested()
+            }
             MenuSeparator {}
             FolioMenu.Entry { text: "Save As…"; onTriggered: bar.save(true) }
             FolioMenu.Entry { text: "Export…"; onTriggered: bar.exports.choose() }
